@@ -70,13 +70,15 @@ void main() {
       update = setState;
       return HeisucaTabStack(index: index, children: const [SizedBox.expand(key: first), SizedBox.expand(key: second)]);
     })));
+    // fade-through: a saída ocupa os primeiros 30% do tempo da aba; o resto é a entrada
+    const d = HeisucaMotion.duration;
     update(() => index = 1); await tester.pump();
-    await tester.pump(const Duration(milliseconds: 60));
+    await tester.pump(d * .2);
     expect(alpha(tester, first), allOf(greaterThan(0), lessThan(1)));
     expect(alpha(tester, second), 0);
-    await tester.pump(const Duration(milliseconds: 30));
+    await tester.pump(d * .3 - d * .2);
     expect(alpha(tester, first), 0); expect(alpha(tester, second), closeTo(0, .001));
-    await tester.pump(const Duration(milliseconds: 90));
+    await tester.pump(d * .3);
     expect(alpha(tester, second), allOf(greaterThan(0), lessThan(1)));
     expect(tester.getCenter(find.byKey(second)).dx, closeTo(206, .01));
     expect(tester.getRect(find.byKey(second)).width, lessThan(412));

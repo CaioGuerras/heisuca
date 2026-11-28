@@ -11,19 +11,17 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
 /**
- * CGFLIX (1.5.0): o ícone do app acompanha o tema, como no Telegram e no CGFLIX Lite. Heitor = ícone
- * verde; Isis e Automático = roxo. São dois `activity-alias` no manifesto (`IconeIsis`, ligado por
- * padrão, e `IconeHeitor`); fica ligado só um.
- *
- * O Flutter só avisa o tema desejado; a troca acontece quando o app sai da tela (nenhuma atividade
- * visível), porque alguns aparelhos fecham o app ao trocar o ícone e o launcher leva alguns segundos
- * para mostrar o novo.
+ * O ícone acompanha Shikkoku, Hisui ou Sumi; só um alias fica ativo.
+ * IconeIsis e IconeHeitor conservam os identificadores históricos das instalações.
+ * A troca acontece quando a última tela sai do primeiro plano para preservar o launcher.
  */
 internal object CgflixAppIconChannel {
   private const val TAG = "CgflixAppIcon"
   private const val CHANNEL = "br.com.docaio.cgflix/app_icon"
   private const val ISIS = "app.heisuca.IconeIsis"
   private const val HEITOR = "app.heisuca.IconeHeitor"
+
+  private const val SUMI = "app.heisuca.IconeSumi"
 
   @Volatile private var wanted: String? = null
   private var callbacksRegistered = false
@@ -39,7 +37,11 @@ internal object CgflixAppIconChannel {
         result.notImplemented()
         return@setMethodCallHandler
       }
-      wanted = if (call.argument<Boolean>("heitor") == true) HEITOR else ISIS
+      wanted = when (call.argument<String>("tema")) {
+        "sumi" -> SUMI
+        "hisui" -> HEITOR
+        else -> if (call.argument<Boolean>("heitor") == true) HEITOR else ISIS
+      }
       result.success(null)
     }
   }
@@ -49,12 +51,12 @@ internal object CgflixAppIconChannel {
     val pm = context.packageManager
     val pkg = context.packageName
     val on = ComponentName(pkg, target)
-    val off = ComponentName(pkg, if (target == ISIS) HEITOR else ISIS)
-    if (isEnabled(pm, on, default = target == ISIS) && !isEnabled(pm, off, default = off.className == ISIS)) return
+    val others = listOf(ISIS, HEITOR, SUMI).filter { it != target }.map { ComponentName(pkg, it) }
+    if (isEnabled(pm, on, default = target == ISIS) && others.none { isEnabled(pm, it, default = it.className == ISIS) }) return
     try {
-      // Primeiro liga o novo: o launcher nunca fica sem ícone
+      // Primeiro liga o novo: o launcher nunca fica sem ícone.
       pm.setComponentEnabledSetting(on, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
-      pm.setComponentEnabledSetting(off, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP)
+      others.forEach { pm.setComponentEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP) }
     } catch (e: Exception) {
       Log.w(TAG, "não deu para trocar o ícone do app", e)
     }

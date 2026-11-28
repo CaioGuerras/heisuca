@@ -37,9 +37,8 @@ import '../models/transcode_quality_preset.dart';
 import '../navigation/navigation_tabs.dart';
 import '../utils/platform_detector.dart';
 import '../profiles/profile.dart';
-import '../watch_together/services/watch_together_relay_endpoint.dart';
 
-enum ThemeMode { system, light, dark, oled }
+enum ThemeMode { system, light, dark, oled, sumi }
 
 /// Library density is now an int 1–5 (1 = most compact, 5 = most comfortable).
 /// Default is 3.
@@ -263,26 +262,37 @@ class _AutomotiveUiScalePref extends Pref<double> {
       svc.writeDouble(key, value.clamp(AutomotiveUiScale.min, AutomotiveUiScale.max).toDouble());
 }
 
-/// Migrates saved 'dark' (Hisui escuro removed in F3) to Shikkoku (ThemeMode.oled).
+/// Normaliza nomes antigos e restringe as opções na TV; mantém a chave histórica.
+ThemeMode migrateHeisucaTheme(String? stored, {required bool tv}) {
+  // Shinju foi aposentado: a preferência clara migra para Hisui.
+  final name = stored?.toLowerCase().replaceAll('-', '_').replaceAll('á', 'a').replaceAll('ê', 'e');
+  final mode = switch (name) {
+    'system' || 'automatico' => ThemeMode.system,
+    'light' ||
+    'hisui' ||
+    'heitor' ||
+    'verde' ||
+    'shinju' ||
+    'matine' ||
+    'claro' ||
+    'branco' ||
+    'hisui_claro' ||
+    'verde_claro' => ThemeMode.light,
+    'sumi' || 'projetor' => ThemeMode.sumi,
+    _ => ThemeMode.oled,
+  };
+  return tv && mode != ThemeMode.sumi ? ThemeMode.oled : mode;
+}
+
 class _ThemeModePref extends EnumPref<ThemeMode> {
   const _ThemeModePref()
     : super('theme_mode', values: ThemeMode.values, defaultValueProvider: SettingsService._tvAwareThemeModeDefault);
-
   @override
-  ThemeMode readFrom(BaseSharedPreferencesService svc) {
-    final stored = svc.readNullableString(key);
-    if (stored == null) return resolvedDefault;
-    if (stored == 'dark') {
-      return ThemeMode.oled;
-    }
-    return values.firstWhere((v) => v.name == stored, orElse: () => resolvedDefault);
-  }
-
+  ThemeMode readFrom(BaseSharedPreferencesService svc) =>
+      migrateHeisucaTheme(svc.readNullableString(key), tv: PlatformDetector.isTV());
   @override
-  Future<void> writeTo(BaseSharedPreferencesService svc, ThemeMode value) {
-    final effective = value == ThemeMode.dark ? ThemeMode.oled : value;
-    return svc.writeString(key, effective.name);
-  }
+  Future<void> writeTo(BaseSharedPreferencesService svc, ThemeMode value) =>
+      svc.writeString(key, migrateHeisucaTheme(value.name, tv: PlatformDetector.isTV()).name);
 }
 
 /// Migrates from the legacy `use_season_poster` boolean key.
@@ -452,15 +462,6 @@ class _AudioPassthroughPref extends Pref<bool> {
   Future<void> writeTo(BaseSharedPreferencesService svc, bool value) => svc.writeBool(key, value);
 }
 
-String? _normalizeRelayBaseUrl(String? value) {
-  if (value == null || value.trim().isEmpty) return null;
-  final endpoint = WatchTogetherRelayEndpoint.tryParseCustom(value);
-  if (endpoint == null) {
-    throw FormatException('Invalid Watch Together relay base URL');
-  }
-  return endpoint.canonicalBaseUrl;
-}
-
 String _legacyMpvEntriesToText(List<dynamic> entries) {
   final lines = <String>[];
   for (final item in entries) {
@@ -566,6 +567,11 @@ class _PreferenceGroupListenable extends ChangeNotifier {
 }
 
 class SettingsService extends BaseSharedPreferencesService {
+  // Estado local do atualizador; o código secreto fica no cofre Android, nunca nas preferências exportáveis.
+  static const updateBeta = BoolPref('heisuca_update_beta');
+  static const updateLastCheck = IntPref('heisuca_update_last_check');
+  static const updateChannel = StringPref('heisuca_update_channel', defaultValue: 'estavel');
+  static const updateAbi = StringPref('heisuca_update_abi');
   static const String defaultIntroPattern = r'(?:^|\b)(?:intro(?:duction)?|opening)(?:\b|$)|^op(?:\s?\d+)?$';
   static const String defaultCreditsPattern = r'(?:^|\b)(?:outro|closing|credits?|ending)(?:\b|$)|^ed(?:\s?\d+)?$';
 
@@ -733,7 +739,11 @@ class SettingsService extends BaseSharedPreferencesService {
   /// Restore the last music session parked-paused on launch (#2148).
   static const resumeMusicOnLaunch = BoolPref('resume_music_on_launch', defaultValue: true);
   // Zero desliga só a pergunta por episódios, sem alterar o temporizador.
-  static final stillWatchingEpisodes = IntPref('heisuca_still_watching_episodes', defaultValue: 3, transform: (v) => v.clamp(0, 20));
+  static final stillWatchingEpisodes = IntPref(
+    'heisuca_still_watching_episodes',
+    defaultValue: 3,
+    transform: (v) => v.clamp(0, 20),
+  );
   static const autoPlayNextEpisode = BoolPref('auto_play_next_episode', defaultValue: true);
 
   /// Shuffled video queues start every episode at 0:00 instead of resuming
@@ -854,14 +864,6 @@ class SettingsService extends BaseSharedPreferencesService {
   // Escolha explícita: sair mantém PiP enquanto esta opção estiver desligada.
   static const continueListening = BoolPref('heisuca_continue_listening', defaultValue: false);
   static const customDownloadPath = NullableStringPref('custom_download_path');
-  static final customRelayUrl = NullableStringPref('custom_relay_url', transform: _normalizeRelayBaseUrl);
-
-  static NullableStringPref recentRoomsForProfile(String profileId) {
-    if (profileId.trim().isEmpty) {
-      throw ArgumentError.value(profileId, 'profileId', 'Must not be empty');
-    }
-    return NullableStringPref(profileScopedPrefsKey(profileId, 'watch_together_recent_rooms'));
-  }
 
   static NullableStringPref recentMetadataTagsForProfile(String profileId) {
     if (profileId.trim().isEmpty) {
@@ -1060,25 +1062,15 @@ class SettingsService extends BaseSharedPreferencesService {
   Future<void> onInit() async {
     _assertCredentialsReadable();
 
-    // R3: migração única da preferência persistida de tema escuro na inicialização.
-    if (readNullableString(themeMode.key) == 'dark') {
-      await prefs.setString(themeMode.key, ThemeMode.oled.name);
+    final storedTheme = readNullableString(themeMode.key);
+    final migratedTheme = migrateHeisucaTheme(storedTheme, tv: PlatformDetector.isTV());
+    if (storedTheme != null && storedTheme != migratedTheme.name) {
+      await prefs.setString(themeMode.key, migratedTheme.name);
     }
 
-    const legacyRecentRoomsKey = 'watch_together_recent_rooms';
-    await prefs.remove(legacyRecentRoomsKey);
     // One-way move to the mpv default: the pre-`android_use_exoplayer` pick is
     // dropped rather than carried over, and nothing reads the old key.
     await prefs.remove(_legacyUseExoPlayerKey);
-
-    final storedRelay = readNullableString(customRelayUrl.key);
-    if (storedRelay == null) return;
-    final endpoint = WatchTogetherRelayEndpoint.tryParseCustom(storedRelay);
-    if (endpoint == null) {
-      await prefs.remove(customRelayUrl.key);
-    } else if (endpoint.canonicalBaseUrl != storedRelay) {
-      await prefs.setString(customRelayUrl.key, endpoint.canonicalBaseUrl);
-    }
   }
 
   /// Raises [UnreadableSensitivePreferenceException] if any stored credential
@@ -1505,7 +1497,6 @@ class SettingsService extends BaseSharedPreferencesService {
     customShaderPresets,
     selectedExternalPlayer,
     customExternalPlayers,
-    customRelayUrl,
     rememberedBrightnessLevel,
     refusedVideoCodecs,
   ];
@@ -1526,7 +1517,6 @@ class SettingsService extends BaseSharedPreferencesService {
           pref != globalShaderPreset)
         pref,
     mpvConfigText,
-    customRelayUrl,
     rememberedBrightnessLevel,
   ]);
 
@@ -1637,4 +1627,3 @@ class SettingsService extends BaseSharedPreferencesService {
     await PlexImageCacheManager.instance.emptyCache();
   }
 }
-

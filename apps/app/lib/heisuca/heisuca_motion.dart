@@ -1,16 +1,18 @@
 import 'package:animations/animations.dart';
 import 'package:flutter/material.dart';
+import '../design/movimento.dart';
 import '../services/device_performance.dart';
 
-/// Tokens M3 do Flutter; transições de página seguem o tema da plataforma.
+/// Movimento das telas antigas, pelos tokens gerados (`Movimento`, de `HeisucaBase`): troca de aba em [Movimento.tela],
+/// folha abre em [Movimento.tela] e fecha em [Movimento.troca]. As curvas são as mesmas do M3 (padrão, entra e sai).
 abstract final class HeisucaMotion {
-  static const duration = Durations.medium2;
-  static const curve = Easing.standard;
+  static const duration = Movimento.tela;
+  static const curve = Movimento.padrao;
   static bool reduced(BuildContext context) => DevicePerformance.isReduced || MediaQuery.disableAnimationsOf(context);
   static AnimationStyle sheetStyle(BuildContext context) => reduced(context)
     ? AnimationStyle.noAnimation
-    : const AnimationStyle(duration: Durations.medium4, reverseDuration: Durations.short4,
-        curve: Easing.emphasizedDecelerate, reverseCurve: Easing.emphasizedAccelerate);
+    : const AnimationStyle(duration: Movimento.tela, reverseDuration: Movimento.troca,
+        curve: Movimento.entra, reverseCurve: Movimento.sai);
   static Duration durationFor(BuildContext context) => reduced(context) ? Duration.zero : duration;
 }
 

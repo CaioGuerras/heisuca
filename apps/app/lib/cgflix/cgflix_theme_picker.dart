@@ -1,30 +1,30 @@
-// Escolha de tema do CGFLIX (versão 1.4.0): Configurações → Aparência → Tema.
-// Isis / Heitor / Automático. Refino 2: na tela, só o nome (a troca já mostra como fica);
-// "escuro, roxo" e "claro, verde" ficam só para o leitor de tela. Guarda na
-// preferência `themeMode` do upstream (ver `cgflixMaterialThemeMode`), que o ThemeProvider já
-// observa: a troca vale na hora, sem reiniciar. Na TV a escolha não aparece (TV fica Isis).
+// Escolha única de tema, persistida na chave histórica theme_mode.
+// TV: Escuro e OLED. Outros aparelhos: também Automático e Claro.
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../screens/settings/settings_utils.dart';
 import '../services/settings_service.dart' as settings;
 import '../widgets/setting_tile.dart';
+import '../utils/platform_detector.dart';
+import '../utils/tela_oled.dart';
 
-/// Opções na ordem da tela (padrão: Isis).
-const cgflixThemeChoices = [settings.ThemeMode.oled, settings.ThemeMode.light, settings.ThemeMode.system];
-
-/// Nome curto do tema (o `dark` antigo do upstream conta como Isis).
+/// A TV oferece só os dois temas escuros oficiais.
+List<settings.ThemeMode> get cgflixThemeChoices => PlatformDetector.isTV()
+    ? const [settings.ThemeMode.oled, settings.ThemeMode.sumi]
+    : const [settings.ThemeMode.system, settings.ThemeMode.oled, settings.ThemeMode.light, settings.ThemeMode.sumi];
 String cgflixThemeName(settings.ThemeMode mode) => switch (mode) {
-  settings.ThemeMode.light => 'Heitor',
+  settings.ThemeMode.light => 'Claro',
   settings.ThemeMode.system => 'Automático',
-  settings.ThemeMode.dark || settings.ThemeMode.oled => 'Isis',
+  settings.ThemeMode.sumi => 'OLED',
+  settings.ThemeMode.dark || settings.ThemeMode.oled => 'Escuro',
 };
-
-/// O que o tema é, em palavras simples (só para o leitor de tela, desde o refino 2).
 String cgflixThemeDescription(settings.ThemeMode mode) => switch (mode) {
-  settings.ThemeMode.light => 'Claro, verde',
-  settings.ThemeMode.system => 'Segue o modo claro/escuro do aparelho',
-  settings.ThemeMode.dark || settings.ThemeMode.oled => 'Escuro, roxo',
+  settings.ThemeMode.light => 'Fundo claro',
+  settings.ThemeMode.system =>
+    TelaOled.ativa ? 'Segue o aparelho; no escuro usa o OLED' : 'Segue o modo claro/escuro do aparelho',
+  settings.ThemeMode.sumi => 'Preto puro, economiza bateria em tela OLED',
+  _ => 'Fundo escuro',
 };
 
 /// O que aparece na tela (resumo da Aparência e linha "Tema"): só o nome.

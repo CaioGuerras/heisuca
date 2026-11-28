@@ -1,3 +1,5 @@
+import '../../features/conta_tv/tela_sobre_tv.dart';
+import '../../utils/platform_detector.dart';
 import '../../heisuca/heisuca_news.dart';
 import 'package:flutter/material.dart';
 import 'package:heisuca/widgets/app_icon.dart';
@@ -16,10 +18,15 @@ import '../../i18n/strings.g.dart';
 import '../../theme/mono_tokens.dart';
 import 'licenses_screen.dart';
 
-class AboutScreen extends StatelessWidget {
+class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
 
-  static final Future<PackageInfo> _packageInfoFuture = PackageInfo.fromPlatform();
+  @override
+  State<AboutScreen> createState() => _AboutScreenState();
+}
+
+class _AboutScreenState extends State<AboutScreen> {
+  final Future<PackageInfo> _packageInfoFuture = PackageInfo.fromPlatform();
 
   @override
   Widget build(BuildContext context) {
@@ -29,6 +36,10 @@ class AboutScreen extends StatelessWidget {
       future: _packageInfoFuture,
       builder: (context, snapshot) {
         final appVersion = snapshot.data?.version ?? '';
+        final appBuild = snapshot.data?.buildNumber ?? '';
+        if (PlatformDetector.isTV() && !PlatformDetector.isAppleTV()) {
+          return TelaSobreTv(versao: appVersion, numeroBuild: appBuild);
+        }
         return FocusedScrollScaffold(
           title: Text(t.about.title),
           slivers: [
@@ -45,35 +56,39 @@ class AboutScreen extends StatelessWidget {
                         Text(
                           'Nada entre você e o filme.',
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            color: palette.accentSoft,
+                            color: palette.textMuted,
                             fontWeight: FontWeight.w600,
                             letterSpacing: 0.3,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          cgflixVersionLabel(appVersion),
-                          semanticsLabel: t.about.versionLabel(version: appVersion),
+                          cgflixVersionLabel(appVersion, appBuild),
                           style: Theme.of(context).textTheme.bodySmall?.copyWith(
                             color: tokens(context).textMuted,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                         const SizedBox(height: 24),
-                        const HeisucaTributeCards(),
-                        const SizedBox(height: 16),
-                        const CgflixApoioAboutLine(),
                       ],
                     ),
                   ),
-
-                  const SizedBox(height: 36),
 
                   SettingsGroup(
                     margin: EdgeInsets.zero,
                     children: [
                       const CgflixDicasAboutTile(),
                       if (heisucaNewsAvailable(context)) const HeisucaNewsEntry(),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  const Center(child: HeisucaOpenSourceCard()),
+                  const SettingsSectionHeader('Agradecimentos'),
+                  const Center(child: HeisucaTributeCards()),
+                  const SizedBox(height: 24),
+                  SettingsGroup(
+                    margin: EdgeInsets.zero,
+                    children: [
                       FocusableListTile(
                         leading: const AppIcon(Symbols.description_rounded, fill: 1),
                         title: Text(t.about.openSourceLicenses),
@@ -86,11 +101,12 @@ class AboutScreen extends StatelessWidget {
                     ],
                   ),
 
-                  const SizedBox(height: 32),
-
-                  const Center(
-                    child: CgflixDedication(),
-                  ),
+                  const SizedBox(height: 16),
+                  const CgflixApoioAboutLine(),
+                  const SizedBox(height: 16),
+                  const Center(child: CgflixDedication()),
+                  const SizedBox(height: 8),
+                  const Center(child: HeisucaAiSeal()),
 
                   const SizedBox(height: 24),
                 ]),

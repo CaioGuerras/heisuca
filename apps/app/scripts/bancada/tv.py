@@ -120,6 +120,103 @@ def capturar_png(destino):
     return b''
 
 
+
+def _rotulos_exatos_tv(nos):
+    return {r.strip().casefold() for n in nos for campo in ('text', 'desc', 'hint')
+            if (r := n.get(campo, '')).strip()}
+
+
+def controles_do_player_tv_visiveis(nos):
+    """A barra de transporte e as faixas precisam estar na hierarquia, não só o vídeo."""
+    rotulos = _rotulos_exatos_tv(nos)
+    return bool(rotulos & {'assistir', 'reproduzir', 'pausar', 'play', 'pause'}) and bool(
+        rotulos & {'áudio', 'audio', 'legendas', 'subtitles'})
+
+
+def _focar_controle_do_player_tv(nos, rotulos):
+    """Percorre a fileira pelo foco real; nunca depende da quantidade de pílulas/episódios."""
+    for mover in (dpad_right, dpad_left):
+        anterior = None
+        for _ in range(10):
+            foco = inspecionar_foco(nos)
+            atual = (foco.get('texto') or '').strip().casefold()
+            if atual in rotulos:
+                return True
+            if atual == anterior:
+                break
+            anterior = atual
+            mover(espera=0.15)
+            nos = dump_tv()
+    return False
+
+
+def _salvar_rotulos_tv(destino, nos):
+    """Evidência para o próximo diagnóstico: rótulos lidos da hierarquia na hora da captura."""
+    try:
+        destino.with_suffix('.rotulos.json').write_text(
+            json.dumps(sorted(_rotulos_exatos_tv(nos)), ensure_ascii=False, indent=1), encoding='utf-8')
+    except Exception:
+        pass
+
+
+def capturar_player_pausado_tv(destino, tentativas=6):
+    """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
+
+    Emuladores lentos ainda podem estar carregando o vídeo aqui: insistir algumas vezes antes de reprovar.
+    """
+    nos = []
+    for _ in range(tentativas):
+        dpad_down(espera=0.15)
+        nos = dump_tv()
+        if controles_do_player_tv_visiveis(nos):
+            break
+        time.sleep(1.5)
+    rotulos = _rotulos_exatos_tv(nos)
+    if controles_do_player_tv_visiveis(nos) and rotulos & {'pausar', 'pause'}:
+        if _focar_controle_do_player_tv(nos, {'pausar', 'pause'}):
+            dpad_center(espera=0.15)
+            nos = dump_tv()
+    pausado = controles_do_player_tv_visiveis(nos) and bool(
+        _rotulos_exatos_tv(nos) & {'assistir', 'reproduzir', 'play'})
+    _salvar_rotulos_tv(destino, nos)
+    # O dump pode demorar mais que o auto-hide do perfil androidtv. Acordar imediatamente antes do screencap.
+    if pausado:
+        dpad_down(espera=0.15)
+    capturar_png(destino)
+    return pausado
+
+
+def menu_de_faixas_tv_aberto(nos):
+    """A pílula Áudio no HUD não é prova do menu: exigir o título/ações da folha."""
+    rotulos = _rotulos_exatos_tv(nos)
+    titulos = ('áudio e legendas', 'audio & subtitles', 'buscar legendas', 'search subtitles')
+    # O Flutter pode fundir o título com vizinhos num nó só ("Áudio e legendas\n…"): aceitar como trecho.
+    if any(t in r for r in rotulos for t in titulos):
+        return True
+    # Fontes sem legendas têm uma folha só de áudio, sem o transporte do player.
+    return bool(rotulos & {'áudio', 'audio', 'legendas', 'subtitles'}) and not (
+        controles_do_player_tv_visiveis(nos)) and len(rotulos) > 1
+
+
+def capturar_menu_de_faixas_tv(destino):
+    """08 só é aprovada após D-pad até a pílula e OK, com confirmação da folha aberta."""
+    nos = []
+    for _ in range(4):
+        dpad_down(espera=0.15)
+        nos = dump_tv()
+        if controles_do_player_tv_visiveis(nos):
+            break
+        time.sleep(1.0)
+    abriu = False
+    if _focar_controle_do_player_tv(nos, {'áudio', 'audio', 'legendas', 'subtitles'}):
+        dpad_center(espera=1.0)
+        nos = dump_tv()
+        abriu = menu_de_faixas_tv_aberto(nos)
+    _salvar_rotulos_tv(destino, nos)
+    capturar_png(destino)
+    return abriu
+
+
 def salvar_logcat(destino):
     """Salva dump do logcat em destino sem credenciais."""
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -357,6 +454,10 @@ TERMOS_INICIO_MODELO_A = (
 # esta regra a Busca passava por Início e o voltar_ao_inicio não dava BACK nenhum (30/10).
 TERMOS_BUSCA_TV = ('buscar filmes', 'search movies')
 ITENS_MENU_TV = ('Início', 'Filmes', 'Séries', 'Animes', 'Buscar', 'Ajustes')
+# Biblioteca da TV (25/11, Filmes/Séries/Animes pelo trilho): pílulas que só ela tem. Sem esta regra, as pílulas de
+# biblioteca ("Filmes", "Séries") faziam a tela passar por Início e o voltar_ao_inicio não dava BACK.
+TERMOS_BIBLIOTECA_TV = {'título a–z', 'adicionados recentemente', 'lançamento', 'nota', 'não vistos',
+                        'todos os gêneros'}
 TERMOS_VAZIO = (
     'nenhum item', 'sem conteúdo', 'sem conteudo', 'vazio', 'nada aqui',
     'nenhum conteúdo', 'nenhum conteudo', 'adicione filmes', 'adicione séries',
@@ -386,7 +487,7 @@ def abrir_app_tv(registrar=None):
 
 
 def reconhecer_tela_tv(nos):
-    """Identifica se a tela atual de TV é 'inicio', 'login', 'busca' ou None."""
+    """Identifica se a tela atual de TV é 'inicio', 'login', 'busca', 'biblioteca' ou None."""
     if not nos:
         return None
     rotulos = {r.strip().lower() for n in nos for r in (n.get('text'), n.get('desc'), n.get('hint')) if r}
@@ -405,6 +506,10 @@ def reconhecer_tela_tv(nos):
     # 1b. Busca: o campo com a dica de busca está na tela
     if any(r.startswith(t) for r in rotulos for t in TERMOS_BUSCA_TV):
         return 'busca'
+
+    # 1c. Biblioteca da TV (Filmes, Séries, Animes)
+    if rotulos & TERMOS_BIBLIOTECA_TV:
+        return 'biblioteca'
 
     # 2. Início do modelo A: destaque com [Assistir] + [Detalhes] ou faixa "Em alta no Brasil"
     if any(t in r for r in rotulos for t in TERMOS_INICIO_MODELO_A):
@@ -464,9 +569,12 @@ def voltar_ao_inicio(max_backs=4, espera=2.0):
 
 
 def menu_tv_aberto(nos):
-    """O menu do avatar está na tela (cartão com Trocar perfil e os destinos)."""
+    """O menu da TV está na tela: o cartão antigo (Trocar perfil e os destinos) ou o trilho (25/11), em que Trocar
+    perfil e Ajustes ficam abaixo da dobra e só os destinos aparecem de cara."""
     rotulos = {r.strip().lower() for n in nos for r in (n.get('text'), n.get('desc')) if r}
-    return any('trocar perfil' in r for r in rotulos) and 'ajustes' in rotulos and 'buscar' in rotulos
+    cartao = any('trocar perfil' in r for r in rotulos) and 'ajustes' in rotulos and 'buscar' in rotulos
+    trilho = {'início', 'buscar'} <= rotulos and bool(rotulos & {'filmes', 'séries', 'animes'})
+    return cartao or trilho
 
 
 def achado_menu_preso(nos, destino):
@@ -482,12 +590,41 @@ def achado_menu_preso(nos, destino):
 
 
 def tocar_avatar_tv():
-    """Plano B: toca o avatar (48+29, 36+29 na tela de referência 1920×1080, escalada para a tela real)."""
-    m = re.search(r'(\d+)x(\d+)', texto('shell', 'wm', 'size') or '')
-    largura = int(m.group(1)) if m else 1920
-    escala = largura / 1920
-    adb('shell', 'input', 'tap', str(round(77 * escala)), str(round(65 * escala)))
+    """Plano B: toca no centro do avatar anunciado pelo app, em pixels do próprio dump."""
+    for no in dump_tv():
+        if not any(str(no.get(campo) or '').strip().lower().startswith('abrir o menu')
+                   for campo in ('text', 'desc')):
+            continue
+        bounds = no.get('bounds')
+        if not bounds or len(bounds) != 4:
+            continue
+        x1, y1, x2, y2 = bounds
+        if x1 < 0 or y1 < 0 or x2 <= x1 or y2 <= y1:
+            continue
+        adb('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+        break
+    else:
+        raise RuntimeError('Avatar "Abrir o menu" não encontrado com bounds válidos; nenhum toque foi enviado.')
     time.sleep(1.5)
+
+
+def pagina_sobre_tv(nos):
+    """Exige marcas da página; o rótulo Sobre dentro dos Ajustes não basta."""
+    textos = ' '.join(str(n.get(campo) or '').lower() for n in nos for campo in ('text', 'desc'))
+    return 'nada entre você e o filme.' in textos and 'dicas do heisuca' in textos
+
+
+def abrir_sobre_tv(max_passos=12):
+    """Procura o foco de Sobre por D-Pad, independentemente das opções anteriores."""
+    for passo in range(max_passos + 1):
+        foco = inspecionar_foco(dump_tv())
+        rotulo = (foco.get('texto') or '').splitlines()
+        if foco['visivel'] and rotulo and rotulo[0].strip().lower() == 'sobre':
+            dpad_center(espera=2.0)
+            return pagina_sobre_tv(dump_tv())
+        if passo < max_passos:
+            dpad_down(espera=0.5)
+    return False
 
 
 def resumo_foco_tv(nos):
@@ -515,8 +652,14 @@ def abrir_destino_tv(destino, rec=None):
         tocar_avatar_tv()
         if not menu_tv_aberto(dump_tv()):
             return False, False
-    for _ in range(ITENS_MENU_TV.index(destino)):
+    # Trilho (25/11): além dos destinos há Modo infantil, Retrospectiva e Trocar perfil antes de Ajustes, e a lista
+    # muda com a conta. Desce até o item com foco ter o rótulo do destino, em vez de contar teclas.
+    for _ in range(14):
+        if (inspecionar_foco(dump_tv()).get('texto') or '').strip().lower() == destino.lower():
+            break
         dpad_down(espera=0.5)
+    else:
+        rec(f'{destino}: o foco não chegou ao item no menu; {resumo_foco_tv(dump_tv())}')
     dpad_center(espera=2.5)
     return por_dpad, True
 
@@ -1206,8 +1349,11 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     # TELA 3: Detalhe de série/temporada
     # ==========================================
     rec('3. Detalhe de série/temporada')
-    dpad_down()
-    dpad_right()
+    # Trilho (25/11): no Início novo o OK no "Continuar assistindo" toca o episódio (como no app de Windows), então a
+    # série abre pelo caminho da TV: trilho → Séries → 1º pôster (nasce com o foco) → OK.
+    serie_dpad, _ = abrir_destino_tv('Séries', rec)
+    time.sleep(3.0)
+    rec(f'Séries: {resumo_foco_tv(dump_tv())}')
     dpad_center(espera=3.0)
 
     nos = dump_tv()
@@ -1248,7 +1394,14 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'detalhe': f'{len(pequenos)} textos pequenos no detalhe de série'
         })
 
-    # Teste de BACK
+    if not serie_dpad:
+        achados_serie.append({
+            'gravidade': ATENCAO,
+            'codigo': 'menu-avatar',
+            'detalhe': 'Detalhe de série: o menu não abriu por D-Pad (abriu pelo toque no avatar)'
+        })
+
+    # Teste de BACK: sai da ficha (volta à biblioteca de Séries); o Voltar seguinte leva ao Início.
     back(espera=2.0)
     nos_pos_back = dump_tv()
     erro_back = checar_saude(nos_pos_back, 'BACK no detalhe de série')
@@ -1256,12 +1409,14 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         achados_serie.append(erro_back)
         back_retorna_serie = False
     else:
-        back_retorna_serie = (reconhecer_tela_tv(nos_pos_back) == 'inicio')
+        saiu_da_ficha = not tem_rotulo(nos_pos_back, {'temporada', 'episódio', 'episódios'})
+        nos_inicio, _ = voltar_ao_inicio()
+        back_retorna_serie = saiu_da_ficha and reconhecer_tela_tv(nos_inicio) == 'inicio'
         if not back_retorna_serie:
             achados_serie.append({
                 'gravidade': ATENCAO,
                 'codigo': 'toque-obrigatorio',
-                'detalhe': 'BACK não retornou para Início após detalhe de série'
+                'detalhe': 'BACK não saiu da ficha da série ou não chegou ao Início'
             })
 
     telas.append({
@@ -1312,7 +1467,12 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     # Pausar
     rec('Player: pausando com DPAD_CENTER...')
     dpad_center(espera=1.5)
-    capturar_png(out / '06_player_pausado.png')
+    if not capturar_player_pausado_tv(out / '06_player_pausado.png'):
+        achados_player.append({
+            'gravidade': VERMELHO,
+            'codigo': 'player-pausa-sem-controles',
+            'detalhe': '06: não foi possível confirmar o player pausado com controles visíveis'
+        })
 
     # Avançar 10 s
     rec('Player: avançando 10 s com DPAD_RIGHT...')
@@ -1321,9 +1481,12 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     # Abrir áudio/legenda
     rec('Player: abrindo controles de áudio/legenda...')
-    dpad_up(espera=1.0)
-    menu(espera=1.5)
-    capturar_png(out / '08_player_audio_legenda.png')
+    if not capturar_menu_de_faixas_tv(out / '08_player_audio_legenda.png'):
+        achados_player.append({
+            'gravidade': VERMELHO,
+            'codigo': 'player-menu-faixas-nao-abriu',
+            'detalhe': '08: D-pad + OK não abriram o menu de Áudio/Legendas'
+        })
 
     # Sair do player com BACK
     rec('Player: saindo com BACK...')
@@ -1479,14 +1642,17 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     # TELA 7: Sobre
     # ==========================================
     rec('7. Sobre')
-    # Ajustes da TV: foco inicial em Perfil; Sobre é a 6ª linha (Perfil, Áudio, Legenda, Tamanho, Ainda está aí?, Sobre).
-    for _ in range(5):
-        dpad_down(espera=0.5)
-    dpad_center(espera=2.0)
-
+    abriu_sobre = abrir_sobre_tv()
     nos = dump_tv()
+    reconheceu_sobre = pagina_sobre_tv(nos)
     erro = checar_saude(nos, 'Sobre')
     achados_sobre = [erro] if erro else []
+    if not abriu_sobre or not reconheceu_sobre:
+        achados_sobre.append({
+            'gravidade': VERMELHO,
+            'codigo': 'sobre-nao-abriu',
+            'detalhe': 'D-Pad não abriu a página Sobre; mudança de pixels nos Ajustes não é aprovação',
+        })
 
     cap_sobre = out / '10_sobre.png'
     raw_sobre = capturar_png(cap_sobre)
@@ -1526,7 +1692,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     telas.append({
         'nome': 'sobre',
         'titulo': 'Sobre',
-        'estado': classificar_tela(achados_sobre, cap_mudou=mudou_sobre, elementos_presentes=mudou_sobre),
+        'estado': classificar_tela(achados_sobre, cap_mudou=mudou_sobre, elementos_presentes=reconheceu_sobre),
         'foco': foco_sobre,
         'back_retorna': back_retorna_sobre,
         'captura': '10_sobre.png',

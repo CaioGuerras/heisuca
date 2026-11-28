@@ -17,12 +17,17 @@ import 'package:provider/provider.dart';
 import '../cgflix/cgflix_navigation.dart';
 import '../cgflix/cgflix_palette.dart';
 import '../cgflix/you/cgflix_favorites_screen.dart';
+import '../cgflix/you/cgflix_retrospectiva.dart';
+import '../cgflix/you/cgflix_retrospectiva_screen.dart';
 import '../i18n/strings.g.dart';
 import '../profiles/active_profile_provider.dart';
 import '../profiles/profile_avatar.dart';
 import '../screens/profile/profile_switch_screen.dart';
 import '../screens/profile/profile_teardown.dart';
 import '../screens/settings/about_screen.dart';
+import '../screens/updates/update_settings_screen.dart';
+import '../services/updates/pagina_na_loja.dart';
+import '../services/updates/update_controller.dart';
 import '../utils/dialogs.dart';
 import 'heisuca_design_system.dart';
 import 'heisuca_settings_screen.dart';
@@ -44,9 +49,11 @@ class HeisucaProfileScreen extends StatelessWidget {
     final isLight = palette.isLight;
     final profiles = context.watch<ActiveProfileProvider?>();
     final active = profiles?.active;
+    final atualizacoes = context.watch<UpdateController?>();
 
     // Heisuca: no modo infantil a tela usa a paleta do perfil (Ichigo/Sorairo) e fica enxuta.
     final kids = heisucaKidsActive(context);
+    final retrospectiva = kids ? null : CgflixRetrospectivaFonte.of(context);
     final kidsRecord = HeisucaKids.instance.forParent(active?.id);
     final bg = palette.background;
     final cardBg = palette.surface;
@@ -98,24 +105,27 @@ class HeisucaProfileScreen extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20.0),
                       child: BackdropFilter(
                         filter: ui.ImageFilter.blur(sigmaX: 16.0, sigmaY: 16.0),
-                        child: HeisucaDpadFocus(borderRadius: 20, child: InkWell(
-                          onTap: () {
-                            HapticFeedback.lightImpact();
-                            Navigator.of(context).pop();
-                          },
-                          borderRadius: BorderRadius.circular(20.0),
-                          child: Container(
-                            width: 48.0,
-                            height: 48.0,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: palette.glass,
-                              borderRadius: BorderRadius.circular(20.0),
-                              border: Border.all(color: cardBorder, width: 0.8),
+                        child: HeisucaDpadFocus(
+                          borderRadius: 20,
+                          child: InkWell(
+                            onTap: () {
+                              HapticFeedback.lightImpact();
+                              Navigator.of(context).pop();
+                            },
+                            borderRadius: BorderRadius.circular(20.0),
+                            child: Container(
+                              width: 48.0,
+                              height: 48.0,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: palette.glass,
+                                borderRadius: BorderRadius.circular(20.0),
+                                border: Border.all(color: cardBorder, width: 0.8),
+                              ),
+                              child: Icon(Symbols.arrow_back_rounded, color: textTitle, size: 22.0),
                             ),
-                            child: Icon(Symbols.arrow_back_rounded, color: textTitle, size: 22.0),
                           ),
-                        )),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 14.0),
@@ -155,15 +165,8 @@ class HeisucaProfileScreen extends StatelessWidget {
                         Container(
                           width: 58.0,
                           height: 58.0,
-                          decoration: BoxDecoration(
-                            color: palette.badge,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Symbols.person_rounded,
-                            color: palette.onBadge,
-                            size: 32.0,
-                          ),
+                          decoration: BoxDecoration(color: palette.badge, shape: BoxShape.circle),
+                          child: Icon(Symbols.person_rounded, color: palette.onBadge, size: 32.0),
                         ),
                       const SizedBox(width: 16.0),
                       // Nome e Chip de Status
@@ -238,6 +241,21 @@ class HeisucaProfileScreen extends StatelessWidget {
                           }
                         },
                       ),
+                      if (!kids && retrospectiva != null) ...[
+                        Divider(color: dividerColor, height: 1.0, indent: 56.0),
+                        _buildProfileTile(
+                          icon: Symbols.auto_awesome_rounded,
+                          title: 'Minha retrospectiva',
+                          subtitle: 'O seu ano no Heisuca, em números',
+                          textColor: textTitle,
+                          subColor: textSub,
+                          iconColor: palette.accent,
+                          onTap: () {
+                            HapticFeedback.lightImpact();
+                            cgflixOpenRetrospectiva(context, retrospectiva);
+                          },
+                        ),
+                      ],
                       Divider(color: dividerColor, height: 1.0, indent: 56.0),
                       _buildProfileTile(
                         icon: Symbols.video_library_rounded,
@@ -306,19 +324,14 @@ class HeisucaProfileScreen extends StatelessWidget {
                     HapticFeedback.lightImpact();
                     heisucaEnterKids(context);
                   },
+                  // Tocar na linha entra no kids; o botão à direita abre a edição (nome, foto, tema, PIN, excluir).
+                  trailingTooltip: kidsRecord != null ? 'Editar perfil de ${kidsRecord.name}' : null,
+                  onTrailingTap: kidsRecord == null
+                      ? null
+                      : () => Navigator.of(
+                          context,
+                        ).push(MaterialPageRoute<void>(builder: (_) => HeisucaKidsIdentityScreen(record: kidsRecord))),
                 ),
-                if (kidsRecord != null)
-                  _buildProfileTile(
-                    icon: Symbols.edit_rounded,
-                    title: 'Perfil infantil',
-                    subtitle: '${kidsRecord.name} · nome, foto, tema, classificação e PIN',
-                    textColor: textTitle,
-                    subColor: textSub,
-                    iconColor: textTitle,
-                    onTap: () => Navigator.of(
-                      context,
-                    ).push(MaterialPageRoute<void>(builder: (_) => HeisucaKidsIdentityScreen(record: kidsRecord))),
-                  ),
               ]),
               if (active != null)
                 ...secao('Privacidade e segurança', [
@@ -347,6 +360,35 @@ class HeisucaProfileScreen extends StatelessWidget {
                     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const HeisucaSettingsScreen()));
                   },
                 ),
+                // Só na versão baixada pelo site: na loja quem atualiza é a própria loja.
+                if (atualizacoes?.permiteAjustes == true)
+                  _buildProfileTile(
+                    icon: Symbols.system_update_rounded,
+                    title: 'Atualizações',
+                    subtitle: atualizacoes?.oferta != null
+                        ? 'Versão nova disponível'
+                        : 'Buscar versão nova e escolher o canal',
+                    textColor: textTitle,
+                    subColor: textSub,
+                    iconColor: palette.accent,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UpdateSettingsScreen()));
+                    },
+                  )
+                else if (atualizacoes?.pelaLoja == true)
+                  _buildProfileTile(
+                    icon: Symbols.system_update_rounded,
+                    title: 'Atualizações',
+                    subtitle: textoAtualizacoesNaLoja,
+                    textColor: textTitle,
+                    subColor: textSub,
+                    iconColor: palette.accent,
+                    onTap: () {
+                      HapticFeedback.lightImpact();
+                      unawaited(abrirPaginaNaLoja());
+                    },
+                  ),
                 _buildProfileTile(
                   icon: Symbols.info_rounded,
                   title: 'Sobre o Heisuca',
@@ -432,51 +474,68 @@ class HeisucaProfileScreen extends StatelessWidget {
     required Color subColor,
     required Color iconColor,
     required VoidCallback onTap,
+    VoidCallback? onTrailingTap,
+    String? trailingTooltip,
   }) {
-    return HeisucaDpadFocus(borderRadius: HeisucaTheme.raioSquircle, child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(HeisucaTheme.raioSquircle),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
-        child: Row(
-          children: [
-            Container(
-              width: 38.0,
-              height: 38.0,
-              decoration: BoxDecoration(color: iconColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(10.0)),
-              child: Icon(icon, color: iconColor, size: 22.0, fill: iconFill),
-            ),
-            const SizedBox(width: 14.0),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontFamily: HeisucaTheme.fonteTexto,
-                      fontSize: 15.0,
-                      fontWeight: FontWeight.w600,
-                      color: textColor,
-                    ),
-                  ),
-                  const SizedBox(height: 2.0),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontFamily: HeisucaTheme.fonteTexto,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w400,
-                      color: subColor,
-                    ),
-                  ),
-                ],
+    return HeisucaDpadFocus(
+      borderRadius: HeisucaTheme.raioSquircle,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(HeisucaTheme.raioSquircle),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+          child: Row(
+            children: [
+              Container(
+                width: 38.0,
+                height: 38.0,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10.0),
+                ),
+                child: Icon(icon, color: iconColor, size: 22.0, fill: iconFill),
               ),
-            ),
-            Icon(Symbols.chevron_right_rounded, color: subColor.withValues(alpha: 0.6), size: 20.0),
-          ],
+              const SizedBox(width: 14.0),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontFamily: HeisucaTheme.fonteTexto,
+                        fontSize: 15.0,
+                        fontWeight: FontWeight.w600,
+                        color: textColor,
+                      ),
+                    ),
+                    const SizedBox(height: 2.0),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        fontFamily: HeisucaTheme.fonteTexto,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w400,
+                        color: subColor,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (onTrailingTap == null)
+                Icon(Symbols.chevron_right_rounded, color: subColor.withValues(alpha: 0.6), size: 20.0)
+              else ...[
+                Container(width: 1, height: 28, color: subColor.withValues(alpha: 0.25)),
+                IconButton(
+                  tooltip: trailingTooltip,
+                  onPressed: onTrailingTap,
+                  icon: Icon(Symbols.edit_rounded, color: textColor, size: 20.0),
+                ),
+              ],
+            ],
+          ),
         ),
       ),
-    ));
+    );
   }
 }

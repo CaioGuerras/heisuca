@@ -1,18 +1,23 @@
+import '../features/baixados/ligacao.dart';
 import '../heisuca/heisuca_motion.dart'; // CGFLIX: entrada de abas sem perder estado.
-import '../heisuca/heisuca_library_screen.dart';
+import '../features/explorar/ligacao.dart';
 import '../heisuca/tv/heisuca_tv_home_screen.dart';
 import '../heisuca/tv/heisuca_tv_menu.dart';
 import '../heisuca/tv/heisuca_tv_settings_screen.dart';
 import '../heisuca/tv/heisuca_tv_back_handler.dart';
 import '../cgflix/cgflix_navigation.dart';
 import '../cgflix/home/cgflix_home_logic.dart';
-import '../heisuca/heisuca_floating_island.dart';
+import '../design/componentes/barra_flutuante.dart';
+import '../features/busca/ligacao.dart';
+import '../features/casca/casca.dart';
+import '../features/casca/pilula_do_perfil_ativo.dart';
+import '../features/tema_da_v2.dart';
 import '../heisuca/kids/heisuca_kids_flow.dart';
-import '../heisuca/heisuca_home_screen.dart';
-import '../heisuca/heisuca_profile_screen.dart';
+import '../features/inicio/ligacao.dart';
+import '../features/minha_lista/ligacao.dart';
 import '../cgflix/you/cgflix_favorites_screen.dart';
-import '../profiles/profile_avatar.dart';
 import 'dart:async';
+import 'updates/update_screen.dart';
 import '../media/ids.dart';
 import '../media/media_server_client.dart';
 import '../navigation/main_screen_scope.dart';
@@ -86,7 +91,6 @@ import 'profile/profile_switch_screen.dart';
 import 'video_player_screen.dart';
 import 'profile/profile_teardown.dart';
 import '../services/system_shelf_service.dart';
-import '../watch_together/watch_together.dart';
 
 /// Provides access to the main screen's focus control.
 // MainScreenFocusScope and SideNavigationBleedBuilder live in
@@ -242,6 +246,13 @@ bool shouldRetryActiveProfileBindAfterReconnect({
   return hasActiveProfile && !hasVisibleConnectedServers && (hasManagerOnlineServers || !hasKnownOfflineServers);
 }
 
+/// Heisuca: "Baixados" entra na barra flutuante? No modo infantil ela fica de fora, menos sem conexão
+/// (só os baixados funcionam) e quando a tela aberta já é a dos baixados (a barra mostra onde a pessoa está).
+@visibleForTesting
+bool baixadosNaBarraDaCasca({required bool infantil, required bool semConexao, required NavigationTabId abaAtual}) {
+  return !infantil || semConexao || abaAtual == NavigationTabId.downloads;
+}
+
 @visibleForTesting
 bool shouldRenderMainScreenOffline({
   required bool providerOffline,
@@ -387,7 +398,15 @@ class MainScreen extends StatefulWidget {
 class _MainScreenState extends State<MainScreen>
     with RouteAware, WindowListener, WidgetsBindingObserver, MountedSetStateMixin {
   NavigationTabId _currentTab = NavigationTabId.discover;
+  // Na TV, a soltura só pode agir se esta rota recebeu o início do mesmo aperto.
+  KeyDownEvent? _tvBackKeyDown;
   String? _selectedLibraryGlobalKey;
+
+  /// Fonte da camada "Minha lista" enquanto ela está aberta sobre as abas; a barra a mostra como destino ativo.
+  CgflixFavoritesSource? _myList;
+
+  /// Perfil que abriu a camada: se o perfil mudar, a lista aberta já não é a dele.
+  String? _myListProfileId;
   Future<void>? _desktopExitFuture;
 
   /// Whether the app is in offline mode (no server connection)
@@ -571,9 +590,7 @@ class _MainScreenState extends State<MainScreen>
       });
     }
 
-    // Set up Watch Together callbacks immediately (must be synchronous to catch early messages)
     if (!_isOffline) {
-      _setupWatchTogetherCallback();
       _setupSystemShelfDeepLink();
     }
 
@@ -826,35 +843,6 @@ class _MainScreenState extends State<MainScreen>
     _updateTvosMenuPassthrough();
   }
 
-  void _setupWatchTogetherCallback() {
-    try {
-      final watchTogether = context.read<WatchTogetherProvider>();
-      watchTogether.onMediaSwitched = (ratingKey, serverId, mediaTitle) {
-        appLogger.d('WatchTogether: Media switch received - navigating to $mediaTitle');
-        return _navigateToWatchTogetherMedia(ratingKey, serverId);
-      };
-      watchTogether.onHostExitedPlayer = () {
-        appLogger.d('WatchTogether: Host exited player - exiting player for guest');
-        // Watch Together playback lives in the profile navigator; root-level
-        // dialogs/profile picker must not be affected.
-        if (!mounted) return;
-        final navigator = Navigator.of(context);
-        bool isVideoPlayerOnTop = false;
-        navigator.popUntil((route) {
-          if (route.isCurrent) {
-            isVideoPlayerOnTop = route.settings.name == kVideoPlayerRouteName;
-          }
-          return true;
-        });
-        if (isVideoPlayerOnTop && navigator.canPop()) {
-          navigator.pop();
-        }
-      };
-    } catch (e) {
-      appLogger.w('Could not set up Watch Together callback', error: e);
-    }
-  }
-
   /// Set up launcher shelf deep link handling for Android TV and tvOS taps.
   void _setupSystemShelfDeepLink() {
     if (!Platform.isAndroid && !PlatformDetector.isAppleTV()) return;
@@ -917,20 +905,6 @@ class _MainScreenState extends State<MainScreen>
       unawaited(navigateToVideoPlayer(context, metadata: metadata));
     } catch (e) {
       appLogger.e('System shelf: failed to navigate to media', error: e);
-    }
-  }
-
-  /// Navigate to media when host switches content in Watch Together session.
-  /// Returns whether navigation was initiated; failures are re-dispatched on
-  /// the host's next state heartbeat.
-  Future<bool> _navigateToWatchTogetherMedia(String ratingKey, ServerId serverId) async {
-    if (!mounted) return false; // Check before any context usage
-
-    try {
-      return await navigateToWatchTogetherPlayback(context, ratingKey: ratingKey, serverId: serverId);
-    } catch (e) {
-      appLogger.e('WatchTogether: Failed to navigate to media', error: e);
-      return false;
     }
   }
 
@@ -1111,15 +1085,19 @@ class _MainScreenState extends State<MainScreen>
           // CGFLIX: fade-through conserva estado e desativa tickers das abas ocultas.
           child: cgflixUseYouTab(context)
               ? HeisucaTabStack(index: _currentIndex, children: _screens)
-              : IndexedStack(index: _currentIndex, clipBehavior: Clip.none, children: [
-                  // Aba oculta fora do foco: senão o D-Pad da TV entra nela (o UP do destaque caía no campo
-                  // da Busca, que fica no alto, em vez do avatar; bancada da TV, 30/10).
-                  for (var i = 0; i < _screens.length; i++)
-                    ExcludeFocus(
-                      excluding: i != _currentIndex,
-                      child: TickerMode(enabled: i == _currentIndex, child: _screens[i]),
-                    ),
-                ]),
+              : IndexedStack(
+                  index: _currentIndex,
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Aba oculta fora do foco: senão o D-Pad da TV entra nela (o UP do destaque caía no campo
+                    // da Busca, que fica no alto, em vez do avatar; bancada da TV, 30/10).
+                    for (var i = 0; i < _screens.length; i++)
+                      ExcludeFocus(
+                        excluding: i != _currentIndex,
+                        child: TickerMode(enabled: i == _currentIndex, child: _screens[i]),
+                      ),
+                  ],
+                ),
         ),
       ],
     );
@@ -1141,31 +1119,70 @@ class _MainScreenState extends State<MainScreen>
                 onSelectDestination: _handleTvDestination,
               )
             : cgflixUseYouTab(context) // CGFLIX: no celular a Início é Heisuca Flagship (Esboço 03B)
-                ? HeisucaHomeScreen(key: _screenKeys[tab], onOpenLibrary: _selectLibrary)
-                : DiscoverScreen(key: _screenKeys[tab]),
+            ? LigacaoDoInicio(key: _screenKeys[tab], aoAbrirBiblioteca: _selectLibrary)
+            : DiscoverScreen(key: _screenKeys[tab]),
       NavigationTabId.explore => ExploreScreen(key: _screenKeys[tab]),
-      NavigationTabId.libraries => cgflixUseYouTab(context) && !_isOffline
-          ? HeisucaLibraryScreen(key: _screenKeys[tab], initialLibraryKey: _selectedLibraryGlobalKey,
-              onLibrarySelected: _handleLibrariesScreenSelected)
-          : LibrariesScreen(
-        key: _screenKeys[tab],
-        onLibraryOrderChanged: _onLibraryOrderChanged,
-        onLibrarySelected: _handleLibrariesScreenSelected,
-      ),
+      NavigationTabId.libraries =>
+        PlatformDetector.isTV() && !_isOffline
+            ? LigacaoDoExplorar(
+                key: _screenKeys[tab],
+                naTv: true,
+                bibliotecaInicial: _selectedLibraryGlobalKey,
+                aoEscolherBiblioteca: _handleLibrariesScreenSelected,
+              )
+            : cgflixUseYouTab(context) && !_isOffline
+            ? LigacaoDoExplorar(
+                key: _screenKeys[tab],
+                bibliotecaInicial: _selectedLibraryGlobalKey,
+                aoEscolherBiblioteca: _handleLibrariesScreenSelected,
+              )
+            : LibrariesScreen(
+                key: _screenKeys[tab],
+                onLibraryOrderChanged: _onLibraryOrderChanged,
+                onLibrarySelected: _handleLibrariesScreenSelected,
+              ),
       NavigationTabId.liveTv => LiveTvScreen(key: _screenKeys[tab]),
-      NavigationTabId.search => SearchScreen(key: _screenKeys[tab]),
-      NavigationTabId.downloads => DownloadsScreen(key: _screenKeys[tab]),
-      NavigationTabId.settings => PlatformDetector.isTV()
-          ? const HeisucaTvSettingsScreen()
-          : SettingsScreen(key: _screenKeys[tab]),
+      NavigationTabId.search =>
+        PlatformDetector.isTV()
+            ? LigacaoDaBusca(key: _screenKeys[tab], naTv: true, focoInicial: false)
+            : cgflixUseYouTab(context)
+            ? LigacaoDaBusca(key: _screenKeys[tab], folgaInferior: Casca.reserva, focoInicial: false)
+            : SearchScreen(key: _screenKeys[tab]),
+      NavigationTabId.downloads =>
+        cgflixUseYouTab(context)
+            ? LigacaoDosBaixados(
+                perfil: _buildProfileAction(),
+                key: _screenKeys[tab],
+                folgaInferior: Casca.reserva,
+                aoExplorar: () => _selectTab(NavigationTabId.libraries),
+              )
+            : DownloadsScreen(key: _screenKeys[tab]),
+      NavigationTabId.settings =>
+        PlatformDetector.isTV() ? const HeisucaTvSettingsScreen() : SettingsScreen(key: _screenKeys[tab]),
     };
   }
 
   void _openTvMenu() {
-    HeisucaTvMenu.show(
-      context,
-      onSelectDestination: _handleTvDestination,
-    );
+    HeisucaTvMenu.show(context, onSelectDestination: _handleTvDestination, initialDestination: _tvDestinoAtual());
+  }
+
+  /// Destino do menu da TV que corresponde à tela aberta (recebe o foco e a marca ao abrir o menu).
+  String _tvDestinoAtual() {
+    switch (_currentTab) {
+      case NavigationTabId.search:
+        return 'Buscar';
+      case NavigationTabId.settings:
+        return 'Ajustes';
+      case NavigationTabId.libraries:
+        final chave = _selectedLibraryGlobalKey;
+        if (chave == null) return 'Início';
+        final chip = cgflixLibraryChips(
+          context.read<LibrariesProvider>().libraries,
+        ).where((c) => c.library.globalKey == chave).firstOrNull;
+        return chip?.label ?? 'Início';
+      default:
+        return 'Início';
+    }
   }
 
   void _handleTvDestination(String destination) {
@@ -1183,10 +1200,9 @@ class _MainScreenState extends State<MainScreen>
           'Séries' => CgflixChipKind.shows,
           _ => CgflixChipKind.animes,
         };
-        final lib = cgflixLibraryChips(context.read<LibrariesProvider>().libraries)
-            .where((chip) => chip.kind == kind)
-            .firstOrNull
-            ?.library;
+        final lib = cgflixLibraryChips(
+          context.read<LibrariesProvider>().libraries,
+        ).where((chip) => chip.kind == kind).firstOrNull?.library;
         if (lib != null) {
           _selectLibrary(lib.globalKey);
         } else {
@@ -1198,6 +1214,9 @@ class _MainScreenState extends State<MainScreen>
         break;
       case 'Ajustes':
         _selectTab(NavigationTabId.settings);
+        break;
+      case 'Atualizações':
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => const UpdateScreen()));
         break;
     }
   }
@@ -1317,6 +1336,8 @@ class _MainScreenState extends State<MainScreen>
     setState(() {
       _isReconnecting = false;
       _isOffline = newOffline;
+      // Sem conexão a lista não carrega: a camada fecha e fica a aba de baixo.
+      if (_isOffline) _myList = null;
       _selectedLibraryGlobalKey = _isOffline ? null : _selectedLibraryGlobalKey;
 
       if (_isOffline) {
@@ -1477,6 +1498,13 @@ class _MainScreenState extends State<MainScreen>
       return KeyEventResult.handled;
     }
 
+    // "Minha lista" aberta sobre a primeira aba: voltar fecha a lista antes de pedir o segundo toque para sair.
+    if (_myList != null) {
+      _closeMyList();
+      _lastBackPressAt = null;
+      return KeyEventResult.handled;
+    }
+
     // The tvOS engine normally passes root Menu presses through to UIKit. If a
     // stale event still reaches Flutter, avoid showing an exit prompt that
     // cannot be honored app-side. Log it: a Menu swallowed here with the
@@ -1546,24 +1574,32 @@ class _MainScreenState extends State<MainScreen>
 
   KeyEventResult _handleBackKey(KeyEvent event) {
     if (ModalRoute.of(context)?.isCurrent != true) {
+      _tvBackKeyDown = null;
       return KeyEventResult.ignored;
+    }
+
+    if (PlatformDetector.isTV()) {
+      if (!event.logicalKey.isBackKey) {
+        if (event is KeyDownEvent) _tvBackKeyDown = null;
+        return KeyEventResult.ignored;
+      }
+      if (event is KeyDownEvent) {
+        _tvBackKeyDown = event;
+      } else if (event is KeyUpEvent) {
+        final down = _tvBackKeyDown;
+        _tvBackKeyDown = null;
+        BackKeyCoordinator.markHandled();
+        if (down != null && down.physicalKey == event.physicalKey && down.logicalKey == event.logicalKey) {
+          return _handleTvBack();
+        }
+      }
+      // KeyUp órfão (menu/perfil já fechado) e repetição não podem sair do app.
+      return KeyEventResult.handled;
     }
 
     if (_suppressBackAfterPop && event.logicalKey.isBackKey) {
       if (event is KeyUpEvent) _suppressBackAfterPop = false;
       return KeyEventResult.handled;
-    }
-
-    if (PlatformDetector.isTV()) {
-      if (event.logicalKey.isBackKey) {
-        if (event is KeyUpEvent) {
-          final res = _handleTvBack();
-          BackKeyCoordinator.markHandled();
-          return res;
-        }
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
     }
 
     if (!_isSidebarFocused) {
@@ -1703,6 +1739,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void didPushNext() {
+    _tvBackKeyDown = null;
     _setTvosMenuPassthrough(false);
     // A pushed detail route covers the bottom bar — drop the mini-player to
     // the true (safe-area) bottom while it's hidden.
@@ -1715,6 +1752,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void didPopNext() {
+    _tvBackKeyDown = null;
     // Suppress stray back key events from the pop that just returned us here
     _suppressBackAfterPop = true;
     // Auto-clear after 2 frames in case no back event arrives
@@ -1792,6 +1830,8 @@ class _MainScreenState extends State<MainScreen>
     final wasMounted = _mountedTabs.contains(tab);
     setState(() {
       _currentTab = tab;
+      // Escolher uma aba fecha a camada "Minha lista".
+      _myList = null;
       if (!wasMounted) {
         _mountedTabs.add(tab);
         _screens = _buildScreens(_isOffline);
@@ -2074,8 +2114,8 @@ class _MainScreenState extends State<MainScreen>
           final reservedContentOffset = PlatformDetector.isTV()
               ? 0.0
               : alwaysExpanded
-                  ? SideNavigationRailState.expandedWidth
-                  : SideNavigationRailState.collapsedWidthForContext(context);
+              ? SideNavigationRailState.expandedWidth
+              : SideNavigationRailState.collapsedWidthForContext(context);
 
           return OverlaySheetHost(
             onOpenChanged: _handleOverlaySheetOpenChanged,
@@ -2086,6 +2126,9 @@ class _MainScreenState extends State<MainScreen>
             // chain to home. The host still closes an open sheet on system back.
             canPop: false,
             child: Focus(
+              onFocusChange: (focused) {
+                if (!focused) _tvBackKeyDown = null;
+              },
               onKeyEvent: (node, event) {
                 final rootEscapeResult = _handleDesktopRootEscape(event);
                 if (rootEscapeResult == KeyEventResult.handled) return rootEscapeResult;
@@ -2113,7 +2156,8 @@ class _MainScreenState extends State<MainScreen>
                     reservedSideNavigationWidth: reservedContentOffset,
                   );
                   return MainScreenFocusScope(
-                    focusSidebar: _focusSidebar,
+                    // TV não tem barra lateral: o ← na borda abre o trilho (o menu da TV).
+                    focusSidebar: PlatformDetector.isTV() ? _openTvMenu : _focusSidebar,
                     sideNavigationWidth: targetContentOffset,
                     reservedSideNavigationWidth: reservedContentOffset,
                     foregroundLeft: contentLayout.left,
@@ -2174,31 +2218,31 @@ class _MainScreenState extends State<MainScreen>
                               child: FocusScope(
                                 node: _sidebarFocusScope,
                                 child: SideNavigationRail(
-                                key: _sideNavKey,
-                                selectedTab: _currentTab,
-                                selectedLibraryKey: _selectedLibraryGlobalKey,
-                                isOfflineMode: _isOffline,
-                                isSidebarFocused: _isSidebarFocused,
-                                alwaysExpanded: alwaysExpanded,
-                                isReconnecting: _isReconnecting,
-                                onDestinationSelected: (tab) {
-                                  final restorePreviousFocus = tab == _currentTab;
-                                  _selectTab(tab);
-                                  _focusContent(restorePreviousFocus: restorePreviousFocus);
-                                },
-                                onLibrarySelected: (key) {
-                                  _selectLibrary(key);
-                                  _focusContent(restorePreviousFocus: false);
-                                },
-                                onNavigateToContent: _focusContent,
-                                onFloatingPanelChanged: (floating) {
-                                  if (_isSidebarFloatingPanel == floating) return;
-                                  setState(() => _isSidebarFloatingPanel = floating);
-                                },
-                                onReconnect: _triggerReconnect,
+                                  key: _sideNavKey,
+                                  selectedTab: _currentTab,
+                                  selectedLibraryKey: _selectedLibraryGlobalKey,
+                                  isOfflineMode: _isOffline,
+                                  isSidebarFocused: _isSidebarFocused,
+                                  alwaysExpanded: alwaysExpanded,
+                                  isReconnecting: _isReconnecting,
+                                  onDestinationSelected: (tab) {
+                                    final restorePreviousFocus = tab == _currentTab;
+                                    _selectTab(tab);
+                                    _focusContent(restorePreviousFocus: restorePreviousFocus);
+                                  },
+                                  onLibrarySelected: (key) {
+                                    _selectLibrary(key);
+                                    _focusContent(restorePreviousFocus: false);
+                                  },
+                                  onNavigateToContent: _focusContent,
+                                  onFloatingPanelChanged: (floating) {
+                                    if (_isSidebarFloatingPanel == floating) return;
+                                    setState(() => _isSidebarFloatingPanel = floating);
+                                  },
+                                  onReconnect: _triggerReconnect,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -2331,71 +2375,125 @@ class _MainScreenState extends State<MainScreen>
     );
   }
 
-  /// Heisuca: shell com Ilha Flutuante Inferior de Vidro (Início, Biblioteca, Buscar, Usuário).
+  /// Heisuca: casca da V2. A barra flutuante leva a Início, Explorar, Minha lista e Baixados;
+  /// o perfil fica no topo de cada tela.
   Widget _buildCgflixShell(BuildContext context) {
-    final profiles = context.watch<ActiveProfileProvider?>();
-    final activeProfile = profiles?.active;
     final insets = _miniPlayerInsets;
     if (insets != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) insets.setNavInsets(bottom: 80, start: 0);
+        if (mounted) insets.setNavInsets(bottom: Casca.reserva, start: 0);
       });
     }
 
-    final tabIndex = switch (_currentTab) {
-      NavigationTabId.discover => 0,
-      NavigationTabId.libraries => 1,
-      NavigationTabId.downloads => 2,
-      _ => 0,
-    };
+    final kids = heisucaKidsActive(context);
+    final activeProfileId = context.watch<ActiveProfileProvider?>()?.activeId;
+    final myList = _myList;
+    if (myList != null && _myListProfileId != activeProfileId) {
+      // Trocou o perfil com a lista aberta: a lista era do perfil anterior.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _closeMyList();
+      });
+    }
 
-    return Scaffold(
-      body: Stack(
+    final comBaixados = baixadosNaBarraDaCasca(infantil: kids, semConexao: _isOffline, abaAtual: _currentTab);
+    final index = myList != null
+        ? _myListDestination
+        : switch (_currentTab) {
+            NavigationTabId.libraries => 1,
+            NavigationTabId.downloads when comBaixados => 3,
+            _ => 0,
+          };
+
+    return Casca(
+      indice: index,
+      aoMudar: _selectShellDestination,
+      destinos: [
+        const DestinoDaBarra(icone: Symbols.home_rounded, rotulo: 'Início'),
+        DestinoDaBarra(
+          icone: Symbols.explore_rounded,
+          rotulo: 'Explorar',
+          aoSegurar: () => _showLibraryQuickPicker(context),
+        ),
+        const DestinoDaBarra(icone: Symbols.bookmark_rounded, rotulo: 'Minha lista'),
+        // No modo infantil os baixados só entram na barra sem conexão ou com a tela deles aberta.
+        if (comBaixados) const DestinoDaBarra(icone: Symbols.download_rounded, rotulo: 'Baixados'),
+      ],
+      corpo: Stack(
         children: [
+          // As abas continuam montadas por baixo da lista, paradas e fora do leitor de tela.
           Positioned.fill(
-            child: Column(
-              children: [
-                if (_isOffline) CgflixOfflineTopBar(reconnecting: _isReconnecting, onReconnect: _triggerReconnect),
-                Expanded(
-                  child: _isOffline
-                      ? MediaQuery.removePadding(context: context, removeTop: true, child: _buildTickerAwareStack())
-                      : _buildTickerAwareStack(),
+            child: Offstage(
+              offstage: myList != null,
+              child: TickerMode(
+                enabled: myList == null,
+                child: Column(
+                  children: [
+                    if (_isOffline) CgflixOfflineTopBar(reconnecting: _isReconnecting, onReconnect: _triggerReconnect),
+                    Expanded(
+                      child: _isOffline
+                          ? MediaQuery.removePadding(context: context, removeTop: true, child: _buildTickerAwareStack())
+                          : _buildTickerAwareStack(),
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
           ),
-          HeisucaFloatingIsland(
-            currentIndex: tabIndex,
-            userLabel: activeProfile?.displayName.split(RegExp(r'[\s._-]')).first ?? 'Você',
-            kids: heisucaKidsActive(context),
-            userAvatar: activeProfile == null ? null : ProfileAvatar(profile: activeProfile, size: 23, avatarUrl: profiles?.avatarUrlFor(activeProfile.id)),
-            onLibrariesLongPress: () {
-              Feedback.forLongPress(context);
-              _showLibraryQuickPicker(context);
-            },
-            onDestinationSelected: (i) {
-              if (i == 0) _selectTab(NavigationTabId.discover);
-              if (i == 1) _selectTab(NavigationTabId.libraries);
-              if (i == 2 && !heisucaKidsActive(context, listen: false)) _selectTab(NavigationTabId.downloads);
-              if (i == 2 && heisucaKidsActive(context, listen: false)) {
-                final source = CgflixFavoritesSource.of(context);
-                if (source != null) {
-                  cgflixOpenFavorites(context, source);
-                } else {
-                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Favoritos indisponíveis para esta conexão.')));
-                }
-              }
-              if (i == 3) {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const HeisucaProfileScreen(),
-                  ),
-                );
-              }
-            },
-          ),
+          if (myList != null)
+            Positioned.fill(
+              child: LigacaoDaMinhaLista(fonte: myList, folgaInferior: Casca.reserva),
+            ),
         ],
       ),
     );
+  }
+
+  /// Lugar de "Minha lista" na barra flutuante.
+  static const int _myListDestination = 2;
+
+  /// O avatar de quem está usando o app, no cabeçalho das telas da casca. Abre "Você".
+  Widget _buildProfileAction() {
+    return const Padding(
+      padding: EdgeInsetsDirectional.only(end: 8),
+      child: Center(child: SobOTemaDaV2(child: PilulaDoPerfilAtivo(soAvatar: true))),
+    );
+  }
+
+  void _selectShellDestination(int index) {
+    if (index == _myListDestination) {
+      _openMyList();
+      return;
+    }
+    final tab = switch (index) {
+      1 => NavigationTabId.libraries,
+      3 => NavigationTabId.downloads,
+      _ => NavigationTabId.discover,
+    };
+    if (!_getVisibleTabs(_isOffline).any((t) => t.id == tab)) {
+      if (_isOffline) showMainSnackBar('Sem conexão: só os baixados estão disponíveis.');
+      return;
+    }
+    _selectTab(tab);
+  }
+
+  void _openMyList() {
+    final source = _isOffline ? null : CgflixFavoritesSource.of(context);
+    if (source == null) {
+      showMainSnackBar(
+        _isOffline ? 'Sem conexão: só os baixados estão disponíveis.' : 'Minha lista indisponível para esta conexão.',
+      );
+      return;
+    }
+    setState(() {
+      _myList = source;
+      _myListProfileId = context.read<ActiveProfileProvider?>()?.activeId;
+    });
+  }
+
+  /// Fecha a camada "Minha lista"; a aba que estava por baixo volta a aparecer.
+  void _closeMyList() {
+    if (_myList == null) return;
+    setState(() => _myList = null);
+    _onScreen<TabVisibilityAware>(_currentTab, (screen) => screen.onTabShown());
   }
 }

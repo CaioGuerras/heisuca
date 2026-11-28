@@ -635,7 +635,9 @@ class TestTvBancada(unittest.TestCase):
     def test_menu_tv_aberto(self):
         menu = [{'desc': 'Família\nTrocar perfil'}] + [{'desc': d} for d in ITENS_MENU_TV]
         self.assertTrue(menu_tv_aberto(menu))
-        self.assertFalse(menu_tv_aberto(menu[1:]))
+        # Trilho (25/11): os destinos sem "Trocar perfil" já são o menu; as pílulas de biblioteca do Explorar, não.
+        self.assertTrue(menu_tv_aberto(menu[1:]))
+        self.assertFalse(menu_tv_aberto([{'desc': d} for d in ('Animes', 'Filmes', 'Séries', 'Não vistos')]))
 
     def test_achado_menu_preso(self):
         menu = [{'desc': 'Claudia\nTrocar perfil'}] + [{'desc': d} for d in ITENS_MENU_TV]
@@ -829,3 +831,162 @@ class TestTvBancada(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class TestAbrirDestinoNoTrilho(unittest.TestCase):
+    """Trilho da TV (25/11): Ajustes vem depois de Modo infantil, Retrospectiva e Trocar perfil. A bancada desce até o
+    item com foco ter o rótulo do destino; contar teclas pela lista do Modelo A parava no Modo infantil."""
+
+    TRILHO = ['Início', 'Filmes', 'Séries', 'Animes', 'Buscar', 'Modo infantil', 'Minha retrospectiva',
+              'Trocar perfil', 'Ajustes']
+
+    def _rodar(self, destino):
+        estado = {'menu': False, 'indice': 0}
+        abertos = []
+
+        def dump():
+            if not estado['menu']:
+                return [{'text': 'Assistir', 'focused': True, 'bounds': (90, 550, 330, 630)}]
+            return [{'desc': d, 'focused': i == estado['indice'], 'bounds': (90, 200 + 60 * i, 630, 250 + 60 * i)}
+                    for i, d in enumerate(self.TRILHO)]
+
+        def center(*_a, **_k):
+            if estado['menu']:
+                abertos.append(self.TRILHO[estado['indice']])
+                estado['menu'] = False
+            else:
+                estado['menu'] = True
+
+        def down(*_a, **_k):
+            estado['indice'] = min(estado['indice'] + 1, len(self.TRILHO) - 1)
+
+        with patch('tv.dump_tv', dump), patch('tv.dpad_up', lambda *a, **k: None), \
+             patch('tv.dpad_down', down), patch('tv.dpad_center', center), \
+             patch('tv.menu_tv_aberto', lambda nos: estado['menu']):
+            resultado = tv.abrir_destino_tv(destino)
+        return resultado, abertos
+
+    def test_ajustes_depois_dos_extras(self):
+        resultado, abertos = self._rodar('Ajustes')
+        self.assertEqual(resultado, (True, True))
+        self.assertEqual(abertos, ['Ajustes'])
+
+    def test_buscar(self):
+        _, abertos = self._rodar('Buscar')
+        self.assertEqual(abertos, ['Buscar'])
+
+
+class TestToqueNoAvatar(unittest.TestCase):
+    def test_toca_no_centro_dos_bounds_reais_sem_reescalar(self):
+        # O dump já usa pixels da tela: independe da densidade, da resolução e da margem segura.
+        for bounds in [(96, 54, 160, 118), (48, 27, 80, 59), (193, 109, 321, 237)]:
+            with self.subTest(bounds=bounds), patch('tv.dump_tv', return_value=[
+                {'desc': 'Abrir o menu, perfil Claudia', 'bounds': bounds},
+            ]), patch('tv.adb') as adb, patch('tv.texto', return_value='Physical size: 3840x2160'), \
+                    patch('tv.time.sleep'):
+                tv.tocar_avatar_tv()
+                x1, y1, x2, y2 = bounds
+                adb.assert_called_once_with('shell', 'input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
+
+    def test_aceita_rotulo_em_texto_e_ignora_no_sem_area(self):
+        with patch('tv.dump_tv', return_value=[
+            {'desc': 'Abrir o menu', 'bounds': (0, 0, 0, 0)},
+            {'text': 'Abrir o menu, perfil Caio', 'bounds': (110, 70, 190, 150)},
+        ]), patch('tv.adb') as adb, patch('tv.texto', return_value='Physical size: 1920x1080'), \
+                patch('tv.time.sleep'):
+            tv.tocar_avatar_tv()
+            adb.assert_called_once_with('shell', 'input', 'tap', '150', '110')
+
+    def test_sem_no_ou_bounds_validos_falha_sem_tocar_as_cegas(self):
+        for nos in [[], [{'text': 'Início', 'bounds': (96, 54, 160, 118)}],
+                    [{'desc': 'Abrir o menu', 'bounds': None}],
+                    [{'desc': 'Abrir o menu', 'bounds': (10, 20, 0, 0)}]]:
+            with self.subTest(nos=nos), patch('tv.dump_tv', return_value=nos), patch('tv.adb') as adb, \
+                    patch('tv.texto', return_value='Physical size: 1920x1080'), patch('tv.time.sleep'):
+                with self.assertRaisesRegex(RuntimeError, 'Abrir o menu.*bounds'):
+                    tv.tocar_avatar_tv()
+                adb.assert_not_called()
+
+
+class TestMenuTrilho(unittest.TestCase):
+    def test_trilho_sem_trocar_perfil_na_tela(self):
+        nos = [{'desc': d} for d in ('Claudia', 'Início', 'Filmes', 'Séries', 'Animes', 'Buscar', 'Modo infantil')]
+        self.assertTrue(menu_tv_aberto(nos))
+
+    def test_inicio_nao_e_menu(self):
+        nos = [{'desc': d} for d in ('Abrir o menu, perfil Claudia', 'HEISUCA', 'Assistir', 'Detalhes',
+                                      'Continuar assistindo')]
+        self.assertFalse(menu_tv_aberto(nos))
+
+
+class TestBibliotecaTv(unittest.TestCase):
+    def test_biblioteca_nao_passa_por_inicio(self):
+        nos = [{'desc': d} for d in ('Séries', 'Filmes', 'Animes', 'Não vistos', 'Título A–Z', 'Frieren, 2023')]
+        self.assertEqual(reconhecer_tela_tv(nos), 'biblioteca')
+
+    def test_voltar_da_biblioteca_da_back(self):
+        telas = [[{'desc': d} for d in ('Séries', 'Filmes', 'Título A–Z')],
+                 [{'desc': 'Continuar assistindo'}, {'desc': 'Assistir'}, {'desc': 'Detalhes'}]]
+        with patch('tv.dump_tv', lambda: telas[0] if not voltas else telas[1]), \
+             patch('tv.back', lambda *a, **k: voltas.append(1)):
+            voltas = []
+            nos, backs = voltar_ao_inicio(espera=0)
+        self.assertEqual(backs, 1)
+        self.assertEqual(reconhecer_tela_tv(nos), 'inicio')
+
+
+class TestCapturasDoPlayerTv(unittest.TestCase):
+    """Capturas de regressão: controle sumido e tecla MENU não provam o seletor de faixas."""
+
+    def _barra(self, foco='Assistir'):
+        return [
+            {'desc': r, 'focused': r == foco, 'bounds': (100 + i * 180, 700, 260 + i * 180, 800)}
+            for i, r in enumerate(['Voltar 10 segundos', 'Assistir', 'Avançar 10 segundos',
+                                   'Áudio', 'Legendas', 'Capítulos'])
+        ]
+
+    def test_06_acorda_controles_sumidos_antes_da_captura(self):
+        eventos = []
+        with patch('tv.dump_tv', side_effect=[[], self._barra()]), \
+             patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
+             patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
+            ok = tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png'))
+        self.assertTrue(ok)
+        self.assertEqual(eventos, ['baixo', 'baixo', 'baixo', '06_player_pausado.png'])
+
+    def test_06_nao_declara_pausado_se_controles_nao_aparecem(self):
+        with patch('tv.dump_tv', return_value=[]), patch('tv.dpad_down'), patch('tv.capturar_png') as captura:
+            self.assertFalse(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
+        captura.assert_called_once()  # A falha também deixa evidência visual.
+
+    def test_06_pausa_pelo_botao_quando_ok_anterior_so_acordou_hud(self):
+        tocando = self._barra()
+        tocando[1]['desc'] = 'Pausar'
+        tocando[1]['focused'] = True
+        eventos = []
+        with patch('tv.dump_tv', side_effect=[tocando, self._barra()]), \
+             patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
+             patch('tv.dpad_center', side_effect=lambda **kw: eventos.append('ok')), \
+             patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
+            self.assertTrue(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
+        self.assertEqual(eventos, ['baixo', 'ok', 'baixo', '06_player_pausado.png'])
+
+    def test_08_caminha_ate_audio_e_abre_com_ok_antes_de_capturar(self):
+        eventos = []
+        folha = [{'text': 'Áudio e legendas'}, {'text': 'Português (Brasil)'}, {'text': 'Desligada'}]
+        with patch('tv.dump_tv', side_effect=[self._barra(), self._barra('Avançar 10 segundos'),
+                                              self._barra('Áudio'), folha]), \
+             patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
+             patch('tv.dpad_right', side_effect=lambda **kw: eventos.append('direita')), \
+             patch('tv.dpad_center', side_effect=lambda **kw: eventos.append('ok')), \
+             patch('tv.menu') as menu, \
+             patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
+            ok = tv.capturar_menu_de_faixas_tv(Path('/tmp/08_player_audio_legenda.png'))
+        self.assertTrue(ok)
+        self.assertEqual(eventos, ['baixo', 'direita', 'direita', 'ok', '08_player_audio_legenda.png'])
+        menu.assert_not_called()
+
+    def test_08_toolbar_com_audio_legendas_nao_prova_menu_aberto(self):
+        with patch('tv.dump_tv', return_value=self._barra('Áudio')), patch('tv.dpad_down'), \
+             patch('tv.dpad_center'), patch('tv.capturar_png'):
+            self.assertFalse(tv.capturar_menu_de_faixas_tv(Path('/tmp/08_player_audio_legenda.png')))

@@ -25,6 +25,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Conferir se o ramo tem a ponta da V2
+        working-directory: .
+        run: scripts/heisuca-ramo-em-dia.sh "${{ github.ref_name }}"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -71,7 +74,9 @@ jobs:
           ORG_GRADLE_PROJECT_targetAbi: x86_64
           ORG_GRADLE_PROJECT_heisucaPreview: "true"
           GRADLE_OPTS: -Dorg.gradle.caching=false -Dorg.gradle.jvmargs=-Xmx3g
-        run: flutter build apk --debug --target-platform android-x64
+        run: |
+          flutter build apk --debug --flavor direct --target-platform android-x64
+          cp build/app/outputs/flutter-apk/app-direct-debug.apk build/app/outputs/flutter-apk/app-debug.apk
       - name: Liberar espaço da compilação antes do emulador
         run: |
           # O desastrado instala o APK pronto (desastrado.py: adb install).
@@ -89,6 +94,9 @@ jobs:
           HEISUCA_TESTE_SERVIDOR: ${{ secrets.HEISUCA_TESTE_SERVIDOR }}
           HEISUCA_TESTE_CONTAS: ${{ secrets.HEISUCA_TESTE_CONTAS }}
         with:
+          # Emulator fixo no 37.2.13 (build 16740729): com o 37.3.10 (imagem do runner de 24/11) as quatro suítes
+          # ficam sem tela (hierarquia vazia); o mesmo código de 17/11 (b61c7dda) passava no 37.2.13 e falha no 37.3.10.
+          emulator-build: 16740729
           api-level: 35
           # Retoma a imagem da K para comparar foco/Activity sem misturar com a troca para AOSP.
           target: google_apis
@@ -101,12 +109,16 @@ jobs:
           # AOSP trace 40303114336: raster preso em glGetActiveUniform/qemu_pipe_read.
           # swiftshader_indirect foi descontinuado no Emulator 36.4.9; usa o backend
           # de software suportado escolhido pelo Emulator, sem trocar o motor do app.
-          emulator-options: -no-window -gpu software -noaudio -no-boot-anim -camera-back none
+          # -feature -HostComposition: mesmo emulador e mesma correção da bancada (heisuca-bancada-android.yml): o qemu do
+          # Emulator 37.2.13 morria com SIGSEGV no renderizador do host. Medição: handoffs/NOITE_2026-11-16/ENTREGA_JARVIS.md.
+          emulator-options: -no-window -gpu software -feature -HostComposition -noaudio -no-boot-anim -camera-back none
           working-directory: apps/app
           script: |
-            adb root
+            # Run 43797998495: o adbd ainda reiniciava logo depois do boot e o "adb root" único caiu com "closed".
+            for tentativa in 1 2 3 4 5; do timeout 30 adb wait-for-device; if adb root; then break; fi; echo "Tentativa $tentativa/5 de adb root falhou, aguardando..."; sleep 3; done  # uma linha: o emulator-runner roda cada linha num sh -c separado
             timeout 45 adb wait-for-device
             adb shell id
+            test "$(adb shell id -u | tr -d '\r')" = 0
             # 40312145102: pressão CPU 91%, main pronta esperando CPU por 169 s.
             # Pixel 6 mantém ~411 x 914 dp: metade dos pixels por eixo e da densidade.
             # Só o AVD muda; nenhuma redução de efeitos ou prazo no aplicativo.

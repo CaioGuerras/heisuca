@@ -29,6 +29,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Conferir se o ramo tem a ponta da V2
+        working-directory: .
+        run: scripts/heisuca-ramo-em-dia.sh "${{ github.ref_name }}"
 
       - name: Liberar espaco em disco na VM
         working-directory: /
@@ -111,7 +114,7 @@ jobs:
       - name: Testar limites nativos do buffer mpv
         run: |
           cd android
-          ./gradlew :app:testDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest -PtargetAbi=arm64-v8a -PheisucaPreview=true
+          ./gradlew :app:testDirectDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest --tests app.heisuca.updates.* -PtargetAbi=arm64-v8a -PheisucaPreview=true
 
       - name: Compilar APK Release (arm64-v8a)
         run: |
@@ -119,7 +122,14 @@ jobs:
           if [[ "$GITHUB_REF_NAME" == codex/heisuca-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then
             preview_args+=(-PheisucaPreview=true)
           fi
-          flutter build apk --release --target-platform android-arm64 --split-per-abi -PtargetAbi=arm64-v8a "${preview_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
+          # Atualizador próprio: só o flavor direct. No ramo de produção é a versão do site; em claude/heisuca-* é o
+          # "Heisuca Teste", que se atualiza pelo canal de teste (com código). A da Play nunca recebe feed.
+          feed_args=()
+          if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then
+            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br)
+          fi
+          flutter build apk --release --flavor direct --target-platform android-arm64 --split-per-abi -PtargetAbi=arm64-v8a "${preview_args[@]}" "${feed_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-direct-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
 
       - name: Conferir pacote, providers e assinatura do APK
         run: python3 scripts/heisuca-validar-apk.py build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -156,7 +166,7 @@ jobs:
 
       # Universal arm + arm64 para Fire TV Stick e TV box de 32 bits (sideload pelo Downloader; .aab não serve).
       # Sem -PtargetAbi: o preparo do FFmpeg cobre todas as ABIs; -PheisucaAbis tira do pacote as libs de x86/x86_64.
-      # versionCode igual ao do split arm64 (2000 + build) para um poder substituir o outro sem "downgrade".
+      # Mesmo versionCode do pubspec em todas as ABIs, sem acréscimo do Flutter; o feed usa esse número.
       - name: Compilar APK Release universal (armeabi-v7a + arm64-v8a)
         run: |
           preview_args=()
@@ -165,8 +175,14 @@ jobs:
           fi
           build_number=$(sed -n 's/^version: *[^+]*+\([0-9]\+\).*/\1/p' pubspec.yaml)
           [ -n "$build_number" ] || { echo "::error::build number não encontrado no pubspec.yaml"; exit 1; }
-          rm -f build/app/outputs/flutter-apk/app-release.apk
-          flutter build apk --release --target-platform android-arm,android-arm64 --build-number "$((2000 + build_number))" -PheisucaAbis=armeabi-v7a,arm64-v8a "${preview_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
+          # Atualizador próprio: só o flavor direct. No ramo de produção é a versão do site; em claude/heisuca-* é o
+          # "Heisuca Teste", que se atualiza pelo canal de teste (com código). A da Play nunca recebe feed.
+          feed_args=()
+          if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then
+            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br)
+          fi
+          flutter build apk --release --flavor direct --target-platform android-arm,android-arm64 --build-number "$build_number" -PheisucaAbis=armeabi-v7a,arm64-v8a "${preview_args[@]}" "${feed_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
+          cp build/app/outputs/flutter-apk/app-direct-release.apk build/app/outputs/flutter-apk/app-release.apk
 
       - name: Conferir ABIs, pacote e assinatura do APK universal
         run: |
@@ -267,17 +283,17 @@ jobs:
           } > android/key.properties
 
       - name: Compilar AAB Release (Play)
-        run: flutter build appbundle --release -PheisucaLoja=true --dart-define=GIT_COMMIT=${{ github.sha }}
+        run: flutter build appbundle --release --flavor play -PheisucaLoja=true --dart-define=GIT_COMMIT=${{ github.sha }}
 
       - name: Conferir assinatura e pacote do AAB
-        run: python3 scripts/heisuca-validar-aab.py build/app/outputs/bundle/release/app-release.aab
+        run: python3 scripts/heisuca-validar-aab.py build/app/outputs/bundle/playRelease/app-play-release.aab
 
       - name: Publicar Artifact Heisuca AAB
         uses: actions/upload-artifact@v4
         with:
           name: heisuca-aab
           path: |
-            apps/app/build/app/outputs/bundle/release/*.aab
+            apps/app/build/app/outputs/bundle/playRelease/*.aab
             apps/app/assets/heisuca/CHANGELOG_USUARIO.md
           if-no-files-found: error
           retention-days: 14

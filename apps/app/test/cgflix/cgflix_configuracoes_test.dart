@@ -47,7 +47,7 @@ void main() {
     expect(y(tester, 'Ajuda'), lessThan(y(tester, 'Avançado')));
     // Itens comuns em cima, com o valor atual no resumo.
     expect(find.text('Tema'), findsOneWidget);
-    expect(find.text('Isis'), findsOneWidget);
+    expect(find.text('Escuro'), findsOneWidget);
     expect(find.text('Idioma do app'), findsOneWidget);
     expect(find.text('Português (Brasil)'), findsOneWidget);
     expect(find.text('Áudio e legenda'), findsOneWidget);
@@ -81,11 +81,11 @@ void main() {
     await principal(tester);
     await tester.tap(find.text('Avançado'));
     await tester.pumpAndSettle();
+    expect(find.text('Assistir juntos'), findsNothing);
+    expect(find.text('Recursos extras'), findsNothing);
     for (final texto in [
       t.connections.sectionTitle,
       t.connections.addConnection,
-      'Recursos extras',
-      'Assistir juntos',
       'Ao assistir (técnico)',
       'Reprodução avançada',
       'Opções do mpv',

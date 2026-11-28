@@ -1,5 +1,533 @@
 # Heisuca — entrega da rodada de 24/10/2026
 
+## Ordem de 09/11/2026 — Marca única dos apps (Ultron) — entregue para revisão em 10/11
+
+Base `2e61808de689b2f060381730aabd15373c17d0a7`, depois da remoção do Assistir juntos.
+Primeira integração `d90bc32044057b654d678d7af24831cb2fd5595d`; complementação `4fa4bf741711ef96e176afd9dd7573a86193d641`; projeção neutra do player `61189b5878024b9cb446b53e59910a93733cfc57`.
+Ramo de publicação único `codex/heisuca-home-site`; worktree próprio, checkout compartilhado preservado.
+**TESTE 2.0.34+2046**. Sem PR, merge, release, AAB, produção, mudança de applicationIds ou telemetria.
+
+- Pasta `docs/marca_2026-11-09/` trazida integralmente de `origin/visao/marca-2026-11-09`, após ler LEIA.
+- Base e sete temas gerados copiados sem alterar valores nem formatação; teste confere igualdade exata com a fonte.
+- `tema_shinju.dart` e recursos antigos aposentados/arquivados. Shikkoku, Hisui e Sumi são as bases adultas.
+- `cgflix_palette` é adaptador dos tokens; esquemas, mono, configurações, foco, HeisucaTheme e componentes consomem
+  a mesma fonte. Identificadores históricos isis/heitor/tv são compatibilidade, sem paletas independentes.
+- Celular: Automático, Shikkoku, Hisui e Sumi. TV: Shikkoku e Sumi. Nomes antigos e preferência incompatível com TV
+  migram e persistem apenas quando havia escolha anterior; a inicialização repete a persistência após terminar a detecção da TV.
+- Automático acompanha a luminosidade também no ícone. Android recebeu alias Sumi e abertura nativa correspondente.
+- Página e halo da interface neutros, botão Assistir neutro, player nos neutros de Sumi. Foco TV usa escala 1,06
+  e anel de 3 px pelo token. Arte, véus pretos, sombras, cores de legenda e avatares funcionais preservados.
+- Inter nos títulos/texto, inclusive código, registros e painéis técnicos, Sora restrita ao logotipo, japonês/Fredoka preservados. Ícones, banner, notificação e SVGs novos.
+- Kids troca somente acentos: Hisui de dia/sistema claro e Shikkoku de noite/sistema escuro, mantendo Fredoka/animações.
+  Os arquivos gerados diurnos incluem fundos próprios; pela ordem explícita do dono, o adaptador usa fundo/texto/botão
+  adultos e só acento/acento suave dos tokens kids. A abertura infantil na TV conserva o tema adulto ativo. Os arquivos gerados continuam idênticos à fonte.
+- Changelog: **“Visual novo: três temas (Shikkoku, Hisui e Sumi) e ícone novo.”**
+- `heisuca-checar.sh`, workflows, servidor e dependências sem alterações. Remoção do Assistir juntos preservada.
+
+### Provas locais
+
+- Novos testes escritos antes da adaptação: base falhou em oito verificações de migração/opções/tema aplicado.
+  Teste adicional do ícone automático também falhou antes da correção; evidências vermelhas preservadas.
+- 24 verificações novas: migração/persistência, opções da TV/celular, contraste dos três temas, igualdade dos gerados,
+  bases adultas dos quatro acentos diurnos/noturnos, abertura kids na TV, Sumi, botão/tipografia e ícone automático.
+  Nomes com acentos (Matinê, Automático) e claro também migram. O teste do player exige cores neutras e cache estável
+  sob os três temas adultos, preservando o Sumi dourado fora dele.
+- Portão da árvore final: **178 Python, 2.289 Flutter / 3 pulados e 8 Impeller**, verde.
+  Log `/tmp/ultron-marca-gate-2046.log`. Nenhum limite ou skip alterado no portão.
+- Análise geral do app: **40 avisos/info preexistentes**, contra 41 na base; nenhum diagnóstico novo.
+  Tokens imutáveis são excluídos do lint como os demais gerados; compilação/testes continuam conferindo-os e a cópia exata.
+- Testes antigos mantêm os mesmos limites de contraste/foco, agora exigindo Inter/tokens novos. Navegação em Ajustes
+  percorre a linha Tema adicional da TV e rola até itens abaixo das quatro opções no celular.
+- Duas imagens de referência da Home atualizadas para a marca nova, após inspeção visual; testes continuam comparando pixels.
+- Primeira suíte ampla local da marca: 8.966 passaram / 71 pulados / 30 falhas, contra 10 falhas da base.
+  As 20 novas encontradas foram tratadas: nomes atuais nos testes, alias Sumi na lista exata de componentes exportados,
+  contorno interativo com Texto2 (>=3:1; Borda fica nas divisórias), quatro entradas para os stops da abertura e
+  nenhuma criação de theme_mode em exportação sem escolha anterior. Testes de exportação não foram alterados.
+- Regressões localizadas: 135 testes passaram. Refino de telas + marca: 71 passaram. Nenhum limite de foco/contraste reduzido.
+- Os 12 pulados adicionais do modo padrão são novas capturas opcionais da variante Sumi, pelas flags já existentes.
+  Executados explicitamente com `CGFLIX_CAPTURAS`: **12 passaram, nenhum pulado**. Os 59 pulados anteriores permanecem.
+- Suíte ampla da 2045: **8.990 passaram / 71 pulados / 10 falhas**, os mesmos dez casos da base, zero novo.
+  Depois, revisão visual da captura real revelou controles dourados no player: código da 2045 não é o fim desta ordem.
+- Player 2046 tem projeção neutra derivada só dos tokens Sumi, sem novo tema selecionável nem cores próprias.
+  Flag separada no cache mantém o tema estável; botão de play/pausa usa BotaoFundo/BotaoTexto para manter contraste.
+  Teste novo falhou antes; marca/tema/cache/navegação/foco **51 passaram** depois.
+- Suíte completa da 2046: **8.991 passaram / 71 pulados / 10 falhas**, mesmos dez nomes da base; **zero falhas novas**.
+  Comparação exata preservada em `ultron-marca-full-comparacao-2046.json`. Logs `/tmp/ultron-marca-*.log`.
+- Roteiro TV agora procura Sobre pelo rótulo focado e exige a página real (slogan + Dicas do Heisuca): três novos testes
+  Python falharam antes e passaram depois. Impede falso verde quando só um ajuste mudou de valor; demais checks intactos.
+- Grep Shinju/8155E3: só migração comentada; grep watch_together/watchTogether no app vazio.
+
+### Actions, artefatos, revisão e desfazer
+
+Código final **`61189b5878024b9cb446b53e59910a93733cfc57`**, TESTE **2.0.34+2046**.
+
+| Run desta SHA | Resultado |
+| --- | --- |
+| [Android/MobSF 42790880079](https://github.com/CaioGuerras/heisuca/actions/runs/42790880079) | Verde; AAB pulado |
+| [Bancada Android 42790879913](https://github.com/CaioGuerras/heisuca/actions/runs/42790879913) | Verde; limites visuais abaixo |
+| [TV 42790879993](https://github.com/CaioGuerras/heisuca/actions/runs/42790879993) | Jobs verdes nos dois perfis; relatórios ATENÇÃO por foco na Busca |
+| [Segurança 42790879658](https://github.com/CaioGuerras/heisuca/actions/runs/42790879658) | Verde |
+| [Atualizador TV 42790879686](https://github.com/CaioGuerras/heisuca/actions/runs/42790879686) | Verde; sintético 2046 → 2047 |
+| [Desastrado 42790879557](https://github.com/CaioGuerras/heisuca/actions/runs/42790879557) | Job verde; relatório ATENÇÃO |
+
+- TV Google e TV box trazem **ATENÇÃO** por foco invisível na Busca; o relatório Google da base `42732218527` já tinha o achado.
+  Não é aprovação plena da TV. Sobre agora abriu realmente e foi reconhecido por conteúdo, sem falso verde.
+- Desastrado injetou 5.000 eventos, mas relatório **ATENÇÃO**: vídeo indisponível para a etapa de queda de rede,
+  saída da conta não concluída para senha errada, tela sem marco/mensagem com servidor fora e ANR do Pixel Launcher.
+  Esses passos não são aprovação; não alterei servidor nem reduzi a exigência dos testes.
+- Atualizador comprovou anúncio, cancelamento/cache vazio, integridade/certificado e permissão negada antes da instalação.
+- Capturas da SHA611 inspecionadas: Google TV `01_inicio.png` tem Home Shikkoku carregada;
+  `06_player_pausado.png` do Google TV tem HUD neutro, mas sem quadro de vídeo; a TV box ainda mostra spinner. Android `05-player-inicio.png` tem vídeo renderizado
+  e HUD neutro de Sumi: pausa clara com ícone preto, textos de áudio/legendas claros, sem dourado.
+- Capturas em `~/cgflix/handoffs/PROVAS_ULTRON_MARCA_2026-11-09/{googletv-2046,bancada-android-2046}/`.
+  Roteiro não alterna temas: não há Home real capturada em Hisui/Sumi. Capturas Sumi opcionais são widgets.
+  Android `02-inicio` é skeleton, `16/17/18` mostram launcher e `21` tem vídeo+spinner; não comprovam visualmente
+  ações de sessão/restauração estabilizada, apesar do relatório automático verde.
+- APKs ARM64 `13752531480` e universal `13752411978`, retidos para revisão, sem distribuição:
+  ambos `versionCode=2046`, pacote `app.heisuca.player.teste.home`, certificado SHA-256
+  `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1`, igual à base.
+  SHA-256 APK ARM64 `1ef821a68c3902eda1ab2434872e1dd878931e38ece446d94f1cb08052d4af5e`;
+  universal `ee725a9a9c8f5c319038d1716d7a08d3724a6845154cb01de843e044eb6c54d8`.
+- Não testado em aparelho físico; revisão independente Claude/Gemini pendente. Nada de produção.
+- Rodadas intermediárias e a captura dourada2045 estão preservadas como histórico, não provas do código final.
+  d90 teve Bancada Android ocupada; proteção preservada. Workflows e portão não foram alterados.
+- Originais aposentados/temporários preservados em `~/Arquivos_Obsoletos/2026-11-09_heisuca_marca/`.
+  `dart_test.yaml` local limitava concorrência só na bancada Whatbox; arquivado, nunca commitado.
+- Desfazer: reverter **61189b58**, **4fa4bf74**, **d90bc320**, nessa ordem, preservando remoção/atualizador anteriores.
+  Para instalar APK reconstruído, usar build number maior que o instalado e preservar assinatura/applicationId.
+
+
+
+
+## 09/11/2026 — Remoção definitiva do Assistir juntos (Ultron) — entregue para revisão
+
+Árvore final de código `31a34c29fc231723666d3ce09d2000098c2da737`, ramo único `codex/heisuca-home-site`.
+Remoção `ae2212a0`, expectativas do Avançado `55567964`, contexto da Home `31a34c29`.
+Base de código `4097266`; consolidação do D `17e4a183` preservada. **TESTE 2.0.34+2043**, applicationIds preservados.
+Push direto; sem PR, merge, publicação de release/AAB, produção ou distribuição de APK.
+
+- Módulo inteiro, parte do player, provider/rotas/menus/overlays e preferências do recurso removidos.
+- Abertura, troca de fonte/episódio, seek, velocidade, PiP e saída mantêm os guardas locais de dono e geração.
+- Traduções-fonte de todos os idiomas sem o recurso; geradas novamente com `dart run slang`.
+- `base_peer_service.dart` era exclusivo do transporte removido e também saiu. Fake de Player compartilhado preservado
+  por renomeação `test/test_helpers/watch_together_fakes.dart` → `player_fakes.dart`; falsos de transporte retirados.
+- Testes exclusivos saíram; testes mistos preservam as verificações dos demais recursos. Nenhum skip novo.
+- Changelog do usuário: **“O Assistir juntos saiu do app.”**
+- `web_socket_channel` continua necessário nos eventos de biblioteca (`library_event_socket.dart` e conectores).
+- Chromecast remoto em MainActivity/focusable_text_field e AirPlay preservados; nenhum Cast substituto criado.
+- Workflows e `heisuca-checar.sh` sem alteração. Só comentário obsoleto de ResumeStallPolicy saiu, sem mudar nenhum valor.
+- Servidor Go legado/protocolo continuam fora do cliente compilado; gerador deixou de emitir o Dart apagado.
+  Nenhum serviço/configuração de servidor mudou. Relay de conectividade Plex foi preservado.
+
+### Validação local final
+
+- Busca exigida `git grep -n -i -e watch_together -e watchTogether -- apps/app`: **vazia** (rc 1 / zero bytes).
+- Portão repetido na árvore corrigida: **175 Python, 2.265 Flutter / 3 pulados, 8 Impeller**, verde.
+- Suíte completa: **8.958 passaram, 59 pulados preexistentes, 10 falharam**. Base D **9.262/59/10**.
+  Comparação exata por nome: **zero falhas novas** e mesmos dez casos, nenhum omitido. Suíte geral conserva essas falhas.
+- Análise estrita: **104 Dart alterados sem apontamentos** (103 + teste adicional; contexto da Home revalidado).
+  Análise geral do app: **41 avisos/info**, contra 43 na base; zero diagnóstico novo, sem alterar configuração da análise.
+  Testes de dependências vendorizadas têm seus próprios dev-deps; o escopo do app é `lib integration_test test_driver test`.
+- Gerador do servidor Go: 9 testes; isolamento do codegen: 8 testes, ambos verdes. Strings regeneradas com Slang.
+- A suíte ampla detectou duas expectativas antigas de presença no Avançado; passaram a exigir ausência, mantendo
+  os outros asserts e o teste de cabeçalhos. Arquivo inteiro: 9 testes passaram.
+- A suíte também detectou contexto do provider Plex fora do build após retirar Consumer. Builder local corrigiu;
+  testes de Discover intactos após a falha: Home + Configurações **20 passaram**. Não houve afrouxamento para passar.
+- Logs integrais anteriores, inclusive falhos, e finais preservados em
+  `~/cgflix/handoffs/PROVAS_ULTRON_REMOVER_ASSISTIR_JUNTOS_2026-11-09/`.
+  `/tmp/ultron-remover-gate-final.log`, `/tmp/ultron-remover-full.log`, `/tmp/ultron-remover-comparison.json`,
+  `/tmp/ultron-remover-analysis-comparison.json`, `/tmp/ultron-remover-contexto-strict.log`.
+
+### Actions da árvore final
+
+- [Android `42732218992`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218992): **verde**, APKs e MobSF; AAB pulado.
+  Direta ARM64 e universal confirmaram `versionCode=2043`; certificado SHA-256
+  `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1`, igual à base.
+  Artefatos retidos para revisão: ARM64 `13726760115`, universal `13725234274`, validade até 24/11; sem distribuição.
+  SHA-256 dos APKs: ARM64 `83d662a24d3027973ae99f6a751ae5b50a8598afb00614727eb624eb6dbf78f7`;
+  universal `c91b164505da399b9ba062d70530551d69b62be75551efe3b4dd26a5678770ff`.
+  Compilação TV conferiu permissões direta/Play e `versionCode=2043` em ambas.
+- [Bancada Android `42732218773`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218773): **verde**.
+- [TV `42732218527`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218527): **verde**, Google TV e TV box API 36 / 1,5 GB.
+- [Segurança `42732218546`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218546): **verde**.
+- [Atualizador TV `42732218529`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218529): primeira tentativa
+  falhou no ADB de preparação do emulador, antes de iniciar o roteiro Python/app (exit 255; offline/not found).
+  Sem artefato de roteiro na primeira. **Tentativa 2 verde**, mesma SHA e nenhum ajuste de workflow/configuração.
+  Relatório confirmou anúncio, cancelamento/cache vazio, integridade/certificado, permissão negada e instalação **2043 → 2044**.
+- [Desastrado `42732218651`](https://github.com/CaioGuerras/heisuca/actions/runs/42732218651): **em execução**, não contado como aprovado.
+- Runs intermediários não validam o Builder final. Não testado em aparelho físico; revisão independente pendente.
+
+### Arquivos apagados (37)
+
+- `apps/app/lib/screens/video_player/parts/watch_together.dart`
+- `apps/app/lib/services/base_peer_service.dart`
+- `apps/app/lib/watch_together/models/playback_state.dart`
+- `apps/app/lib/watch_together/models/sync_message.dart`
+- `apps/app/lib/watch_together/models/watch_session.dart`
+- `apps/app/lib/watch_together/models/watch_session.freezed.dart`
+- `apps/app/lib/watch_together/primitives.dart`
+- `apps/app/lib/watch_together/providers/watch_together_provider.dart`
+- `apps/app/lib/watch_together/screens/watch_together_screen.dart`
+- `apps/app/lib/watch_together/services/attached_player.dart`
+- `apps/app/lib/watch_together/services/clock_sync.dart`
+- `apps/app/lib/watch_together/services/current_playback_dispatcher.dart`
+- `apps/app/lib/watch_together/services/guest_playback_reconciler.dart`
+- `apps/app/lib/watch_together/services/host_playback_coordinator.dart`
+- `apps/app/lib/watch_together/services/recent_rooms_service.dart`
+- `apps/app/lib/watch_together/services/recent_rooms_service.g.dart`
+- `apps/app/lib/watch_together/services/relay_protocol.g.dart`
+- `apps/app/lib/watch_together/services/watch_together_controller.dart`
+- `apps/app/lib/watch_together/services/watch_together_peer_service.dart`
+- `apps/app/lib/watch_together/services/watch_together_relay_endpoint.dart`
+- `apps/app/lib/watch_together/watch_together.dart`
+- `apps/app/lib/watch_together/widgets/join_session_dialog.dart`
+- `apps/app/lib/watch_together/widgets/watch_together_overlay.dart`
+- `apps/app/test/watch_together/attached_player_test.dart`
+- `apps/app/test/watch_together/clock_sync_test.dart`
+- `apps/app/test/watch_together/current_playback_dispatcher_test.dart`
+- `apps/app/test/watch_together/guest_playback_reconciler_test.dart`
+- `apps/app/test/watch_together/host_playback_coordinator_test.dart`
+- `apps/app/test/watch_together/playback_state_test.dart`
+- `apps/app/test/watch_together/primitives_test.dart`
+- `apps/app/test/watch_together/recent_rooms_service_test.dart`
+- `apps/app/test/watch_together/sync_message_test.dart`
+- `apps/app/test/watch_together/watch_together_controller_test.dart`
+- `apps/app/test/watch_together/watch_together_overlay_test.dart`
+- `apps/app/test/watch_together/watch_together_peer_service_test.dart`
+- `apps/app/test/watch_together/watch_together_provider_test.dart`
+- `apps/app/test/watch_together/watch_together_screen_test.dart`
+
+### Continuidade e reversão
+
+- Handoff: `~/cgflix/handoffs/HANDOFF_ULTRON_REMOVER_ASSISTIR_JUNTOS_2026-11-09.md`.
+- Originais removidos: `~/Arquivos_Obsoletos/2026-11-09_heisuca_remover_assistir_juntos/`.
+  Configuração local temporária de concorrência foi arquivada e nunca commitada.
+- Desfazer a tarefa: reverter `31a34c29`, `55567964`, `ae2212a0`, nessa ordem; pode acumular com `--no-commit`
+  e concluir numa única reversão. Preservar D, spec, dados/perfis e serviços. Checkout do Jarvis preservado em `54d6053`.
+
+## 08/11/2026 — Pacote D, atualizador fora da Play (Ultron) — entregue para revisão independente (fechado em 09/11)
+
+Base `5da72fd`, contém C entregue e spec `2dba3aa`, lida integralmente. Ramo único `codex/heisuca-home-site`.
+Sem servidor, feed real, domínio inventado, promoção, release/AAB ou distribuição de APK. Revisão Claude pendente.
+APKs retidos; somente Caio e Rosiel podem recebê-los depois da revisão independente.
+Versão do pacote D: **TESTE 2.0.34+2042**; applicationIds preservados.
+
+### Unidade D1 — feed e verificação
+
+- `UpdateFeedClient`: HTTPS, host/origem de feed explícito, hosts de APK autorizados, redirects manuais limitados,
+  JSON em fluxo até 64 KiB, validação de campos/tipos/canal/ABI/tamanho/hashes; erros sem endereço/código secreto.
+- Defines: `HEISUCA_UPDATE_FEED_URL`, `HEISUCA_UPDATE_APK_HOSTS` (hosts separados por vírgula),
+  `HEISUCA_DISTRIBUTION` (`direct` padrão / `play`). Sem feed válido ou na Play, zero consultas.
+- `UpdateChecker`: só build maior; data persistida antes da consulta, chamadas simultâneas agrupadas,
+  pausa durante reprodução e descarta respostas se a reprodução/canal mudar. Erros automáticos silenciosos.
+- TDD: **19 falharam / 2 passaram** no esqueleto; implementação **21 passaram**. Análise estrita de três arquivos sem achados.
+  Logs `/tmp/ultron-d1-red.log`, `/tmp/ultron-d1-green.log`, `/tmp/ultron-d1-analyze.log`.
+- Dúvidas registradas conforme spec: “uma verificação/dia” foi interpretada como janela de 24 h inclusive no botão manual;
+  beta requer ler estável + beta na mesma verificação. Código de teste seleciona somente teste, sem misturar canais públicos.
+  Não foi inventada exceção à cota diária. Tamanho máximo escolhido: 64 KiB; código aceita 20–256 caracteres URL-safe.
+- D1–D4 foram commitadas e enviadas separadamente; os ajustes posteriores alteram somente CI/roteiro e relatório.
+
+### Estado da entrega
+
+Implementação, suíte comparada, APKs e CI Android/Segurança/TV geral comprovados abaixo.
+Revisão Claude e bancada independente Gemini pendentes. Bancada específica do atualizador aprovada no CI `42554278602`;
+revisão independente e aparelho físico continuam pendentes. Nenhum APK distribuído.
+
+### Unidade D2 — download privado e cancelamento
+
+- Download em fluxo para `cache/updates`, arquivo único por tentativa, progresso, cancelamento inclusive aguardando cabeçalhos,
+  confirmação de tamanho e SHA-256 antes de renomear `.part` para `.apk`. Folga mínima de espaço: 64 MiB além do APK.
+- Falha/cancelamento remove somente os arquivos transitórios da própria tentativa, conforme autorização explícita da spec.
+  Não usa o cliente autenticado de mídia; redirecionamentos passam pela mesma lista de hosts/HTTPS de D1.
+- TDD: esqueleto **3 passaram / 5 falharam**; teste adicional de falha no encerramento do fluxo falhou antes da correção.
+  Final: **30 passaram** (21 de D1 + 9 de D2), análise estrita de dois arquivos sem achados.
+  Logs `/tmp/ultron-d2-red.log`, `/tmp/ultron-d2-cleanup-red.log`, `/tmp/ultron-d2-green-final.log`.
+
+### Unidade D3 — instalador, ABI e variantes
+
+- Variantes Android `direct` (padrão) e `play`; só direta declara `REQUEST_INSTALL_PACKAGES` e registra o canal nativo.
+  A Play desativa o atualizador também pelo `FLUTTER_APP_FLAVOR`; `heisucaLoja` não aceita tarefa direct.
+  Nenhum applicationId/sufixo foi alterado. Workflows preservam os nomes de arquivo consumidos pelas bancadas.
+- `ApkInstaller` escolhe por `Build.SUPPORTED_ABIS`, usa universal apenas como reserva, reconfirma tamanho/SHA,
+  pacote, build maior/exato e certificado do arquivo contra feed **e app instalado**. Rejeitados são removidos do próprio cache.
+  Só arquivos de `cache/updates` podem ganhar URI do FileProvider existente; symlinks para fora são recusados.
+- Sem permissão abre Ajustes do sistema; sem tela disponível devolve orientação manual. Instalação usa
+  `ACTION_INSTALL_PACKAGE` + URI com grant de leitura; usuário confirma. Hash/leitura de APK rodam fora da UI.
+- ABI fica em evento `updateAbi` no arquivo local C e na preferência local ligada pela UI, sem URL/código.
+- TDD JVM: esqueleto **5 falharam / 2 passaram**; política final **7 passaram**. Regressão adicional de elo fora do diretório
+  também falhou antes da correção. Adaptador Kotlin compilado contra Android 36/Flutter; configuração Gradle real passou.
+- TDD Dart: **2 falharam / 1 passou** no esqueleto; final **3 novos + 7 existentes do registro C passaram**.
+  Análise estrita de quatro arquivos Dart sem achados. Python: quatro casos falharam antes, quatro passaram após.
+- Normalização necessária: na base, Flutter split ARM64 soma 2000 ao build e CI iguala o universal. Assim C +41 gera
+  `versionCode=2041`. D usa pubspec +2042 e `force-version-code-ignoring-abi=true`, sem acréscimo manual no universal.
+  Os APKs finais confirmaram build igual ao pubspec; o feed deve usar esse número, acima dos anteriores. O validador passa a exigir essa igualdade e a permissão por variante.
+- Logs `/tmp/ultron-d3-native-red.log`, `/tmp/ultron-d3-containment-red.log`, `/tmp/ultron-d3-native-final.log`,
+  `/tmp/ultron-d3-installer-red.log`, `/tmp/ultron-d3-installer-green.log`, `/tmp/ultron-d3-variants-{red,green}.log`,
+  `/tmp/ultron-d3-gradle-config.log`. Manifestos/binários finais confirmados no CI abaixo.
+
+### Unidade D4 — interface e bancada isolada
+
+- Abertura do app verifica uma vez, com limite persistido de 24 h; consulta é bloqueada por sessão de vídeo ou música
+  carregada/pausada. A integração com o coordenador só consulta estado: não pausa/abre/fecha player nem altera buffer.
+- Menu Android/TV mostra Atualizações só com build maior; Ajustes da distribuição direta expõe beta, código e Verificar agora.
+  Tela mostra versão instalada/nova, notas, progresso/cancelamento e Instalar explícito; explica permissão e reabertura manual.
+- Código do teste fica no cofre Android existente (Keystore/AES-GCM), com conferência de gravação e redação de logs.
+  SettingsService guarda apenas beta, canal, última data e ABI; nada de token nas preferências exportáveis.
+- TV usa azul, Sora/Inter e corpo de 22 dp sem redução do canvas de pôsteres. Cabeçalho fixo evita corte ao focar as ações.
+  Prévia com fontes reais: `/tmp/ultron-d-update-preview.png` e `/tmp/ultron-d-update-settings-preview.png` (não é aparelho).
+- TDD: cinco testes UI e um de música falharam antes; novo caso 1080p reproduziu corte do título antes da correção.
+  Final de UI/guarda: **7 passaram**, mais seis existentes do coordenador passaram na validação anterior.
+- Bancada nova usa apenas VM do CI, HTTPS em loopback, CA sintética restrita à entrada debug de teste, sem login/acervo.
+  Compila base 2042 e atualização sintética 2043 com a mesma chave debug; mede cancelamento, permissão negada e versão
+  realmente instalada via Android. Não exige reabertura. Não cria feed/nginx/domínio de produção nem publica APK.
+- Nove testes Python do roteiro/variantes passaram, com execução vermelha anterior; janela de fundo não conta como confirmação.
+  A rodada real final passou no CI `42554278602`, após correções do roteiro descritas abaixo.
+- Análise estrita: **23 Dart sem achados**. `main.dart`: dois warnings antigos de métodos não usados, reproduzidos na base intacta;
+  zero achados novos. `/tmp/ultron-d-strict-clean.log`, `/tmp/ultron-d-analyze-final.log`, `/tmp/ultron-d-main-base-analyze.log`.
+- Último portão completo: **172 Python, 2.273 Flutter (3 pulados), 8 Impeller**, verde. `/tmp/ultron-d-gate-final.log`.
+  Após ajuste apenas do roteiro, bateria Python inteira: **175 passaram**; Dart/Kotlin/recursos/pubspec permaneceram idênticos.
+  Execução `ultron-d-gate-before-title-fix.log` é anterior e falhou no teste novo do título; não é evidência final.
+- Suíte integral D: **9.262 passaram, 59 pulados, 10 falharam**. Base C `5da72fd`: **9.222/59/10**.
+  Comparação exata dos nomes: **zero falhas novas**, nenhuma falha da base omitida. `/tmp/ultron-d-full.log` e
+  `/tmp/ultron-d-comparison.json`. São os mesmos casos de perfil local (1), editor mpv TV (6), recuperação de banco (1)
+  e controles de vídeo (2). A suíte geral mantém essas falhas; o portão oficial está verde.
+  Revisão independente Claude/Gemini ainda pendente.
+- Fontes de API: [PackageManager](https://developer.android.com/reference/android/content/pm/PackageManager),
+  [Intent](https://developer.android.com/reference/android/content/Intent#ACTION_INSTALL_PACKAGE).
+- Ajuste de CI após D4: caminho do split ARM64 corrigido para `app-arm64-v8a-direct-release.apk`, conforme gerador
+  do FlutterPlugin.kt 3.47.1 (ABI antes do flavor). Diagnóstico com arquivo sintético reproduziu caminho ausente e passou com o nome certo;
+  não substitui compilação real. `/tmp/ultron-d-ci-apk-path-check.log`. Código do app e versão mantidos; CI reiniciado.
+- Commits de unidade: D1 `79a50e5`, D2 `177484a`, D3 `56eb488`, D4 `11d5bc0`; correção de CI `f4df4b2`.
+  `git diff 11d5bc0 f4df4b2 -- apps/app` vazio: testes da árvore do app continuam válidos após a correção do caminho.
+- [Android `42549161215`](https://github.com/CaioGuerras/heisuca/actions/runs/42549161215) **verde**, inclusive MobSF, testes nativos e validação de ambos os APKs. AAB pulado.
+  [Segurança `42549161217`](https://github.com/CaioGuerras/heisuca/actions/runs/42549161217) verde.
+  [TV `42548399876`](https://github.com/CaioGuerras/heisuca/actions/runs/42548399876) verde (Google TV e TV box 1,5 GB); mesma árvore de app de `f4df4b2`.
+- APKs de TESTE retidos para revisão: [ARM64](https://github.com/CaioGuerras/heisuca/actions/runs/42549161215/artifacts/13645241729)
+  e [universal](https://github.com/CaioGuerras/heisuca/actions/runs/42549161215/artifacts/13645636464); expiram em 23/11.
+  Ambos `versionCode=2042`, pacote `app.heisuca.player.teste.home`, nome Heisuca Teste, certificado
+  `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1` (igual à base C).
+  SHA-256 APK ARM64 `31d819e2c23652d1ca26e4dd0fbaed1471cbf2b5785b914b101b9a603b9c8458` (99.183.773 bytes);
+  universal `479cb8e54481220ce7079c1d773acf20b2f5a6e3592dedf13578c2b856ebf30b` (179.913.751 bytes).
+- Bancada Atualizador TV `42549161220`: **falhou antes de abrir o app**, em `adb install`; logs de transporte ADB offline,
+  sem detalhe do comando capturado no primeiro relatório. Não é aprovação, nem causa raiz atribuída ao app ou à infraestrutura.
+  Os dois APKs sintéticos compilaram. Automação foi ajustada para esperar transporte/boot/PackageManager, preservar o erro ADB
+  e encerrar daemons de compilação da própria VM antes do emulador. TDD dos dois casos novos: falharam antes, passaram depois;
+  total Python agora **172 passaram** (`/tmp/ultron-d-adb-red.log`, `/tmp/ultron-d-python-final.log`). Correção enviada em `444743d`; resultado da repetição abaixo.
+- As últimas alterações são somente automação/relatório; nenhum Dart, Kotlin, recurso do app ou pubspec mudou depois dos testes/APKs.
+  Oferta disponível fica em memória; uma reinicialização do processo dentro da janela diária não refaz a consulta.
+  A revisão deve avaliar persistência da oferta ou exceção manual à janela, sem inventar alteração na regra diária nesta entrega.
+
+- Segunda bancada `42552007314` instalou a base, mas falhou lendo a hierarquia da primeira tela; ainda não comprova
+  o percurso do atualizador. Correção restrita ao roteiro: alternativa de XML em arquivo já usada pela bancada TV,
+  espera tolerante a leituras transitórias e diagnóstico de janela/atividade/erros Flutter em ambiente sintético.
+  TDD: dois casos falharam antes; **174 testes Python passaram** depois. Logs `/tmp/ultron-d-hierarquia-red.log`,
+  `/tmp/ultron-d-python-hierarquia-final.log`. App/APKs inalterados. Correção enviada em `4dbcf2c`; execução `42553092811` falhou no reconhecimento do foco, conforme diagnóstico abaixo.
+
+
+
+- Terceira bancada `42553092811`: feed HTTPS local anunciou 2043 sobre 2042; falha do roteiro ao reconhecer foco em Baixar.
+  Artefato `13646831344` tem XML/captura e erros Flutter vazios: o foco está no pai semântico do botão (XML real confirmado).
+  Corrigido o reconhecimento somente quando esse pai contém um único botão acionável; raiz genérica com vários botões é recusada.
+  TDD: caso novo falhou antes; **175 Python passaram** após. `/tmp/ultron-d-foco-semantico-red.log`,
+  `/tmp/ultron-d-python-foco-final.log`. App/APKs inalterados. Correção `4097266`; repetição `42554278602` passou; não apaga as falhas anteriores documentadas.
+
+
+- [Atualizador TV `42554278602`](https://github.com/CaioGuerras/heisuca/actions/runs/42554278602) **verde**, SHA `4097266`.
+  Relatório real: anúncio HTTPS local; cancelamento por D-pad com cache vazio; tamanho/SHA/certificado conferidos;
+  permissão negada sem instalar; Android confirmou **2042 → 2043**. Reabertura não exigida. Artefato `13646139992`,
+  SHA ZIP `ad1a52ea7962c66f31cceb23ab80f3f93b69098c910d57a626c4ba326b716af5`, retido até 12/11.
+  Cópia de relatório/XML/capturas em `PROVAS_ULTRON_ATUALIZADOR_2026-11-08/bancada-42554278602/` no handoff local.
+  Não é teste na TCL nem revisão Gemini. Android/MobSF e TV geral verdes acima usam código do app idêntico ao final;
+  reexecuções dos mesmos binários após mudanças só no roteiro não substituem nem invalidam essas provas.
+
+### Revisão, operação e como desfazer
+
+- Sem configuração real de `HEISUCA_UPDATE_FEED_URL`, os APKs desta entrega ficam com atualizador DESLIGADO: zero rede.
+  Claude/Caio definem os hosts/feed; depois será necessário compilar a configuração autorizada. Nada de servidor criado aqui.
+- Não testado em TCL/Fire TV físico. Automação de CI não substitui revisão Claude nem bancada Gemini.
+- Commits: `79a50e5` (D1), `177484a` (D2), `56eb488` (D3), `11d5bc0` (D4), `f4df4b2` (nome do split),
+  `444743d` (prontidão ADB), `4dbcf2c` (hierarquia/diagnóstico), `4097266` (foco semântico). Base preservada: C `5da72fd`.
+- Desfazer somente D: reverter `4097266`, `4dbcf2c`, `444743d`, `f4df4b2`, `11d5bc0`, `56eb488`, `177484a`, `79a50e5`,
+  nessa ordem, em commits novos no ramo combinado. Resolver apenas os trechos de handoff se a consolidação documental conflitar.
+  Preservar A/B/C, spec do Claude, dados e perfis. Não há configuração de servidor a reverter.
+- Checkout compartilhado do Jarvis preservado em `54d6053`; trabalho em `~/TMP/ultron-android-sobre`.
+- Cópia de continuidade: `~/cgflix/handoffs/HANDOFF_ULTRON_ATUALIZADOR_2026-11-08.md`.
+- Provas locais preservadas em `~/cgflix/handoffs/PROVAS_ULTRON_ATUALIZADOR_2026-11-08/` (inclui comparação e logs da base C).
+
+## 08/11/2026 — TV, pacotes A/B/C (Ultron)
+
+Ordem: `handoffs/ORDEM_ULTRON_TV_2026-11-08.md` no CGFLIX. Base exata `fbb9998`.
+Ramo único `codex/heisuca-home-site`, worktree próprio; sem servidor, applicationIds, telemetria ou produção.
+APKs de TESTE retidos até revisão do Claude, sem distribuição automática ao Caio.
+
+### Pacote A — títulos e painel local por fileira — 2.0.34+39
+
+- Um título de uma linha com reticências sob cada pôster; fileira fixa de 330 px.
+- Painel fixo de 192 px com título, ano/classificação/duração e até três linhas de sinopse.
+- `ValueNotifier` por fileira, debounce de 120 ms, sem animação do painel nem rede ao focar.
+  Retirado o pré-aquecimento de reprodução dos pôsteres dessas fileiras; nenhuma consulta por item.
+- Só os cartões que ganham/perdem destaque podem reconstruir; cartão não envolvido e fileira permanecem estáveis.
+- Azul oficial, Sora/Inter, corpo de 22; escala de foco respeita reduzir movimento/aparelho reduzido.
+- Caminhos conferidos: Jellyfin `CgflixHomeRepository` usa `cgflixFetchRawItems`/`cgflixFetchLatestRaw`, ambos com
+  `_hubRowFields` que inclui `Overview`; nenhum `Fields` sobrescrito na consulta da home.
+  Plex `HeisucaPlexHomeRepository` preserva itens de `fetchLibraryPage`/`findByExternalIds`; o mapper preserva `summary`.
+- TDD: dois casos executados antes da correção: **0 passaram, 2 falharam** (painel e título inexistentes).
+  Após: **2 passaram** (foco real em TV, debounce, altura sem sinopse, reticências, reconstruções).
+- Análise estrita dos dois arquivos Dart: **No issues found**.
+- Evidências locais: `/tmp/ultron-tv-a-red.log`, `/tmp/ultron-tv-a-green.log`, `/tmp/ultron-tv-a-analyze.log`.
+- Commit A: `bf7f634779bc5b9b8c000e93da4b264a7cf2def8`. Portão local verde: 161 Python, 2.218 Flutter (3 pulados), 8 Impeller.
+- Suíte completa A: **9.207 passaram, 59 pulados, 10 falharam**; mesmos dez casos da base `fbb9998`
+  (9.205/59/10). Comparação por nome: **zero falhas novas**. `/tmp/ultron-tv-a-comparison.json`.
+- [Android A verde](https://github.com/CaioGuerras/heisuca/actions/runs/42522036852), incluindo MobSF;
+  [TV A verde](https://github.com/CaioGuerras/heisuca/actions/runs/42522036862),
+  [Segurança A verde](https://github.com/CaioGuerras/heisuca/actions/runs/42522036829).
+  Bancada Android A `42522036746` e usuário desastrado A `42522036855` verdes.
+- APKs retidos para revisão do Claude: [ARM64](https://github.com/CaioGuerras/heisuca/actions/runs/42522036852/artifacts/13634197588)
+  e [universal](https://github.com/CaioGuerras/heisuca/actions/runs/42522036852/artifacts/13634750128).
+  Certificado de ambos: `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1` (igual ao Sobre na base).
+  SHA-256 APK ARM64: `4ddba5361249be3f886d76eca7af7f3cf394facbc3f566fbae89da5704b9149d`;
+  universal: `cc8b534efdef2b50c4c6227562d548719d6f4012721148857b13c18045cc588a`.
+- Prévia local 1080p conferida, com fontes reais e dados sintéticos: `/tmp/ultron-tv-a-preview.png`; não é teste de aparelho.
+- Não testado em aparelho. Desfazer: reverter o commit do pacote A, sem alterar dados/perfis.
+
+### Pacote B — Voltar por aperto completo e retorno do perfil — 2.0.34+40
+
+- A `MainScreen` guarda o KeyDown físico/lógico recebido como rota atual. Só o KeyUp correspondente chama a política
+  de Voltar; soltura órfã e repetições são consumidas. O registro se perde ao cobrir a rota ou perder foco.
+- A TV usa essa sequência em vez da trava de dois quadros; o tratamento fora da TV foi preservado.
+  Início/destaque, saída Google TV e confirmação Fire TV conservam a política anterior.
+- Achado do teste real: `maybePop()` seguido de `push()` deixava o menu do avatar atrás de “Trocar perfil”.
+  O menu agora fecha de forma síncrona, usando o Navigator capturado, antes de empilhar a seleção de perfil.
+- TDD na fonte anterior: **2 passaram, 2 falharam** (KeyUp do menu saía do app; menu permanecia atrás do perfil).
+  Fonte corrigida: **4 novos passaram**, junto de **15 existentes** de TV (inclui foco e confirmação Fire TV).
+  Usada `MainScreen` real, rotas reais e teclado Flutter; HTTP e canal de saída isolados por fixtures.
+- Análise estrita de MainScreen, menu e testes: **No issues found**.
+- Logs: `/tmp/ultron-tv-b-red-final.log`, `/tmp/ultron-tv-b-green.log`, `/tmp/ultron-tv-b-analyze.log`.
+- Commit B: `a04f89847028d51c1f170b454d35f784c58c5226`. Portão local verde: 161 Python, 2.222 Flutter (3 pulados), 8 Impeller.
+- Suíte completa B: **9.211 passaram, 59 pulados, 10 falharam**, mesmos casos da base, zero falhas novas.
+  Prova `/tmp/ultron-tv-b-comparison.json`.
+- [Android B verde](https://github.com/CaioGuerras/heisuca/actions/runs/42524688994), incluindo MobSF;
+  [TV B verde](https://github.com/CaioGuerras/heisuca/actions/runs/42524688984),
+  [Segurança B verde](https://github.com/CaioGuerras/heisuca/actions/runs/42524689116).
+- Bancada Android B `42524689098`: **falhou** em “reprodução avançando” (timeout no player), antes do retorno do menu.
+  Causa raiz não atribuída a infraestrutura ou ao B; não é aprovação. Usuário desastrado B `42524689183` verde.
+- APKs B retidos: [ARM64](https://github.com/CaioGuerras/heisuca/actions/runs/42524688994/artifacts/13634814439)
+  e [universal](https://github.com/CaioGuerras/heisuca/actions/runs/42524688994/artifacts/13635059216).
+  Certificado igual à base/A: `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1`.
+  SHA APK ARM64 `2f89a095509b9b6b7e5137f9dbe6f44b1cb7a5230d4bcd66bda28edc04a88601`;
+  universal `a583eb524eb22b5d7303fd6614dcca3ebff9a647efbaf9760e9c365280c845db`.
+- Não testado em aparelho; desfazer reverter `a04f898`.
+
+### Pacote C — diagnóstico local e diálogo por causa — 2.0.34+41
+
+- Na TV, cada tentativa/geração tem um registro privado em `app-support/logs/playback.jsonl` e
+  `playback.previous.jsonl`, até **512 KiB por slot**, fila limitada a 64 escritas, gravações em série.
+  Erro de disco é contabilizado e não interrompe o vídeo. `droppedRecords`/`writeFailures` informam perdas do registro.
+- Só campos técnicos permitidos: motor configurado/real, codec/perfil/bit depth/resolução já carregados,
+  hwdec, quadros/perdas, cache, tempo até o primeiro quadro, buffering com duração e saltos solicitados/observados.
+  Sem URL, cabeçalho, credencial, caminho do arquivo de mídia, nome/ID do usuário ou chamada HTTP.
+- Primeiro quadro usa o outcome qualificado pela fonte e geração (sinal do player, sem alegar medição física do painel).
+  Registra tempo desde o pedido e desde a abertura. Estatísticas têm horário/duração de leitura; buffering informa evento/snapshot.
+- **Limite explícito:** o mpv atual não fornece contador real de quadros renderizados; esse campo fica `null` e
+  `renderedFramesAvailability=notReported`. O ExoPlayer fornece o contador. Posição × FPS não é apresentada como contagem real.
+- Leitura local a cada 2 s, sem sobreposição; encerramento cancela timer/subscrições e impede consulta tardia ao motor aposentado.
+  O arquivo é interno ao app; backup e transferência Android já eram bloqueados na base (manifesto/regras preservados).
+- Diálogo: `unsupportedFormat` → “Formato sem suporte”; `slowDeliveryOrDevice` →
+  “O vídeo está chegando devagar ou o aparelho está lento.”. Alternativa só com outra versão tocável,
+  inclusive quando falta resolução (rótulo pelo índice); Tentar assim mesmo/Voltar preservados.
+- Ajustes da TV expõe **Desempenho na tela**, desligado por padrão; a opção existente persiste.
+  Overlay compacto azul com Sora/Inter e corpo 22, visível também com os controles recolhidos.
+- Vigia preservado: **8 s, mínimo 48 quadros esperados, perdas >30%**. Registra seus insumos/veredito,
+  inclusive pausa/buffering/desarmado. `DemuxerBudget`, `LoadControlPolicy`, `BufferingStallPolicy` e applicationIds intactos.
+- TDD: quatro casos do registro e quatro de UI falharam antes das implementações; casos adicionais de leitura
+  aposentada, buffering inicial e falso salto ao ficar parado também falharam antes das correções.
+  **11 novos + 35 existentes de TV/player passaram**.
+  Testes cobrem ambos os motores, campos, rotação/JSON íntegro, rede negada, falha de disco, ciclo de vida e causas/ações.
+- O contrato G1.5 foi atualizado para oito itens em Ajustes; o D-pad chega a Sair após a rolagem.
+- Análise estrita dos **13 arquivos Dart**: **No issues found**.
+- Logs: `/tmp/ultron-tv-c-record-red.log`, `/tmp/ultron-tv-c-ui-red.log`, `/tmp/ultron-tv-c-retired-red.log`,
+  `/tmp/ultron-tv-c-buffer-red.log`, `/tmp/ultron-tv-c-jump-red.log`, `/tmp/ultron-tv-c-new-green.log`,
+  `/tmp/ultron-tv-c-settings-green.log`, `/tmp/ultron-tv-c-analyze.log`.
+- Portão local verde: **161 Python, 2.233 Flutter (3 pulados), 8 Impeller**.
+- O teste legado do diálogo agora confere título e texto por causa, mantendo foco/ações: **4 passaram**
+  (`/tmp/ultron-tv-c-dialog-green.log`).
+- Suíte integral final sem filtro: **9.222 passaram, 59 pulados, 10 falharam**. Comparação exata dos nomes com `fbb9998`:
+  **zero falhas novas**, nenhuma falha da base omitida. `/tmp/ultron-tv-c-full.log` e `/tmp/ultron-tv-c-comparison.json`.
+  As dez falhas existentes são: perfil local (1), editor mpv TV (6), recuperação do banco (1), controles de vídeo (2).
+- Commit C: `2f2f79a667c2f321ec25ccbd6d5b8488b78b274b`; versão **2.0.34+41**.
+  Preservado o documento paralelo do Claude `2dba3aa`; C reaplicado por cima sem conflito/merge/push forçado.
+- [Android C verde](https://github.com/CaioGuerras/heisuca/actions/runs/42530849726), incluindo MobSF, portão Flutter,
+  testes nativos e validação dos dois APKs; AAB pulado.
+  [TV C verde](https://github.com/CaioGuerras/heisuca/actions/runs/42530849800): Google TV e TV box de 1,5 GB passaram.
+  [Segurança C verde](https://github.com/CaioGuerras/heisuca/actions/runs/42530849792): OSV e gitleaks.
+  Bancada Android C `42530849862` verde; usuário desastrado C `42530850060` em execução às 22:56 UTC (não é aprovação).
+- APKs C de TESTE retidos: [ARM64](https://github.com/CaioGuerras/heisuca/actions/runs/42530849726/artifacts/13638225401)
+  e [universal](https://github.com/CaioGuerras/heisuca/actions/runs/42530849726/artifacts/13638255841), expiram em 22/11.
+  Pacote `app.heisuca.player.teste.home`, nome Heisuca Teste. Build/manifesto/providers/assinaturas conferidos pelo CI.
+  Certificado de ambos igual à base/A/B: `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1`.
+  SHA-256 APK ARM64: `e373d0ddfa0be9b79ecf831515f08b5ec78e4078ae1e9cb4cc7abf656d7c6ad6`;
+  universal: `a93aff60bcc6e20c3207bb66fe7cad01552871ac72569b437e0a1e9140d6cfe2`.
+  Digests ZIP: ARM64 `69d1d35dd23ee29532a1b1431333037ab47d9fcbd549d84e9c676e63c36c7804`;
+  universal `10a58191a6c087c792f002fb928400754c67ec1b143f5348350db68e1f5b4878`.
+  Logs `*-pre-buffer-fix.log`/`*-before-*.log` são execuções anteriores, interrompidas ou superadas,
+  e **não são prova da entrega final**.
+- Não testado na TCL nem com o arquivo real de Naruto. O pacote mede e diferencia causas; não declara resolvida a reprodução.
+  APK retido para revisão Claude. Desfazer: reverter o commit C; para APK de retorno, manter build number crescente.
+
+### Fechamento e revisão
+
+- Três commits de implementação separados: A `bf7f634`, B `a04f898`, C `2f2f79a`; testes escritos/executados antes das correções.
+  Registro final em commit somente de documentação. Base real era `2.0.34+38`, portanto builds de TESTE +39/+40/+41.
+- Cópia: `~/cgflix/handoffs/HANDOFF_ULTRON_ANDROID_TV_2026-11-08.md`; revisão independente Claude ainda pendente.
+  APKs não distribuídos ao Caio. Não houve release, AAB, merge, PR, alteração no servidor, telemetria ou acesso a segredos.
+- Checkout compartilhado `~/heisuca` preservado em `54d6053`, inclusive seus três itens não rastreados preexistentes.
+  Worktree próprio `~/TMP/ultron-android-sobre`. Ajuste temporário local de concorrência arquivado e fora do Git.
+- Desfazer: reverter primeiro o registro final, depois C `2f2f79a`, B `a04f898` e A `bf7f634`, nessa ordem.
+  Preservar `2dba3aa` (documento paralelo do Claude); não apagar dados/perfis nem baixar o build number para reinstalar.
+
+## 08/11/2026 — Sobre único no Android (Ultron)
+
+Base: `master` em `6ff2ca9`; entrega no ramo Android combinado `codex/heisuca-home-site`.
+Versão de TESTE: **2.0.34+38**. Nenhuma release, AAB ou publicação em produção.
+
+- Ordem: marca/slogan/versão → Dicas → Novidades (quando disponível) → Código aberto →
+  Agradecimentos → Licenças de código aberto → Apoio → selo → dedicatória.
+- Cartão de software livre GPL-3.0 e botão para `https://github.com/CaioGuerras/heisuca`.
+- Textos de Rosiel Victor e Locadora conforme `docs/SOBRE_UNICO.md`; Rosiel usa `Symbols.handshake`.
+- Correção posterior do Caio nesta conversa prevalece: preservados `locadora.cc` e
+  `Feito com amor, para Isis e Heitor`; selo `🤖 Feito em parceria com IA: Claude, Codex e Gemini.`.
+- Código aberto e agradecimentos compartilham o mesmo cartão e tokens Shikkoku/Hisui.
+  Links têm área de toque de 48 dp e contorno de foco do tema; Apoio permite quebra com fonte ampliada.
+- A consulta da versão passa a acompanhar o estado da tela, evitando compartilhar Future entre aberturas.
+- Licenças identifica explicitamente o Plezy (GPL-3.0) como base do app; licença/copyright preservados.
+- Seis testes do Sobre (ordem, temas, fonte ampliada, destinos e licenças) e dois testes de foco por pixels passaram.
+- Análise estrita dos cinco arquivos Dart alterados: **No issues found**.
+- Portão oficial verde: 161 testes Python, 2.216 Flutter (3 pulados) e 8 de pixels com Impeller.
+- Suíte sem filtro: **9.205 passaram, 59 pulados, 10 falharam**. As mesmas dez falhas foram reproduzidas na base
+  intacta `6ff2ca9`: editor mpv (6), perfil local (1), recuperação do banco (1) e controles de vídeo (2).
+  Comparação dos nomes dos casos: **zero falhas novas**. Essa suíte geral não está verde; o portão oficial está.
+- Código: `0e60febe3448a52da1ba3861363662df40736b17`.
+- [CI Android verde](https://github.com/CaioGuerras/heisuca/actions/runs/42492515872): portão Flutter, testes nativos,
+  dois APKs, pacote/providers/assinatura e MobSF passaram; AAB pulado.
+- [APK TESTE ARM64](https://github.com/CaioGuerras/heisuca/actions/runs/42492515872/artifacts/13622314286): 51.145.327 bytes;
+  digest ZIP SHA-256 `522b1352ec0e29f28c59a7bd79a3b440427800b02204ee980da5e9398e862322`.
+- [APK TESTE universal](https://github.com/CaioGuerras/heisuca/actions/runs/42492515872/artifacts/13623165471): 88.440.295 bytes;
+  digest ZIP SHA-256 `2b853d5fd574f0fc0385fdc4e456bd1d41be3dca40eec46e02584a35ddc18a2d`.
+  Pacote `app.heisuca.player.teste.home`; artifacts expiram em 22/11/2026.
+- Certificado dos dois APKs: `d415544dae728cd8d402827f1bf17b6af00b2443295b3bad8b463d65d3acd4c1`.
+  Última build deste ramo (40536736659, 27/10): `19160423a510868e98375fa1b85f9ee4da9fb8b9ad7a13208db07bcac026f95c`.
+  **Não atualiza diretamente aquela instalação.** Preservar dados exige build/reassinatura pelo responsável
+  com a chave anterior. Não apagar dados/perfis para contornar; nenhuma chave foi acessada ou alterada nesta tarefa.
+- Segurança OSV/gitleaks verde. Bancada Android `42492515977` falhou no player:
+  tempo esgotado na etapa “reprodução avançando” (`bancada_android_test.dart:353`).
+  Não classificado como aprovação; não houve alteração de player nesta tarefa.
+- Google TV API 36 passou. TV box (`42492515890`) e usuário desastrado (`42492516036`) ainda em execução
+  às 15:22 UTC; resultados pendentes não são aprovação.
+- A análise sem escopo inclui testes internos de `packages/wakelock_plus` sem dependências próprias resolvidas;
+  esses erros são alheios ao Sobre. O portão oficial usa `lib integration_test test_driver test` e aceita os avisos existentes.
+- **Não testado em aparelho.** Desfazer: reverter o commit desta tarefa; nenhuma configuração de serviço foi alterada.
+
+
 Branch: `codex/heisuca-rodada-2410`, criada de `381295b5e1e7951fa02cbb58a0c29c04772b93d0`
 da `codex/heisuca-home-site`. A branch original foi preservada. Sem merge, release ou alteração de servidor.
 

@@ -1,8 +1,123 @@
+## 2.0.49 — O que mudou
+
+### Melhor
+- TV: a logo do Heisuca aparece no topo do Início, das bibliotecas, da Busca e dos Ajustes.
+- TV: letras no tamanho certo e a lista de Legendas não corta mais o primeiro item.
+
+### Corrigido
+- "Baixar" no menu da ficha do título voltou a funcionar, no Plex e no Jellyfin.
+
+## 2.0.48 — O que mudou
+
+### Novo
+- TV com cara nova: Início, ficha do título, Busca, bibliotecas e menu lateral seguem o desenho do Heisuca, com a arte do destaque de ponta a ponta.
+
+### Melhor
+- Player da TV: barra mais limpa, com Áudio, Legendas e Episódios fáceis de achar. A escolha de áudio e legenda abre num painel por cima do vídeo.
+- TV: o item escolhido fica bem marcado, nada encosta na borda da tela e Ajustes, Sobre e perfis ficam mais fáceis de ler.
+
+## 2.0.47 — O que mudou
+
+### Melhor
+- Perfis infantis: o Início mostra só as fileiras Filmes da turma, Desenhos e Anime kids, sem títulos repetidos embaixo.
+- Ao rolar, o topo ganha um fundo: o perfil e a busca ficam fáceis de ler sobre os pôsteres.
+- Versão da Play: Atualizações explica que a loja atualiza o app e abre a página dele na Play.
+
+## 2.0.46 — O que mudou
+
+### Novo
+- Minha retrospectiva: o seu ano no Heisuca em números, com as séries e os filmes que você mais viu. Fica em Você e no menu da TV.
+- Perfis infantis: o Início ganha as fileiras Filmes da turma, Desenhos e Anime kids.
+
+### Melhor
+- Qualidade: o menu mostra só as versões do vídeo que existem no servidor. O app já escolhe a melhor que toca direto.
+
+## 2.0.45 — O que mudou
+
+### Corrigido
+- Na TV, Assistir no destaque de uma série abre o próximo episódio ou o primeiro disponível. Se não houver episódio, abre a ficha da série.
+
+## 2.0.44 — O que mudou
+
+### Melhor
+- A nota e o tempo restante no pôster ficam num fundo escuro: dá para ler mesmo em capa clara.
+
+## 2.0.43 — O que mudou
+
+### Melhor
+- Explorar mais limpo: os pôsteres mostram menos texto. O ano aparece na ordem por lançamento e a nota na ordem por nota.
+- Selo do tipo no canto do pôster: séries mostram as temporadas, coleções mostram quantos filmes têm.
+
+## 2.0.42 — O que mudou
+
+### Melhor
+- Perfis infantis: toque para entrar e use o botão ao lado para editar.
+- Excluir um perfil infantil pede o PIN do responsável.
+
+## 2.0.41 — O que mudou
+
+### Novo
+- Minha lista com Plex: o que você salva aparece na sua lista do Plex.
+
+### Melhor
+- Adicionar servidor com o logo de cada app (Plex, Jellyfin, Emby), também na escolha de fonte.
+- O modo infantil segue o tema do app: claro fica claro, mesmo com o celular no escuro.
+- Escolha do tema infantil mais simples.
+
+## 2.0.40 — O que mudou
+
+### Novo
+- Servidores na tela Você: troque de servidor ou adicione outro sem sair do que você já usa.
+
+### Melhor
+- Temas com nomes claros, detalhe dourado no tema escuro e o OLED automático.
+
+## 2.0.39 — O que mudou
+
+### Novo
+- Baixados novo no celular: tudo agrupado por série, com o espaço usado, o progresso e o botão de tocar.
+- "Apagar vistos" e "Manter 1, 3 ou 5" por série. Episódio ainda não visto só sai se você confirmar.
+- Tela Você nova: toque no seu avatar no topo para ver conta, perfis, atualizações e sair.
+
+## 2.0.38 — O que mudou
+
+### Melhor
+- Atualizações: agora há só dois canais, Estável e Beta. Quem recebia versões de teste passa para o Beta sozinho.
+
+## 2.0.37 — O que mudou
+
+### Novo
+- Busca nova: abre pela lupa no topo e mostra os resultados no desenho novo do app, nos três temas.
+- Tela de entrada nova: o celular preenche usuário e senha guardados, e o Quick Connect fica à mão.
+- Atualizações em um cartão só: o estado e o botão juntos, e a escolha de versões num lugar só.
+
+### Melhor
+- Jellyfin usa o coração de favorito; Plex usa a Minha lista da sua conta, também no menu de episódio.
+- Minha lista: puxe para baixo para atualizar.
+- Página do título: o botão Assistir responde ao primeiro toque.
+- Sair da tela de entrada sem entrar não pede mais para guardar a senha.
+
+## 2.0.36 — O que mudou
+
+### Novo
+- Início novo: destaque em tela cheia com o logo do título, e o fundo acompanha a cor do pôster. O destaque troca só pelo seu dedo.
+- Página do título nova, em tela inteira: temporadas, episódios, elenco, "Mais como este" e os dados do arquivo.
+- Explorar novo: bibliotecas, gêneros, ordem e "Não vistos" no topo, com ✓ no que você já viu.
+- Minha lista nova, separada por tipo. Em servidor Plex, o título vai para a lista da sua conta Plex.
+- Barra flutuante embaixo: Início, Explorar, Minha lista e Baixados. A busca e o seu perfil ficam no topo.
+
+### Melhor
+- Favoritar e marcar como visto ficaram mais firmes: toques seguidos são gravados na ordem, e a tela não fica diferente do servidor quando uma gravação falha.
+- Atualizações: o download continua se você sair da tela e retoma de onde parou se a conexão cair.
+- Sobre: a versão mostra também o número da build.
+
 ## 2.0.34 — O que mudou
 
 ### Novo
+- Visual novo: três temas (Shikkoku, Hisui e Sumi) e ícone novo.
 - Cores novas em todos os temas, com destaque mais visível ao navegar pelo controle da TV ou pelo teclado.
 - Botões e áreas de toque maiores e mais fáceis de acertar, também com letras grandes.
+- O app avisa quando sai uma versão nova e atualiza por dentro: veja em Você › Atualizações (na TV, em Configurações › Atualizações). Vale para a versão baixada pelo site.
 
 ### Mais seguro
 - Seus dados de acesso ficam guardados na área protegida do aparelho e são apagados por completo quando você sai da conta.
@@ -10,6 +125,7 @@
 - Capas, legendas e downloads agora só vêm do seu servidor e nunca levam seus dados de acesso para outros endereços.
 
 ### Mais simples
+- O Assistir juntos saiu do app.
 - Saíram o controle remoto pelo computador e as ligações com serviços externos de listas e histórico, que quase ninguém usava.
 
 ## 2.0.33 — O que mudou

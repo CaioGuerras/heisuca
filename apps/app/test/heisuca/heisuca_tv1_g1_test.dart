@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/heisuca/heisuca_brand_colors.dart';
 
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -15,9 +18,12 @@ import 'package:heisuca/utils/media_image_helper.dart';
 import 'package:heisuca/utils/platform_detector.dart';
 
 import 'package:heisuca/heisuca/tv/heisuca_tv_header.dart';
+import 'package:heisuca/heisuca/heisuca_logo.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_menu.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_home_screen.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_title_screen.dart';
+import 'package:heisuca/features/titulo/modelo.dart';
+import 'package:heisuca/features/titulo/tela_titulo_tv.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_settings_screen.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_back_handler.dart';
 import 'package:heisuca/heisuca/heisuca_opening_splash.dart';
@@ -53,6 +59,27 @@ void main() {
   });
 
   group('TV-1 G1: Telas de TV no Modelo A', () {
+    for (final variante in [CgflixThemeVariant.isis, CgflixThemeVariant.sumi]) {
+      testWidgets('Marca oficial acompanha o tema $variante sem ampliar o cabeçalho', (tester) async {
+        final tema = cgflixAppTheme(variante);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: tema,
+            home: Scaffold(
+              body: HeisucaTvHeader(onOpenMenu: () {}, padding: EdgeInsets.zero),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final svg = tester.widget<SvgPicture>(find.byType(SvgPicture));
+        final loader = svg.bytesLoader as SvgAssetLoader;
+        expect(loader.assetName, 'assets/heisuca/marca_site_shikkoku.svg');
+        expect((loader.colorMapper! as HeisucaBrandColors).palette, tema.extension<CgflixPalette>());
+        expect(tester.getSize(find.byType(HeisucaTvHeader)).height, 64);
+        expect(find.byType(FocusableActionDetector), findsOneWidget, reason: 'só o avatar recebe foco');
+      });
+    }
+
     testWidgets('G1.1 Navegação: avatar no topo esquerdo e menu abre/fecha', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1920, 1080));
       addTearDown(() => unawaited(tester.binding.setSurfaceSize(null)));
@@ -87,7 +114,10 @@ void main() {
 
       // Avatar e Logo HEISUCA visíveis no topo
       expect(find.byType(HeisucaTvHeader), findsOneWidget);
-      expect(find.textContaining('HEISUCA'), findsOneWidget);
+      expect(find.byType(HeisucaLogo), findsOneWidget);
+      expect(find.text('HEISUCA'), findsNothing);
+      expect(tester.getSize(find.byType(HeisucaLogo)).height, lessThanOrEqualTo(64));
+      expect(find.descendant(of: find.byType(HeisucaLogo), matching: find.byType(Focus)), findsNothing);
 
       // Foca o avatar e ativa
       final avatarFinder = find.byKey(const Key('heisuca-tv-avatar-button'));
@@ -189,18 +219,16 @@ void main() {
         fixture.wrap(
           MaterialApp(
             home: Scaffold(
-              body: HeisucaTvHomeScreen(
-                heroItem: testItem,
-                continueWatchingItems: [cwItem],
-              ),
+              body: HeisucaTvHomeScreen(heroItem: testItem, continueWatchingItems: [cwItem]),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Linha EM ALTA NO BRASIL · Nº 1
-      expect(find.text('EM ALTA NO BRASIL · Nº 1'), findsOneWidget);
+      // Nada inventado na tela: sem posição fictícia no ranking nem "Dublado" sem dado do servidor.
+      expect(find.text('EM ALTA NO BRASIL · Nº 1'), findsNothing);
+      expect(find.textContaining('Dublado'), findsNothing);
       expect(find.text('O Menino e a Garça'), findsOneWidget);
 
       // Botões Assistir e Detalhes
@@ -212,6 +240,40 @@ void main() {
       // Linha Continuar assistindo
       expect(find.text('Continuar assistindo'), findsOneWidget);
       expect(find.byKey(const Key('heisuca-tv-continue-row')), findsOneWidget);
+      expect(find.byType(HeisucaLogo), findsOneWidget);
+      final primeiraFileira = tester.getRect(find.byKey(const Key('heisuca-tv-continue-row')));
+      expect(primeiraFileira.top, greaterThan(0));
+      expect(primeiraFileira.bottom, lessThanOrEqualTo(1080));
+    });
+
+    testWidgets('G1.2d Arte do destaque sangra até as bordas da tela (sem retângulo no meio)', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1920, 1080));
+      addTearDown(() => unawaited(tester.binding.setSurfaceSize(null)));
+      final comArte = MediaItem.jellyfin(
+        id: 'destaque-arte',
+        serverId: 'srv-1',
+        title: 'Togo',
+        kind: MediaKind.movie,
+        artPath: '/Items/destaque-arte/Images/Backdrop',
+      );
+      await tester.pumpWidget(
+        fixture.wrap(
+          MaterialApp(
+            home: Scaffold(body: HeisucaTvHomeScreen(heroItem: comArte)),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(seconds: 1));
+
+      final arte = find.byWidgetPredicate(
+        (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('arte:'),
+      );
+      expect(arte, findsOneWidget);
+      // O AnimatedSwitcher solto deixava a imagem carregada no tamanho dela, centrada (1280×720 numa tela de
+      // 1920×1080). Sem rede no teste a imagem não carrega: conferir as restrições, que têm de ser justas.
+      expect(tester.getRect(arte), const Rect.fromLTWH(0, 0, 1920, 1080));
+      final restricoes = tester.renderObject<RenderBox>(arte).constraints;
+      expect(restricoes, BoxConstraints.tight(const Size(1920, 1080)));
     });
 
     testWidgets('G1.2b Início Modelo A cabe na TV 1080p real (960×540 dp, densidade 2)', (tester) async {
@@ -241,63 +303,138 @@ void main() {
       const tela = Rect.fromLTWH(0, 0, 960, 540);
       for (final chave in ['heisuca-tv-hero-play', 'heisuca-tv-hero-details', 'heisuca-tv-avatar-button']) {
         final rect = tester.getRect(find.byKey(Key(chave)));
-        expect(tela.contains(rect.topLeft) && tela.contains(rect.bottomRight - const Offset(0.01, 0.01)), isTrue,
-            reason: '$chave fora da tela: $rect');
+        expect(
+          tela.contains(rect.topLeft) && tela.contains(rect.bottomRight - const Offset(0.01, 0.01)),
+          isTrue,
+          reason: '$chave fora da tela: $rect',
+        );
       }
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('G1.3 Título TV: Continuar em foco, áudio/legenda, versão e temporadas', (tester) async {
-      await tester.binding.setSurfaceSize(const Size(1920, 1080));
-      addTearDown(() => unawaited(tester.binding.setSurfaceSize(null)));
-
+    testWidgets('G1.2c Assistir no destaque-SÉRIE não manda a série ao player: sem episódio, abre a ficha', (
+      tester,
+    ) async {
+      // 17/11 (bancada googletv-36, run 43900149189): o destaque era uma série e o Assistir mandava
+      // a própria série ao player ("O servidor não mandou nenhuma versão deste vídeo…"). Agora a
+      // série resolve o próximo episódio ou o 1º; sem servidor que responda, abre a ficha da TV.
       final serie = MediaItem.jellyfin(
-        id: 'serie-tv-1',
-        serverId: 'srv-1',
-        title: 'Sousou no Frieren',
-        summary: 'A maga elfa Frieren e seus companheiros derrotaram o Rei Demônio.',
+        id: 'serie-destaque',
+        serverId: 'sem-servidor',
+        title: 'Série do destaque',
         kind: MediaKind.show,
-        year: 2024,
-      );
-
-      final temporada = MediaItem.jellyfin(
-        id: 'temp-1',
-        serverId: 'srv-1',
-        title: 'Temporada 1',
-        kind: MediaKind.season,
-        index: 1,
-      );
-
-      final ep = MediaItem.jellyfin(
-        id: 'ep-1',
-        serverId: 'srv-1',
-        title: 'O Fim da Jornada',
-        kind: MediaKind.episode,
-        index: 1,
-        durationMs: 1440000,
+        year: 2025,
       );
 
       await tester.pumpWidget(
         fixture.wrap(
           MaterialApp(
-            home: Scaffold(
-              body: HeisucaTvTitleScreen(
-                item: serie,
-                seasons: [temporada],
-                episodes: [ep],
-                targetEpisode: ep,
-              ),
+            home: Scaffold(body: HeisucaTvHomeScreen(heroItem: serie)),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(HeisucaTvTitleScreen), findsNothing);
+
+      await tester.tap(find.byKey(const Key('heisuca-tv-hero-play')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(HeisucaTvTitleScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('G1.3 Título TV: dados reais, Assistir em foco, D-pad até os episódios e troca de temporada', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(1920, 1080));
+      addTearDown(() => unawaited(tester.binding.setSurfaceSize(null)));
+
+      var assistiu = 0;
+      var tocouEpisodio = 0;
+      final temporadasAbertas = <int>[];
+      final pagina = PaginaDoTitulo(
+        chave: 'serie-tv-1',
+        titulo: 'Sousou no Frieren',
+        nota: '8.9',
+        anos: '2023–2024',
+        generos: 'Animação, Aventura',
+        classificacao: '12',
+        sinopse: 'A maga elfa Frieren e seus companheiros derrotaram o Rei Demônio.',
+        rotuloDeAssistir: 'Continuar T1 E1',
+        progresso: 0.4,
+        aoAssistir: () => assistiu++,
+        aoAlternarLista: () {},
+        aoAlternarVisto: () {},
+      );
+      final temporadas = [
+        TemporadaDoTitulo(
+          chave: 't1',
+          nome: 'Temporada 1',
+          episodios: [
+            EpisodioDoTitulo(
+              chave: 'ep-1',
+              numero: 1,
+              nome: 'O Fim da Jornada',
+              duracao: '24 min',
+              atual: true,
+              aoTocar: () => tocouEpisodio++,
             ),
+          ],
+        ),
+        const TemporadaDoTitulo(chave: 't2', nome: 'Temporada 2'),
+      ];
+
+      await tester.pumpWidget(
+        fixture.wrap(
+          MaterialApp(
+            home: TelaTituloTv(pagina: pagina, temporadas: temporadas, aoMudarTemporada: temporadasAbertas.add),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
       expect(find.text('Sousou no Frieren'), findsOneWidget);
-      expect(find.byKey(const Key('heisuca-tv-title-play')), findsOneWidget);
-      expect(find.text('Áudio e legenda'), findsOneWidget);
-      expect(find.text('Versão: 1080p'), findsOneWidget);
       expect(find.text('Temporada 1'), findsOneWidget);
+      expect(find.text('Temporada 2'), findsOneWidget);
+      expect(find.text('Favoritar'), findsOneWidget);
+      expect(find.text('Já vi'), findsOneWidget);
+      // Sem arte, o cartão repete o título no centro: o rótulo aparece na arte e embaixo dela.
+      expect(find.textContaining('O Fim da Jornada'), findsWidgets);
+      // Os textos inventados da ficha antiga não voltam.
+      expect(find.text('Versão: 1080p'), findsNothing);
+      expect(find.text('Áudio e legenda'), findsNothing);
+
+      // O Assistir nasce com o foco e o OK do controle toca.
+      final play = find.byKey(const Key('heisuca-tv-title-play'));
+      expect(play, findsOneWidget);
+      expect(Focus.of(tester.element(find.text('Continuar T1 E1'))).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(assistiu, 1);
+
+      // Para baixo: as temporadas; OK na 2ª troca a temporada (que ainda carrega).
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(Focus.of(tester.element(find.text('Temporada 1'))).hasFocus, isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(temporadasAbertas, [1]);
+      expect(find.bySemanticsLabel('Carregando os episódios'), findsOneWidget);
+
+      // Volta à 1ª e desce até o episódio: o OK toca o episódio.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+      expect(temporadasAbertas, [1, 0]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      expect(tocouEpisodio, 1);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('G1.4 Voltar: no início leva ao destaque; no destaque sai/confirma', (tester) async {
@@ -342,19 +479,13 @@ void main() {
       expect(confirmationShown, true);
     });
 
-    testWidgets('G1.5 Ajustes na TV enxutos: apenas os 7 itens previstos', (tester) async {
+    testWidgets('G1.5 Ajustes na TV: nove itens, incluindo tema e desempenho; Sair acessível pelo D-pad', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(1920, 1080));
       addTearDown(() => unawaited(tester.binding.setSurfaceSize(null)));
 
-      await tester.pumpWidget(
-        fixture.wrap(
-          const MaterialApp(
-            home: Scaffold(
-              body: HeisucaTvSettingsScreen(),
-            ),
-          ),
-        ),
-      );
+      await tester.pumpWidget(fixture.wrap(const MaterialApp(home: Scaffold(body: HeisucaTvSettingsScreen()))));
       await tester.pumpAndSettle();
 
       expect(find.text('Perfil'), findsOneWidget);
@@ -362,8 +493,16 @@ void main() {
       expect(find.text('Legenda padrão'), findsOneWidget);
       expect(find.text('Tamanho da legenda'), findsOneWidget);
       expect(find.text('Ainda está aí?'), findsOneWidget);
+      expect(find.text('Desempenho na tela'), findsOneWidget);
+      expect(find.text('Tema'), findsOneWidget);
+      for (var i = 0; i < 8; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pumpAndSettle();
+      }
       expect(find.text('Sobre'), findsOneWidget);
       expect(find.text('Sair'), findsOneWidget);
+      final focused = FocusManager.instance.primaryFocus!.context!;
+      expect(find.descendant(of: find.byWidget(focused.widget), matching: find.text('Sair')), findsOneWidget);
 
       // Não deve ter opções de celular (Downloads, Geral, etc.)
       expect(find.text('Downloads'), findsNothing);

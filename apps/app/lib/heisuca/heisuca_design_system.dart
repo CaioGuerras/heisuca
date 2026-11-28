@@ -112,46 +112,6 @@ class CubicScrimGradient {
   }
 }
 
-/// Halo de Luz Dinâmico sob a arte Hero, suave e cinematográfico.
-class DynamicAmbientHalo extends StatelessWidget {
-  const DynamicAmbientHalo({super.key, required this.ambientColor, required this.child, this.haloHeight = 420.0});
-
-  final Color ambientColor;
-  final Widget child;
-  final double haloHeight;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: haloHeight,
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: RadialGradient(
-                  center: const Alignment(0.0, -0.4),
-                  radius: 1.15,
-                  colors: [
-                    Theme.of(context).colorScheme.surface.withValues(alpha: 0.35),
-                    Theme.of(context).colorScheme.surface.withValues(alpha: 0.12),
-                    Colors.transparent,
-                  ],
-                  stops: const [0.0, 0.55, 1.0],
-                ),
-              ),
-            ),
-          ),
-        ),
-        child,
-      ],
-    );
-  }
-}
-
 /// Tipografia Cinematográfica Heisuca: Inter.
 /// Todos os números de tempo e contadores usam [tabularFigures] para eliminar o "layout jitter".
 abstract final class HeisucaTypography {

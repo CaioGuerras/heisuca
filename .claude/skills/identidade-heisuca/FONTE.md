@@ -1,6 +1,6 @@
 # Fonte: identidade-heisuca
 
-Skill escrita para o Heisuca a partir do código do `master` (tokens, temas, TV, foco). Algumas regras foram
+Skill escrita para o Heisuca a partir do código do ramo de produção `claude/producao-3034` (tokens, temas, TV, foco), conferido em 28/11/2026. A primeira versão tinha sido escrita a partir do `master`, que estava 202 commits atrás; foi refeita. Algumas regras foram
 **parafraseadas** de referências externas, listadas abaixo. Nenhum arquivo das referências foi copiado inteiro, nenhum
 script delas foi executado e nada delas é instalado; as licenças estão em `licencas/` (cópias sem mudança, conferidas
 byte a byte). Conferido em 28/11/2026. Scanner: APPROVE (nota no relatório da entrega). Aprovado pelo mantenedor em

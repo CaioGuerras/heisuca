@@ -1,6 +1,6 @@
 # TV: onde está cada coisa e as regras
 
-Conferido no `master` em 28/11/2026. Caminhos relativos à raiz do repositório. Se o código mudou, o código vale.
+Conferido no ramo de produção `claude/producao-3034` em 28/11/2026. Caminhos relativos à raiz do repositório. Se o código mudou, o código vale.
 
 ## App Flutter na TV (Android TV, Google TV, Fire TV)
 
@@ -31,14 +31,14 @@ do player (`heisuca_tv_playback_warmup.dart`).
 | Borda do foco no pôster | `card_focus_scope.dart` e `focus_chrome.dart` |
 | Mostrar foco só em navegação por tecla | `input_mode_tracker.dart` |
 | Teclas de mídia do controle (play, pausa) | `transport_keys.dart` |
-| Medidas do foco | `focus_theme.dart` (`FocusTheme`; ver tokens.md, seção 5) |
+| Medidas do foco | `focus_theme.dart` (`FocusTheme`; ver tokens.md, seção 6) |
 
-**Cor e tipo.** Paleta `CgflixPalette.tv` (um tema só, azul escuro; tokens.md, seção 1). Texto ≥ `tvTexto` (24),
+**Cor e tipo.** Só os temas escuros Shikkoku e Sumi (`CgflixPalette.tv` = Shikkoku; tokens.md, seção 1). Texto ≥ `tvTexto` (24),
 título `tvTitulo` (48), margem segura `espacoTvMargem` (48) nos quatro lados.
 
 ## TV Samsung e LG (app web com Enact)
 
-O app de TV web não está no `master`; confira o ramo da TV antes de mexer. Regras que valem lá:
+O app de TV web não está no ramo do app Flutter; confira o ramo da TV antes de mexer. Regras que valem lá:
 - **Spotlight** é o único gerenciador de foco: contêiner com `SpotlightContainerDecorator`, `enterTo: 'last-focused'`
   para voltar ao último item, `defaultElement` para o foco inicial e `restrict` onde o foco não pode escapar.
 - Listas e grades longas com `VirtualGridList`/`VirtualList` do sandstone, nunca centenas de itens montados.

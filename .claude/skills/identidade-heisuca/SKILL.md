@@ -12,6 +12,9 @@ Esta skill diz **com o que** se desenha no Heisuca. A skill `frontend-design` di
 Ordem de precedência: o pedido do mantenedor > os tokens que existem no código > esta skill > as referências citadas no
 FONTE.md. Se esta skill e o código discordam, **o código vale** e a divergência entra na entrega como pendência.
 
+**Leia o código no ramo da última release** (o mais recente `claude/producao-*`), não no `master`: o `master` pode
+estar semanas atrás da produção.
+
 ## 1. Regra de ouro: só token
 
 - Tela nova usa token. **Nunca** hex, tamanho, raio, espaço, duração ou curva soltos no widget, no CSS ou no componente.
@@ -21,33 +24,32 @@ FONTE.md. Se esta skill e o código discordam, **o código vale** e a divergênc
   Estenda o que existe, no mesmo arquivo e no mesmo padrão de nome.
 - Arquivo com o aviso "Do not edit directly, this file was auto-generated" não se edita à mão.
 
-Os valores e a origem de cada um estão em [references/tokens.md](references/tokens.md). Resumo do que existe no
-`master` (app Flutter em `apps/app`):
+Os valores e a origem de cada um estão em [references/tokens.md](references/tokens.md). Resumo (app Flutter em
+`apps/app`):
 
-| Família | Onde está | Em uso hoje |
-| --- | --- | --- |
-| Paleta das telas (temas escuro, Hisui, infantis, TV) | `apps/app/lib/cgflix/cgflix_palette.dart` | **sim** — é a fonte das cores das telas |
-| Tema Material, cor do carimbo | `apps/app/lib/heisuca/heisuca_theme.dart` | sim |
-| Tipografia (Sora + Inter) | `apps/app/lib/heisuca/heisuca_design_system.dart` (`HeisucaTypography`) | sim |
-| Movimento | `apps/app/lib/heisuca/heisuca_motion.dart` (`HeisucaMotion`) | sim |
-| Foco | `apps/app/lib/focus/focus_theme.dart` (`FocusTheme`) | sim |
-| Tokens base gerados (espaço, raio, tamanho, tempo, curva, TV) | `apps/app/lib/heisuca/theme/heisuca_base.dart` | só dentro de `theme/` |
-| Cores geradas por tema (Shikkoku, Hisui, Ichigo, Sorairo, Shinju) | `apps/app/lib/heisuca/theme/temas/tema_*.dart` | só dentro de `theme/` |
-
-Os tokens gerados e a paleta em uso **não têm os mesmos valores** (ver "Pendências conhecidas" em tokens.md). Até o
-mantenedor decidir, a tela segue o que está **em uso** (`CgflixPalette` via `Theme.of(context)`), e os valores gerados
-servem para espaço, raio, tamanho e tempo quando a família em uso não tem o valor.
+| Família | Onde está |
+| --- | --- |
+| Cores por tema (Shikkoku, Hisui, Sumi, Ichigo, Sorairo e as versões noite) — **fonte única** | `apps/app/lib/heisuca/theme/temas/tema_*.dart` (gerados) |
+| Paleta das telas, que deriva dos temas | `apps/app/lib/cgflix/cgflix_palette.dart` |
+| Tema Material, cor do selo | `apps/app/lib/heisuca/heisuca_theme.dart` |
+| Tipografia (Inter; Sora só no logotipo) | `apps/app/lib/heisuca/heisuca_design_system.dart` (`HeisucaTypography`) |
+| Espaço, raio, tamanho, tempo, curva, movimento, TV | `apps/app/lib/heisuca/theme/heisuca_base.dart` (gerado) |
+| Movimento das telas antigas | `apps/app/lib/heisuca/heisuca_motion.dart` (`HeisucaMotion`) |
+| Foco | `apps/app/lib/focus/focus_theme.dart` (`FocusTheme`, que usa `focoEscalaTv` e `focoBorda`) |
 
 ## 2. Marca
 
-- Temas com nome: **Shikkoku** (escuro, padrão adulto), **Hisui** (verde), **Ichigo** (infantil claro) e **Sorairo**
-  (infantil claro). Cada um tem seu selo pequeno em `apps/app/assets/heisuca/selo_pequeno_<tema>.svg`; a marca completa
-  está em `docs/marca/` (ver `LOGO.md` e `ICONES.md` lá).
-- O selo 炳 tem cantos `raioSelo` e o kanji na cor `marcaKanjiDoSelo` sobre a cor de selo do tema. O carimbo vermelho
-  carmim é `HeisucaTheme.roxoSelo` (o nome é antigo; o valor é vermelho).
+- Temas com nome (aprovados em 09/11/2026): **Shikkoku** (escuro, padrão), **Hisui** (claro, papel cru e jade),
+  **Sumi** (preto OLED e ouro baixo); infantis **Ichigo** e **Sorairo**, cada um com versão noite. Cada tema tem seu
+  selo pequeno em `apps/app/assets/heisuca/selo_pequeno_<tema>.svg`; a marca está em `docs/marca/` e
+  `docs/marca_2026-11-09/`.
+- A interface quase não tem cor: a cor vem do pôster e do vídeo. O botão Assistir é neutro; o acento fica em item
+  pequeno. Nenhuma área grande colorida fora da arte.
+- O selo 炳 é vermelhão 朱 em todos os temas, com cantos `raioSelo` e o kanji na cor `marcaKanjiDoSelo`. Ele aparece
+  **só** no logotipo, no ícone e na abertura; não é cor de tema (`HeisucaTheme.roxoSelo` tem nome antigo).
 - O SVG da marca troca de cor pelo `ColorMapper` de `apps/app/lib/heisuca/heisuca_brand_colors.dart` (palavra → texto,
   tinta → texto sobre ação, preenchimento → acento). No infantil o SVG mantém as cores originais.
-- Fontes: título **Sora**, texto **Inter**, infantil **Fredoka**, kanji do selo **Shippori Mincho** (≥ 48) e **Noto
+- Fontes: título e texto **Inter**, logotipo **Sora** (só o logotipo), infantil **Fredoka**, kanji do selo **Shippori Mincho** (≥ 48) e **Noto
   Sans JP** peso 900 (≤ 32). Não trazer terceira família de texto.
 - Ícones: um conjunto só, o Material Symbols (`material_symbols_icons`) e os ícones do próprio app em `assets/`. Um
   tamanho por contexto e o mesmo traço na tela inteira. **Nenhum emoji no lugar de ícone** na interface.
@@ -59,15 +61,16 @@ Parafraseado do "Floor" do hallmark e do craft-floor do impeccable (ver FONTE.md
 **Cor e contraste**
 - Contraste de texto de 4,5:1 (3:1 no texto grande, ≥ 24 px ou ≥ 19 px em negrito) sobre o fundo **e** sobre a
   superfície onde ele aparece. O anel de foco tem 3:1 contra os dois.
-- Neutros com o matiz do tema (o cinza do Shikkoku puxa ao violeta, o da TV ao azul); **um** acento, usado pouco
+- Neutros com o matiz do tema (o cinza do Shikkoku puxa ao violeta, o do Hisui ao verde); **um** acento, usado pouco
   (ação principal, estado ativo, foco). Nada de segundo acento "para variar".
 - Sem gradiente de matiz (roxo → azul, rosa → laranja), sem texto com gradiente, sem brilho ou sombra colorida de
   enfeite. O degradê do emblema na abertura é da marca e fica só lá.
 
 **Forma e profundidade**
 - Raio pela escala (pequeno, médio, grande; pílula só em controle pequeno). Raio maior por fora, menor por dentro.
-- Sombra com deslocamento e desfoque discretos, nunca halo em volta nem sombra dura deslocada. Profundidade declarada
-  num lugar só (a `cardShadow` da paleta), não inventada por widget.
+- Cartão sem sombra (a `cardShadow` da paleta é transparente): a profundidade vem da superfície e da borda. Nunca
+  halo nem brilho em volta de cartão, botão ou fundo. **A única exceção é o brilho do foco** (`FocusTheme`), que
+  serve para achar o foco a 3 m na TV.
 - Sem cartão dentro de cartão. Sem faixa lateral colorida numa caixa arredondada.
 
 **Texto**
@@ -104,8 +107,8 @@ Da Unslop (crédito abaixo), antes de entregar:
    algo que só o Heisuca diria, ou tire.
 2. **A tela parece de outro app?** Se trocar o selo e ela virar a de qualquer serviço, falta assunto: use a arte do
    acervo (pôster, fundo, logo do título) como protagonista, não cartões genéricos.
-3. **Cinza puro + Inter + layout de painel** é o visual padrão de modelo. O Heisuca tem neutros com matiz, Sora nos
-   títulos e o acervo no centro.
+3. **Cinza puro + Inter + layout de painel** é o visual padrão de modelo. O Heisuca tem neutros com matiz, o selo 炳 e o
+   acervo no centro.
 4. **Contagem:** um acento, um conjunto de ícones, uma família de título, uma de texto, um momento de movimento.
 5. **Pesos:** 400 e 500 no texto; 600 raro; 700 só no título de destaque (`displayCinematic`).
 
@@ -153,8 +156,8 @@ propor token:
 
 A TV tem regras próprias, mais duras. Detalhes e onde está cada coisa no código: [references/tv.md](references/tv.md).
 O essencial:
-- **Só temas escuros.** No app, a TV usa a paleta `CgflixPalette.tv` (um tema só, azul escuro); na TV Enact, só os
-  temas escuros.
+- **Só temas escuros: Shikkoku e Sumi.** No app, a TV oferece os dois (`cgflix_theme.dart`); a vaga clara do
+  `MaterialApp` vira Shikkoku na TV. Na TV Enact, também só Shikkoku e Sumi.
 - Texto ≥ `tvTexto` (24), título `tvTitulo` (48), margem segura `espacoTvMargem` (48).
 - Tudo por D-pad, OK e Voltar. **Nada depende de hover.** Todo item que age tem foco visível.
 - Foco inicial definido em toda tela e **restaurado** ao voltar.
@@ -180,6 +183,7 @@ fraco.
 - [ ] Piso da seção 3 conferido nos temas escuro, Hisui e um infantil, e na TV se a tela existe lá.
 - [ ] Teste do modelo pronto (seção 4) respondido.
 - [ ] Movimento reduzido e foco por teclado ou controle conferidos.
+- [ ] Código conferido no ramo da última release, não no `master`.
 - [ ] Pendências de token anotadas na entrega, sem decidir no lugar do mantenedor.
 
 ## Fica de fora

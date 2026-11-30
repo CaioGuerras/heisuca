@@ -224,6 +224,10 @@ class _Translations$settings$pt extends Translations$settings$en {
 	final TranslationsPt _root; // ignore: unused_field
 
 	// Translations
+	@override String get deviceNotices => 'Avisos no aparelho';
+	@override String get deviceNoticesDescription => 'Receba um aviso quando o seu pedido chegar ou sair episódio novo de uma série que você acompanha. Nada de aviso de madrugada (23h às 8h).';
+	@override String get deviceNoticesPermission => 'Libere as notificações nas configurações do sistema para receber avisos.';
+	@override String get deviceNoticesError => 'Não foi possível ligar os avisos. Confira sua conexão e entre na conta novamente, se necessário.';
 	@override String get title => 'Configurações';
 	@override String get supportDeveloper => 'Apoie o Heisuca';
 	@override String get supportDeveloperDescription => 'Doe pelo Liberapay para ajudar no desenvolvimento';
@@ -3104,6 +3108,10 @@ extension on TranslationsPt {
 			'update.viewRelease' => 'Ver novidades',
 			'update.latestVersion' => 'Você já está na versão mais recente',
 			'update.checkFailed' => 'Não deu para procurar atualizações. Confira a internet e tente de novo.',
+			'settings.deviceNotices' => 'Avisos no aparelho',
+			'settings.deviceNoticesDescription' => 'Receba um aviso quando o seu pedido chegar ou sair episódio novo de uma série que você acompanha. Nada de aviso de madrugada (23h às 8h).',
+			'settings.deviceNoticesPermission' => 'Libere as notificações nas configurações do sistema para receber avisos.',
+			'settings.deviceNoticesError' => 'Não foi possível ligar os avisos. Confira sua conexão e entre na conta novamente, se necessário.',
 			'settings.title' => 'Configurações',
 			'settings.supportDeveloper' => 'Apoie o Heisuca',
 			'settings.supportDeveloperDescription' => 'Doe pelo Liberapay para ajudar no desenvolvimento',
@@ -3510,12 +3518,12 @@ extension on TranslationsPt {
 			'fileInfo.baseLayerCompatibility' => 'Compatibilidade da camada base',
 			'fileInfo.avcBitstream' => 'Bitstream AVC',
 			'fileInfo.nalLengthSize' => 'Tamanho do comprimento NAL',
+			_ => null,
+		} ?? switch (path) {
 			'fileInfo.scalingMatrix' => 'Matriz de dimensionamento personalizada',
 			'fileInfo.streamIdentifier' => 'Identificador do fluxo',
 			'fileInfo.streamIndex' => 'Índice do fluxo',
 			'fileInfo.streamId' => 'ID do fluxo',
-			_ => null,
-		} ?? switch (path) {
 			'fileInfo.language' => 'Idioma',
 			'fileInfo.languageCode' => 'Código do idioma',
 			'fileInfo.streamTitle' => 'Título da faixa',
@@ -4024,12 +4032,12 @@ extension on TranslationsPt {
 			'errors.reasonRefused' => 'o servidor recusou o pedido',
 			'errors.reasonNotFound' => 'o item não está mais no servidor',
 			'errors.reasonServerError' => 'o servidor teve um problema',
+			_ => null,
+		} ?? switch (path) {
 			'errors.reasonCancelled' => 'o pedido foi cancelado',
 			'errors.reasonUnexpected' => 'aconteceu um erro inesperado',
 			'libraries.title' => 'Bibliotecas',
 			'libraries.fallbackTitle' => 'Biblioteca',
-			_ => null,
-		} ?? switch (path) {
 			'libraries.scanLibraryFiles' => 'Procurar arquivos novos',
 			'libraries.scanLibrary' => 'Atualizar biblioteca',
 			'libraries.analyze' => 'Analisar',
@@ -4538,12 +4546,12 @@ extension on TranslationsPt {
 			'downloads.downloadingTooltip' => 'Baixando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Baixando ${files}',
 			'downloads.noDownloadsTree' => 'Nada baixado',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pausar todos',
 			'downloads.resumeAll' => 'Continuar todos',
 			'downloads.deleteAll' => 'Apagar todos',
 			'downloads.selectVersion' => 'Escolher versão',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.allEpisodes' => 'Todos os episódios',
 			'downloads.unwatchedOnly' => 'Só não assistidos',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Próximos ${count} episódios não assistidos',

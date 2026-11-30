@@ -116,6 +116,10 @@
     "checkFailed": "Failed to check for updates"
   },
   "settings": {
+    "deviceNotices": "Device notifications",
+    "deviceNoticesDescription": "Get notified when your request arrives or a series you follow has a new episode. No overnight notifications (11 pm to 8 am).",
+    "deviceNoticesPermission": "Allow notifications in system settings to receive updates.",
+    "deviceNoticesError": "Could not turn on notifications. Check your connection and sign in again if needed.",
     "title": "Settings",
     "supportDeveloper": "Support Heisuca",
     "supportDeveloperDescription": "Donate via Liberapay to fund development",

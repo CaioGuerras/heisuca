@@ -1,4 +1,5 @@
 import 'heisuca_motion.dart';
+import 'avisos/avisos_service.dart';
 import 'heisuca_sources_ui.dart';
 import '../cgflix/cgflix_palette.dart';
 import 'dart:async';
@@ -68,6 +69,13 @@ class _HeisucaSourceScopeState extends State<HeisucaSourceScope> {
     }
     // Durante binding, a identidade salva continua restritiva, nunca libera todos.
     _servers.serverManager.setNavigationSource(this, _selected ?? '__heisuca_no_source__');
+    if (!_profiles.isBinding) {
+      AvisosService.instance.bindClient(
+        widget.profileId,
+        _selected,
+        _selected == null ? null : _servers.getClientForServer(ServerId(_selected!)),
+      );
+    }
     setState(() {});
   }
 

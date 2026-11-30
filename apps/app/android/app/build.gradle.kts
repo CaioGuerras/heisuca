@@ -294,6 +294,11 @@ android {
   // by FEATURE_AUTOMOTIVE and the manifest declares `uses-library android.car required=false`.
   useLibrary("android.car")
 
+  testOptions {
+    // Robolectric confere as notificações com o ícone e a cor reais do app.
+    unitTests.isIncludeAndroidResources = true
+  }
+
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -468,6 +473,13 @@ val verifyBackgroundDownloaderNotificationChannel = tasks.register("verifyBackgr
 }
 tasks.named("preBuild").configure {
   dependsOn(verifyBackgroundDownloaderNotificationChannel)
+}
+
+// Ao incluir recursos nos testes, o AGP também empacota os assets. O Flutter
+// escreve nessa pasta depois do merge; declarar a dependência evita uma corrida.
+tasks.matching { it.name.startsWith("package") && it.name.endsWith("UnitTestForUnitTest") }.configureEach {
+  val variant = name.removePrefix("package").removeSuffix("UnitTestForUnitTest")
+  dependsOn("copyFlutterAssets$variant")
 }
 
 kotlin {

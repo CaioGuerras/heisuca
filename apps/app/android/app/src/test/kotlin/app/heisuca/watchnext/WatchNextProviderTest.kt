@@ -1312,6 +1312,9 @@ class WatchNextProviderTest {
       val grantedBefore = preferences.getStringSet("granted_uris", emptySet())!!.toSet()
       val packagesBefore = preferences.getStringSet("granted_packages", emptySet())!!.toSet()
 
+      // A publicação inicial também lê as linhas para guardar seu estado. Aqui
+      // conferimos apenas as duas consultas que devem falhar, sem nova mutação.
+      val queriesBeforeFailure = tvProvider.queryCount
       tvProvider.failQuery = true
       assertFalse(provider.syncWatchNextPrograms("owner-a", 2, listOf(item(sourceB))))
       tvProvider.failQuery = false
@@ -1320,7 +1323,7 @@ class WatchNextProviderTest {
       tvProvider.returnNullQuery = false
 
       assertEquals(1, server.requestCount.get())
-      assertEquals(3, tvProvider.queryCount)
+      assertEquals(queriesBeforeFailure + 2, tvProvider.queryCount)
       assertEquals(originalPoster, committedPoster())
       assertEquals(setOf(originalFile), artworkFiles().mapTo(HashSet()) { it.canonicalFile })
       assertEquals(grantedBefore, preferences.getStringSet("granted_uris", emptySet()))

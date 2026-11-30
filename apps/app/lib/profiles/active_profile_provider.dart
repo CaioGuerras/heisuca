@@ -1,3 +1,4 @@
+import '../heisuca/avisos/avisos_service.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -392,6 +393,7 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
         return false;
       }
 
+      if (_active?.id != profile.id) unawaited(AvisosService.instance.endSession());
       final activated = profile.copyWith(lastUsedAt: now);
       _active = activated;
       _committedIdentityGeneration = generation;
@@ -517,6 +519,7 @@ class ActiveProfileProvider extends ChangeNotifier with DisposableChangeNotifier
           return;
         }
         _committedIdentityGeneration = ownedGeneration;
+        unawaited(AvisosService.instance.endSession());
         _active = null;
         safeNotifyListeners();
       });

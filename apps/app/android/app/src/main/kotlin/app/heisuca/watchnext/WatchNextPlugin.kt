@@ -34,6 +34,7 @@ class WatchNextPlugin() :
      */
     fun handleIntent(intent: Intent?): String? {
       val data = intent?.data ?: return null
+      if (data.scheme == "heisuca" && data.authority == "aviso") return data.toString()
       if (data.scheme != "plezy") return null
       return when (data.authority) {
         "play" -> data.getQueryParameter("content_id")

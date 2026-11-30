@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:provider/provider.dart';
 
+import '../heisuca/avisos/avisos_service.dart';
 import '../i18n/app_locale_utils.dart';
 import '../i18n/strings.g.dart';
 import '../providers/discover_provider.dart';
@@ -57,11 +58,11 @@ class SettingsMutationService {
   /// them. Prefs without an entry are plain stored values.
   static final List<_SettingsEffect> _effects = [
     _SettingsEffect(SettingsService.appLocale, _applyAppLocale, rebuildsRoot: true),
-    _SettingsEffect(
-      SettingsService.forceTvMode,
-      (_, settings, _) async => TvDetectionService.setForceTVSync(settings.read(SettingsService.forceTvMode)),
-      rebuildsRoot: true,
-    ),
+    _SettingsEffect(SettingsService.forceTvMode, (_, settings, _) async {
+      final forceTv = settings.read(SettingsService.forceTvMode);
+      TvDetectionService.setForceTVSync(forceTv);
+      if (forceTv) unawaited(AvisosService.instance.endSession());
+    }, rebuildsRoot: true),
     _SettingsEffect(
       SettingsService.visualEffects,
       (_, settings, _) async => DevicePerformance.setOverrideSync(settings.read(SettingsService.visualEffects)),

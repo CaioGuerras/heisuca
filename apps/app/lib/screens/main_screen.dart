@@ -1,3 +1,7 @@
+import '../heisuca/avisos/avisos_service.dart';
+import '../heisuca/avisos/avisos_link_handler.dart';
+import '../utils/media_navigation_helper.dart';
+import '../media/media_item.dart';
 import '../features/baixados/ligacao.dart';
 import '../heisuca/heisuca_motion.dart'; // CGFLIX: entrada de abas sem perder estado.
 import '../features/explorar/ligacao.dart';
@@ -848,10 +852,29 @@ class _MainScreenState extends State<MainScreen>
     if (!Platform.isAndroid && !PlatformDetector.isAppleTV()) return;
 
     final systemShelf = SystemShelfService();
+    final servers = context.read<MultiServerProvider>();
+    final profiles = context.read<ActiveProfileProvider>();
+    _avisosLinkHandler = AvisosLinkHandler<MediaItem>(
+      service: AvisosService.instance,
+      readiness: Listenable.merge([servers, profiles]),
+      ready: () {
+        final source = servers.serverManager.navigationServerId;
+        return mounted &&
+            !profiles.isBinding &&
+            profiles.activeId != null &&
+            source != null &&
+            servers.getClientForServer(ServerId(source)) != null;
+      },
+      load: (itemId) async {
+        final source = servers.serverManager.navigationServerId;
+        return source == null ? null : servers.getClientForServer(ServerId(source))?.fetchItem(itemId);
+      },
+      open: (item) => unawaited(navigateToMediaItemDetails(context, item)),
+    );
 
     // Listen for deep links when app is already running (warm start)
     systemShelf.onShelfItemTap = (contentId) {
-      appLogger.d('System shelf tap: $contentId');
+      appLogger.d('Toque em conteúdo recebido pelo sistema');
       _handleShelfContentId(contentId);
     };
     _systemShelfTapCallback = systemShelf.onShelfItemTap;
@@ -860,15 +883,22 @@ class _MainScreenState extends State<MainScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final contentId = await systemShelf.getInitialDeepLink();
       if (contentId != null && mounted) {
-        appLogger.d('System shelf initial deep link: $contentId');
+        appLogger.d('Link inicial de conteúdo recebido pelo sistema');
         unawaited(_handleShelfContentId(contentId));
       }
     });
   }
 
+  AvisosLinkHandler<MediaItem>? _avisosLinkHandler;
+
   /// Handle a launcher shelf content ID by fetching metadata and starting playback.
   Future<void> _handleShelfContentId(String contentId) async {
     if (!mounted) return;
+
+    if (Uri.tryParse(contentId)?.scheme == 'heisuca') {
+      _avisosLinkHandler?.handle(contentId);
+      return;
+    }
 
     // `plezy://live?...` links arrive through the same channel as shelf IDs.
     final liveLink = LiveTvDeepLink.tryParse(contentId);
@@ -961,6 +991,7 @@ class _MainScreenState extends State<MainScreen>
 
   @override
   void dispose() {
+    _avisosLinkHandler?.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _profileRouteObserver?.unsubscribe(this);
     if (PlatformDetector.isDesktopOS()) {

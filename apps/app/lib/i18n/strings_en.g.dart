@@ -386,6 +386,18 @@ class Translations$settings$en {
 
 	// Translations
 
+	/// en: 'Device notifications'
+	String get deviceNotices => 'Device notifications';
+
+	/// en: 'Get notified when your request arrives or a series you follow has a new episode. No overnight notifications (11 pm to 8 am).'
+	String get deviceNoticesDescription => 'Get notified when your request arrives or a series you follow has a new episode. No overnight notifications (11 pm to 8 am).';
+
+	/// en: 'Allow notifications in system settings to receive updates.'
+	String get deviceNoticesPermission => 'Allow notifications in system settings to receive updates.';
+
+	/// en: 'Could not turn on notifications. Check your connection and sign in again if needed.'
+	String get deviceNoticesError => 'Could not turn on notifications. Check your connection and sign in again if needed.';
+
 	/// en: 'Settings'
 	String get title => 'Settings';
 
@@ -7185,6 +7197,10 @@ extension on Translations {
 			'update.viewRelease' => 'View Release',
 			'update.latestVersion' => 'You are on the latest version',
 			'update.checkFailed' => 'Failed to check for updates',
+			'settings.deviceNotices' => 'Device notifications',
+			'settings.deviceNoticesDescription' => 'Get notified when your request arrives or a series you follow has a new episode. No overnight notifications (11 pm to 8 am).',
+			'settings.deviceNoticesPermission' => 'Allow notifications in system settings to receive updates.',
+			'settings.deviceNoticesError' => 'Could not turn on notifications. Check your connection and sign in again if needed.',
 			'settings.title' => 'Settings',
 			'settings.supportDeveloper' => 'Support Heisuca',
 			'settings.supportDeveloperDescription' => 'Donate via Liberapay to fund development',
@@ -7591,12 +7607,12 @@ extension on Translations {
 			'fileInfo.baseLayerCompatibility' => 'Base Layer Compatibility',
 			'fileInfo.avcBitstream' => 'AVC Bitstream',
 			'fileInfo.nalLengthSize' => 'NAL Length Size',
+			_ => null,
+		} ?? switch (path) {
 			'fileInfo.scalingMatrix' => 'Custom Scaling Matrix',
 			'fileInfo.streamIdentifier' => 'Stream Identifier',
 			'fileInfo.streamIndex' => 'Stream Index',
 			'fileInfo.streamId' => 'Stream ID',
-			_ => null,
-		} ?? switch (path) {
 			'fileInfo.language' => 'Language',
 			'fileInfo.languageCode' => 'Language Code',
 			'fileInfo.streamTitle' => 'Track Title',
@@ -8105,12 +8121,12 @@ extension on Translations {
 			'errors.reasonRefused' => 'the server refused the request',
 			'errors.reasonNotFound' => 'the item is no longer on the server',
 			'errors.reasonServerError' => 'the server reported an error',
+			_ => null,
+		} ?? switch (path) {
 			'errors.reasonCancelled' => 'the request was cancelled',
 			'errors.reasonUnexpected' => 'an unexpected error occurred',
 			'libraries.title' => 'Libraries',
 			'libraries.fallbackTitle' => 'Library',
-			_ => null,
-		} ?? switch (path) {
 			'libraries.scanLibraryFiles' => 'Scan Library Files',
 			'libraries.scanLibrary' => 'Scan Library',
 			'libraries.analyze' => 'Analyze',
@@ -8619,12 +8635,12 @@ extension on Translations {
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pause all',
 			'downloads.resumeAll' => 'Resume all',
 			'downloads.deleteAll' => 'Delete all',
 			'downloads.selectVersion' => 'Select Version',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.allEpisodes' => 'All episodes',
 			'downloads.unwatchedOnly' => 'Unwatched only',
 			'downloads.nextNUnwatched' => ({required Object count}) => 'Next ${count} unwatched',

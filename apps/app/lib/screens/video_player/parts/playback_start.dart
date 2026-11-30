@@ -6,6 +6,8 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
     if (!mounted || _shuttingDown || currentPlayer == null) return;
     final attempt = _beginPlaybackAttempt(currentPlayer);
     bool isCurrentStart() => attempt.isCurrent;
+    await attempt.trackMutationDrain;
+    if (!mounted || !isCurrentStart()) return;
     _firstFrame.resetRenderedForAttempt();
     _hasFatalPlaybackError = false;
     _dismissPlaybackFailure();

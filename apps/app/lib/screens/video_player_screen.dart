@@ -70,6 +70,7 @@ import '../services/media_control_router.dart';
 import '../services/player_sync_offsets.dart';
 import '../services/scoped_player_prefs.dart';
 import '../services/settings_service.dart';
+import '../services/episode_track_carry.dart';
 import '../services/sleep_timer_service.dart';
 import '../services/subtitle_preference.dart';
 import '../services/track_manager.dart';
@@ -458,6 +459,7 @@ TrackSelectionMemoryEnabler _mediaBrowserTrackMemoryEnabler(
 
 class VideoPlayerScreen extends StatefulWidget {
   final MediaItem metadata;
+  final EpisodeTrackCarry? episodeTrackCarry;
   final AudioTrack? preferredAudioTrack;
   final SubtitleTrack? preferredSubtitleTrack;
   final SubtitleTrack? preferredSecondarySubtitleTrack;
@@ -495,6 +497,7 @@ class VideoPlayerScreen extends StatefulWidget {
   const VideoPlayerScreen({
     super.key,
     required this.metadata,
+    this.episodeTrackCarry,
     this.preferredAudioTrack,
     this.preferredSubtitleTrack,
     this.preferredSecondarySubtitleTrack,
@@ -749,6 +752,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// them, so an episode with a catalog gap cannot reset the viewer's choice
   /// for the rest of the session (#1785).
   AudioTrack? _sessionAudioPreference;
+  EpisodeTrackScope? _sessionTrackScope;
   SubtitlePreference? _sessionSubtitlePreference;
   SubtitlePreference? _sessionSecondarySubtitlePreference;
   bool _serverSupportsTranscoding = false;
@@ -1402,6 +1406,13 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _preferredAudioTrack = widget.preferredAudioTrack;
     _preferredSubtitleTrack = SubtitlePreference.trackOrNull(widget.preferredSubtitleTrack);
     _preferredSecondarySubtitleTrack = SubtitlePreference.trackOrNull(widget.preferredSecondarySubtitleTrack);
+    final carry = widget.episodeTrackCarry;
+    if (carry != null && carry.scope.accepts(_currentMetadata, _episodeTrackClient(_currentMetadata))) {
+      _sessionTrackScope = carry.scope;
+      _preferredAudioTrack = _sessionAudioPreference = carry.audio;
+      _preferredSubtitleTrack = _sessionSubtitlePreference = carry.subtitle;
+      _preferredSecondarySubtitleTrack = _sessionSecondarySubtitlePreference = carry.secondary;
+    }
     _selectedQualityPreset = widget.selectedQualityPreset ?? TranscodeQualityPreset.original;
     _qualityPresetExplicit = widget.selectedQualityPreset != null;
 
@@ -2734,8 +2745,11 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   }
 
   Future<void> _onAudioTrackChanged(AudioTrack track) async {
+    _rememberTrackIntentScope();
     if (track.id != AudioTrack.auto.id && track.id != AudioTrack.off.id) {
       _sessionAudioPreference = track;
+    } else {
+      _sessionAudioPreference = null;
     }
     await _trackManager?.onAudioTrackSelectedByUser(track);
   }
@@ -2763,6 +2777,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     required _SubtitleSelectionSlot slot,
     int? sourceStreamId,
   }) {
+    _rememberTrackIntentScope();
     if (track.id == SubtitleTrack.off.id) {
       switch (slot) {
         case _SubtitleSelectionSlot.primary:

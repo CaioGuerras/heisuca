@@ -108,13 +108,54 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
     _mediaControls.pushPlaybackState();
   }
 
+  MediaServerClient? _episodeTrackClient(MediaItem item) {
+    final server = serverIdOrNull(item.serverId);
+    if (server == null) return null;
+    return context.read<MultiServerProvider?>()?.serverManager.getClient(server);
+  }
+
+  void _clearTrackIntent() {
+    _sessionTrackScope = null;
+    _sessionAudioPreference = null;
+    _sessionSubtitlePreference = null;
+    _sessionSecondarySubtitlePreference = null;
+  }
+
+  void _rememberTrackIntentScope() {
+    final client = _episodeTrackClient(_currentMetadata);
+    if (_sessionTrackScope?.accepts(_currentMetadata, client) != true) {
+      _clearTrackIntent();
+      _sessionTrackScope = EpisodeTrackScope.capture(_currentMetadata, client);
+    }
+  }
+
+  EpisodeTrackCarry? _trackCarryTo(MediaItem target, SettingsService settings) {
+    final scope = _sessionTrackScope;
+    if (settings.read(SettingsService.followServerTrackSelections) ||
+        scope == null ||
+        !scope.accepts(_currentMetadata, _episodeTrackClient(_currentMetadata)) ||
+        !scope.accepts(target, _episodeTrackClient(target))) {
+      return null;
+    }
+    return EpisodeTrackCarry(
+      scope: scope,
+      audio: _sessionAudioPreference,
+      subtitle: _sessionSubtitlePreference,
+      secondary: _sessionSecondarySubtitlePreference,
+    );
+  }
+
   /// Replace this screen when an in-place reload cannot serve the new item.
   /// The route commit owns player-to-player teardown semantics.
   Future<void> _replaceScreenWithPlayer(MediaItem metadata) async {
     try {
+      final settings = await SettingsService.getInstance();
+      if (!mounted) return;
+      final carry = _trackCarryTo(metadata, settings);
       await navigateToVideoPlayer(
         context,
         metadata: metadata,
+        episodeTrackCarry: carry,
         usePushReplacement: true,
         isOffline: _offlineLibraryMode,
       );
@@ -156,34 +197,12 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
           : null;
       // A checagem de "superseded" logo abaixo cobre também este await.
       final savedVersionSignature = (await resolveSavedMediaVersionFor(episodeMetadata))?.signature;
-      // Users who curate per-episode selections server-side (e.g. via Plex Auto
-      // Languages) opt out of carrying tracks across episodes entirely: with no
-      // preferences, both audio and subtitles start at the server-selected
-      // priority (#1717).
       final settingsService = await SettingsService.getInstance();
       if (!mounted || currentPlayer != player) {
         return MediaReloadOutcome.superseded;
       }
-      final followServerSelections = settingsService.read(SettingsService.followServerTrackSelections);
-      final committedSubtitleSelection = _playbackSession?.subtitleSelection;
-      final primarySubtitlePreference = followServerSelections
-          ? null
-          : subtitlePreferenceForItemChange(
-              hasCommittedSelection: committedSubtitleSelection != null,
-              committedTrack: committedSubtitleSelection?.primaryTrack,
-              nativeTrack: currentPlayer.state.track.subtitle,
-              declinedPreference: committedSubtitleSelection?.declinedPreference,
-              sessionPreference: _sessionSubtitlePreference,
-            );
-      final secondarySubtitlePreference = followServerSelections
-          ? null
-          : subtitlePreferenceForItemChange(
-              hasCommittedSelection: committedSubtitleSelection != null,
-              committedTrack: committedSubtitleSelection?.secondaryTrack,
-              nativeTrack: currentPlayer.state.track.secondarySubtitle,
-              sessionPreference: _sessionSecondarySubtitlePreference,
-            );
-      return await _reloadMediaInPlace(
+      final carry = _trackCarryTo(episodeMetadata, settingsService);
+      final outcome = await _reloadMediaInPlace(
         metadata: episodeMetadata,
         // Sem escolha salva o índice vai nulo: a versão vem da assinatura
         // (salva ou herdada, esta só com hardware) ou do ranqueador do
@@ -196,12 +215,19 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
         // Stream ids are per-part: the previous episode's audio id is
         // meaningless on the new item, so let preferences pick the track.
         useCurrentAudioStreamSelection: false,
-        preserveCurrentTrackSelection: !followServerSelections,
-        preservedAudioTrack: _sessionAudioPreference,
-        preservedSubtitleTrack: primarySubtitlePreference,
-        preservedSecondarySubtitleTrack: secondarySubtitlePreference,
+        preserveCurrentTrackSelection: carry != null,
+        useNativeTrackSelectionFallback: false,
+        isTrackCarryCurrent: carry == null
+            ? null
+            : () => carry.scope.accepts(episodeMetadata, _episodeTrackClient(episodeMetadata)),
+        preservedAudioTrack: carry?.audio,
+        preservedSubtitleTrack: carry?.subtitle,
+        preservedSecondarySubtitleTrack: carry?.secondary,
         reason: 'episode navigation',
       );
+      // Só descarte após a troca: uma falha deve permitir tentar novamente.
+      if (outcome == MediaReloadOutcome.opened && carry == null) _clearTrackIntent();
+      return outcome;
     } catch (e, stackTrace) {
       appLogger.e('Failed to navigate to the next item', error: e, stackTrace: stackTrace);
       _clearEpisodeLoadingFlags();

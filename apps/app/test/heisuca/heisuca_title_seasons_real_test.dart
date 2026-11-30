@@ -41,10 +41,10 @@ Map<String, dynamic> _episode(String seriesId, String seriesName, int season, in
   'RunTimeTicks': minutes * 600000000, 'Overview': ?overview,
 };
 
-// Fonte de mídia no formato do Jellyfin para Re:ZERO T4:E19 (mesmas faixas do print do Caio, 23/10).
+// Fonte de mídia no formato do Jellyfin para Re:ZERO T4:E19 (mesmas faixas de um caso real).
 final _rezeroFile = parseJellyfinFileInfoFromJson({'MediaSources': [{
   'Id': 'src', 'Container': 'mkv', 'Bitrate': 8766000,
-  'Path': '/home/caioguerras/data/media/anime/Re ZERO (2016)/Season 04/S04E19 - Shaula Hero.mkv',
+  'Path': '/srv/media/anime/Re ZERO (2016)/Season 04/S04E19 - Shaula Hero.mkv',
   'MediaStreams': [
     {'Type': 'Video', 'Index': 0, 'Codec': 'h264', 'Width': 1920, 'Height': 1080, 'RealFrameRate': 23.976, 'BitDepth': 8, 'VideoRange': 'SDR'},
     {'Type': 'Audio', 'Index': 1, 'Codec': 'aac', 'Language': 'por', 'Channels': 2, 'IsDefault': true},
@@ -205,7 +205,7 @@ void main() {
     expect(find.text('Estéreo (2.0)'), findsWidgets);
     expect(find.text('Áudio 1'), findsOneWidget);
     expect(find.text('Legendas'), findsOneWidget);
-    expect(find.textContaining('/home/caioguerras'), findsNothing);
+    expect(find.textContaining('/srv/media'), findsNothing);
     expect(find.textContaining('Caminho'), findsNothing);
     expect(find.textContaining('1080p', skipOffstage: false), findsWidgets, reason: 'linha técnica do topo usa a versão real');
     expect(tester.takeException(), isNull);

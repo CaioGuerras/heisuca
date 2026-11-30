@@ -25,7 +25,7 @@ duas partes. **Leia primeiro as correções e verificações abaixo**: elas vale
 - **Motor de vídeo:** o Heisuca toca com **mpv** (e ExoPlayer como alternativa). Itens das partes abaixo que falam de
   `handleAudioFocus`, `DownloadService`/`SimpleCache` do Media3 valem só para o ExoPlayer; para o mpv, o equivalente já
   existe em Kotlin (`AudioFocusManager.kt`, plugin `os_media_controls` com `MediaSessionCompat`, downloads pelo
-  `background_downloader`). Não trocar de arquitetura sem decisão do Caio.
+  `background_downloader`). Não trocar de arquitetura sem avaliação técnica documentada.
 - **Container transform × Hero:** o M3 recomenda container transform para abrir o detalhe a partir do cartão. O Heisuca
   usa a capa que "voa" (Hero) para a ficha: mesmo princípio (continuidade da arte tocada). Manter, com as curvas M3.
 - Fontes não oficiais citadas pelo Gemini (Stack Overflow, Medium, dev.to, blogs) e links que ele não abriu estão
@@ -49,8 +49,8 @@ Fonte: https://developer.android.com/about/versions/17/summary
 - Sem mudanças anunciadas em PiP, voltar preditivo, edge-to-edge e notificação de mídia.
 
 ## Como usar este guia
-- Base da **varredura do app** (fazer depois da rodada atual): cada item dos checklists vira "ok / falha / não se aplica",
-  com o arquivo e a correção. Junto com a auditoria antiga `apps/app/docs/cgflix/AUDITORIA_GOOGLE_1D.md`.
+- Base da **varredura do app**: cada item dos checklists vira "ok / falha / não se aplica",
+  com o arquivo e a correção. Registre a evidência junto à contribuição.
 - Sempre adaptado aos `docs/PILARES_HEISUCA.md`: o comportamento é o do Google; a aparência é a do Heisuca.
 
 ---

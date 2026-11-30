@@ -1,15 +1,14 @@
 # Pilares do Heisuca — leia antes de mexer em qualquer tela
 
-Escrito em 25/10/2026, a partir das decisões do Caio (marca 18/10, site 19/10, retornos de 22 a 25/10). Vale para
-qualquer agente (Claude, Codex, Gemini). Se uma tarefa entra em conflito com isto, pare e pergunte.
+Princípios públicos de produto e contribuição. Em caso de conflito, consulte o mantenedor.
 
 ## 1. O que é
 - **"Nada entre você e o filme."** O app some e o conteúdo aparece. Menos botões, menos texto, menos moldura.
 - Uma **suíte própria, elegante, que não parece com nenhum outro app**: direção japonesa, minimalista e refinada, no nível
   das marcas de luxo e da Apple. A referência visual mais próxima é o **VidHub**; o Plezy é só a base técnica herdada.
-- Público: família e amigos no Brasil, pouco técnicos. Português do Brasil simples, sem jargão.
+- Público: pessoas no Brasil, inclusive sem conhecimento técnico. Português do Brasil simples, sem jargão.
 
-## 1.1 Como trabalhamos (Caio, 25/10)
+## 1.1 Como trabalhamos
 - **Sem remendos.** Problema se corrige na causa, do jeito certo, mesmo que dê mais trabalho. Nada de contorno, condição
   especial para esconder sintoma ou "por enquanto" que fica para sempre.
 - **Seguir o que o Google ensina para apps Android** (developer.android.com, Material 3, qualidade de apps, voltar
@@ -46,14 +45,13 @@ qualquer agente (Claude, Codex, Gemini). Se uma tarefa entra em conflito com ist
 
 ## 5. Produto
 - **Independente:** nada do app fala com serviços do Plezy ou de terceiros que não escolhemos (Discord, MAL, AniList,
-  envio de logs). Canal da família é o Telegram.
-- **Mesma experiência em todas as fontes:** Jellyfin e Plex com a mesma Início, a mesma ficha e o mesmo player; o que é
-  exclusivo do CGSERVER (Em alta, Em breve) aparece quando a fonte é o CGSERVER.
+  envio de logs).
+- **Mesma experiência em todas as fontes:** Jellyfin e Plex com a mesma Início, a mesma ficha e o mesmo player; recursos
+  específicos de uma fonte aparecem apenas quando ela os oferece.
 - Sempre dizer de onde vem o conteúdo quando há mais de uma fonte.
-- **Não inventar:** antes de criar uma tela, procurar como os bons players resolvem e reaproveitar (Caio, 18/10). Antes de
+- **Não inventar:** antes de criar uma tela, procurar como os bons players resolvem e reaproveitar. Antes de
   entregar, comparar lado a lado com a referência.
 - Nunca dizer "funciona" sem prova; "não testado em aparelho" quando for o caso.
 
-## 6. Onde estão as decisões
-`docs/marca/` (logo, ícones, temas), `docs/PLANO_RODADA_2026-10-24.md`, `docs/RETORNO_CAIO_2026-10-25.md`,
-`docs/HANDOFF_*`, `apps/app/CLAUDE.md`.
+## 6. Referências
+`docs/marca/` (logo, ícones, temas), `docs/GUIA_ANDROID_GOOGLE.md` e `AGENTS.md`.

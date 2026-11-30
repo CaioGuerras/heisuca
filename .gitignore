@@ -17,3 +17,14 @@ apps/app/docs/prints/
 apps/app/tvos/
 apps/app/.maestro/
 apps/app/test/visual/out/
+
+# Credenciais locais e arquivos gerados
+*.jks
+*.keystore
+*.p12
+key.properties
+.env
+.env.*
+local.properties
+*.log
+__pycache__/

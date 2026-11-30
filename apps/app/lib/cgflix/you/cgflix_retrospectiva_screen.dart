@@ -1,5 +1,5 @@
-// Tela "Minha retrospectiva" (Caio, 24/11): mesmo conteúdo e mesmos textos da página
-// heisuca.docaio.com.br/retrospectiva/, lido com a sessão da própria conta (funciona na TV e sem login no site).
+// Tela "Minha retrospectiva": mesmo conteúdo e mesmos textos do site do Heisuca.
+// O app lê com a sessão da própria conta (funciona na TV e sem login no site).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';

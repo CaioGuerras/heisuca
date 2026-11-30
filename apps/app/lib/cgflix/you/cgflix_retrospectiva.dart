@@ -1,6 +1,6 @@
-// Retrospectiva do ano (Caio, 24/11): o servidor (cgf-retrospectiva --publicar) grava o resumo de cada
+// Retrospectiva do ano: o servidor grava o resumo de cada
 // pessoa nas DisplayPreferences "retrospectiva" (client "heisuca") dela, uma chave por ano com o JSON.
-// O app lê com a sessão da própria conta; é o mesmo conteúdo de heisuca.docaio.com.br/retrospectiva/.
+// O app lê com a sessão da própria conta; é o mesmo conteúdo do site do Heisuca.
 import 'dart:convert';
 
 import 'package:flutter/widgets.dart';

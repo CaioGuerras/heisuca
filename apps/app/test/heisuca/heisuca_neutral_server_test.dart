@@ -1,8 +1,7 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
-/// Regra do fork e decisão do Caio (21/10): player neutro, nenhum servidor embutido ou pré-preenchido.
-/// A conexão rápida chegou a usar escondido o endereço do CGSERVER com o campo vazio (corrigido em 23/10).
+/// Guarda do fork: player neutro, nenhum servidor embutido ou pré-preenchido.
 void main() {
   test('nenhum servidor de mídia embutido', () {
     final offenders = <String>[];

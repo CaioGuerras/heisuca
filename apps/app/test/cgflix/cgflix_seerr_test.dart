@@ -10,7 +10,7 @@ import 'package:heisuca/cgflix/requests/cgflix_secure_store.dart';
 import 'package:heisuca/cgflix/requests/cgflix_seerr.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _seerr = 'https://pedidos.docaio.com.br';
+const _seerr = 'https://pedidos.example.com';
 
 /// Seerr falso. [up] = responde; [validCookie] = o cookie que ele aceita agora.
 class _FakeSeerr {
@@ -27,8 +27,8 @@ class _FakeSeerr {
     final url = request.url;
     calls.add('${request.method} ${url.host}${url.path}');
     if (!up) throw http.ClientException('fora do ar', url);
-    // Só o Seerr do CGFLIX existe; os outros nomes não respondem.
-    if (url.host != 'pedidos.docaio.com.br') throw http.ClientException('host desconhecido', url);
+    // Só o Seerr da fixture existe; os outros nomes não respondem.
+    if (url.host != 'pedidos.example.com') throw http.ClientException('host desconhecido', url);
     final path = url.path.replaceFirst('/api/v1', '');
     switch (path) {
       case '/settings/public':
@@ -48,7 +48,7 @@ class _FakeSeerr {
     }
     switch (path) {
       case '/auth/me':
-        return _json({'id': 7, 'displayName': 'Caio', 'permissions': 32});
+        return _json({'id': 7, 'displayName': 'Pessoa de teste', 'permissions': 32});
       case '/search':
         expect(url.queryParameters['language'], 'pt-BR');
         return _json({
@@ -140,7 +140,7 @@ void main() {
   late List<String> approvedCodes;
 
   CgflixSeerrRequests backend() => CgflixSeerrRequests(
-    jellyfinBaseUrl: 'https://netflix.docaio.com.br',
+    jellyfinBaseUrl: 'https://jellyfin.example.com',
     accountKey: 'srv:user',
     authorizeQuickConnect: (code) async => approvedCodes.add(code),
     store: store,
@@ -155,8 +155,8 @@ void main() {
   });
 
   test('endereço do Seerr sai do endereço do Jellyfin ("pedidos" primeiro)', () {
-    expect(cgflixSeerrCandidates('https://netflix.docaio.com.br').first, _seerr);
-    expect(cgflixSeerrCandidates('https://netflix.docaio.com.br'), contains('https://seerr.docaio.com.br'));
+    expect(cgflixSeerrCandidates('https://jellyfin.example.com').first, _seerr);
+    expect(cgflixSeerrCandidates('https://jellyfin.example.com'), contains('https://seerr.example.com'));
     expect(cgflixSeerrCandidates('http://192.168.0.10:8096'), ['http://192.168.0.10:5055']);
     expect(cgflixSeerrCandidates(''), isEmpty);
   });
@@ -234,7 +234,7 @@ void main() {
 
   test('Quick Connect desligado no Jellyfin: CgflixRequestsUnavailable, nunca login', () async {
     final noQc = CgflixSeerrRequests(
-      jellyfinBaseUrl: 'https://netflix.docaio.com.br',
+      jellyfinBaseUrl: 'https://jellyfin.example.com',
       accountKey: 'srv:user',
       authorizeQuickConnect: (code) async => throw Exception('Quick Connect desligado'),
       store: store,

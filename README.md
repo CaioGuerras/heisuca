@@ -118,6 +118,8 @@ Achou um problema ou tem uma ideia? Abra uma issue; pode escrever em português,
 Para um problema, o que mais ajuda é a **versão** (Você › Sobre), o **aparelho** e o **passo a passo**. Não cole senha
 nem o endereço do seu servidor.
 
+Falha de segurança não vai em issue: siga o [`SECURITY.md`](SECURITY.md).
+
 ## Para desenvolver
 
 ```bash

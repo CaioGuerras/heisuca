@@ -135,6 +135,8 @@ def vector_svg(data):
 
 def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument('--preview-output', type=Path, default=APP / 'build/icon-preview.png',
+                        help='Destino da prévia PNG e do SVG correspondente')
     parser.add_argument('--verify', action='store_true', help='Confere os arquivos sem escrever')
     args = parser.parse_args()
     outputs = {}
@@ -204,7 +206,8 @@ def main():
                 encoded = base64.b64encode(ET.tostring(root)).decode()
                 ET.SubElement(sheet, f'{{{SVG}}}image', {'x':str(120+col*110),'y':str(y+(12 if col == 3 else 0)),
                     'width':size,'height':size,'href':'data:image/svg+xml;base64,'+encoded})
-        out = REPO / 'docs/evidencias/j_icones_48px.png'
+        out = args.preview_output
+        out.parent.mkdir(parents=True, exist_ok=True)
         out.with_suffix('.svg').write_bytes(ET.tostring(sheet))
         cairosvg.svg2png(bytestring=ET.tostring(sheet), write_to=str(out))
     print(f'{len(outputs)} recursos Heisuca {"conferidos" if args.verify else "gerados"}; selo oficial preservado.')

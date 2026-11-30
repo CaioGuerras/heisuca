@@ -22,6 +22,26 @@ def png_preto(channel=0):
             + chunk(b'IDAT', zlib.compress((b'\x00' + bytes([channel]) * 64 * 3) * 36)) + chunk(b'IEND', b''))
 
 
+def png_cena_escura(width=1200, height=540):
+    """Cena escura com letterbox e um objeto claro pequeno, como um quadro real de filme."""
+    def chunk(kind, data):
+        return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+    left, right = (width - height * 16 // 9) // 2, (width + height * 16 // 9) // 2
+    rows = []
+    for y in range(height):
+        row = bytearray()
+        for x in range(width):
+            if x < left or x >= right:
+                row += bytes((24, 24, 24))  # barra do letterbox (fica fora da medida)
+            elif (x - 970) ** 2 + (y - 290) ** 2 <= 60 ** 2:
+                row += bytes((200, 190, 120))  # objeto claro (~2,2% da área do vídeo)
+            else:
+                row += bytes((10, 10, 12))  # fundo abaixo da luma mínima
+        rows.append(b'\x00' + bytes(row))
+    return (b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', struct.pack('>2I5B', width, height, 8, 2, 0, 0, 0))
+            + chunk(b'IDAT', zlib.compress(b''.join(rows))) + chunk(b'IEND', b''))
+
+
 def geometria(width, height, *, hud=()):
     return {'janela': {'largura': width, 'altura': height},
             'superficie': {'x': 0, 'y': 0, 'largura': width, 'altura': height},
@@ -110,10 +130,9 @@ class ImagemNativa(unittest.TestCase):
             self.assertFalse(any('keyevent' in str(call.args) for call in adb.call_args_list))
 
     @patch('capturas.adb')
-    def test_quadro_real_do_run_p2_tem_imagem(self, adb):
-        # Frame nativo de 40482536078; o log do motor registra 1920×1080.
-        frame = Path(__file__).resolve().parents[4] / 'docs/evidencias/p2_21_final_2026-10-27.png'
-        adb.return_value = subprocess.CompletedProcess([], 0, frame.read_bytes())
+    def test_cena_escura_com_objeto_claro_tem_imagem(self, adb):
+        # Reproduz o quadro do run 40482536078 (cena escura, vídeo 1920×1080 em 1200×540) sem conteúdo de terceiro.
+        adb.return_value = subprocess.CompletedProcess([], 0, png_cena_escura())
         with tempfile.TemporaryDirectory() as tmp, redirect_stdout(io.StringIO()):
             capture = Capturas(Path(tmp))
             capture.handle({'seq': 1, 'name': '21-imagem-apos-audio', 'geometriaVideo': geometria(1200, 540)})

@@ -5,7 +5,7 @@
 // usuário/senha (ou um código para aprovar à mão). Não existia entrada automática nenhuma.
 //
 // Agora o app entra sozinho, igual ao site:
-//   1. acha o Seerr ao lado do Jellyfin (netflix.docaio.com.br → pedidos.docaio.com.br; testa
+//   1. acha o Seerr ao lado do Jellyfin (testa
 //      `/api/v1/settings/public` em poucos nomes comuns), sem nada pré-preenchido no código;
 //   2. `POST /api/v1/auth/jellyfin/quickconnect/initiate` → {code, secret};
 //   3. aprova o código no Jellyfin com o token da própria pessoa (`POST /QuickConnect/Authorize`);
@@ -185,7 +185,7 @@ CgflixMyRequestStatus cgflixMyRequestStatusFor({required int? requestStatus, req
     };
 
 /// Onde procurar o Seerr a partir do endereço do Jellyfin: troca o primeiro nome do domínio por
-/// nomes comuns ("pedidos" primeiro, o do CGFLIX). Sem domínio com 3 partes (IP, "localhost"),
+/// nomes comuns ("pedidos" primeiro). Sem domínio com 3 partes (IP, "localhost"),
 /// tenta só a porta padrão do Seerr no mesmo host.
 List<String> cgflixSeerrCandidates(String jellyfinBaseUrl) {
   final uri = Uri.tryParse(jellyfinBaseUrl.trim());

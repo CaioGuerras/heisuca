@@ -1,24 +1,24 @@
-# Configurações do CGFLIX
+# Configurações do Heisuca
 
-O CGFLIX segue a ideia "omakase": o app já vem pronto do jeito que o dono usaria, com poucas escolhas na cara de quem só
+O Heisuca segue a ideia "omakase": o app já vem pronto com padrões adequados ao uso cotidiano, com poucas escolhas na cara de quem só
 quer assistir. O avançado existe, mas fica escondido.
 
 **Como é a tela** (versão 1.6.1, refino 2b — padrão das Configurações do Android / Material 3):
 
-- **Lista plana**, sem cartões nem sanfonas: grupos com **cabeçalho na cor do tema** (Isis lilás, Heitor verde).
+- **Lista plana**, sem cartões nem sanfonas: grupos com **cabeçalho na cor do tema** (Shikkoku lilás, Hisui verde).
 - Cada item mostra no resumo o **valor atual** ("Português (Brasil)", "Original", "Mostrar botão"); liga/desliga é um
   **switch** à direita (o item inteiro alterna); item que abre outra tela **não tem seta** (como no Android).
 - Escolhas curtas abrem um diálogo com botões de opção; números são **controles deslizantes**; cores são **círculos**.
-- **Avançado** é um item no fim, **fechado**, que abre uma subtela; depois dele só o **Apoie o CGFLIX**.
+- **Avançado** é um item no fim, **fechado**, que abre uma subtela; depois dele só o **Apoie o Heisuca**.
 - Só a apresentação foi reorganizada: nenhuma opção foi removida do código.
 
-## Padrões já escolhidos para o CGFLIX
+## Padrões já escolhidos para o Heisuca
 
 | Assunto | Padrão |
 |---|---|
-| Tema | **Isis** (escuro OLED, roxo); Heitor (claro, verde) e Automático na tela principal |
+| Tema | **Shikkoku** (escuro OLED, roxo); Hisui (claro, verde) e Automático na tela principal |
 | Idioma | **português (Brasil)**; aparelho em outro idioma traduzido (ex.: espanhol) é respeitado, inglês vira português |
-| Reprodução | **direta** (qualidade original; o servidor não transcodifica vídeo) |
+| Reprodução | **direta** (qualidade original quando o aparelho suporta; depende da configuração do servidor) |
 | Player | **mpv** (necessário para legenda ASS com estilo) |
 | Áudio e legenda | **seguem a preferência do usuário no servidor** (`por`), também ao trocar de episódio |
 | Baixar só no Wi-Fi | **ligado** (refino 2) |
@@ -29,18 +29,18 @@ quer assistir. O avançado existe, mas fica escondido.
 | Grupo | Itens (resumo = valor atual) |
 |---|---|
 | **Conta** (só com Jellyfin conectado ou vários perfis) | Minha conta (foto e senha) · Perfis (com vários perfis) |
-| **Aparência** | Tema (Isis/Heitor/Automático) · Idioma do app · Mais opções de aparência (cartões, bibliotecas, efeitos) |
+| **Aparência** | Tema (Shikkoku/Hisui/Automático) · Idioma do app · Mais opções de aparência (cartões, bibliotecas, efeitos) |
 | **Assistir** | Áudio e legenda (idiomas da conta, com "?") · Estilo das legendas · Ao assistir (pular abertura e créditos, próximo episódio, gestos, janelinha, avançar e voltar) · Qualidade padrão (com "?") · Qualidade nos dados móveis |
 | — | Baixados (subtela: pasta, só no Wi-Fi com "?", apagar o que já assisti, baixar em segundo plano) |
-| **Ajuda** | Dicas do CGFLIX · Sobre |
-| — | **Avançado** (subtela, fechado) · **Apoie o CGFLIX** (sempre o último) |
+| **Ajuda** | Dicas do Heisuca · Sobre |
+| — | **Avançado** (subtela, fechado) · **Apoie o Heisuca** (sempre o último) |
 
 ## Avançado (subtela; tudo que o usuário comum não precisa)
 
 | Grupo | Itens |
 |---|---|
 | Contas e servidores | Adicionar conexão (Plex, Jellyfin ou Emby) · Perfis (com um perfil só) · Organizar bibliotecas · Serviços (Trakt) |
-| Recursos extras | Controle remoto (outro aparelho com o CGFLIX, mesma rede e conta; não reconhece TV comum) · atalhos de teclado e controle pelo celular (quando o aparelho suporta) |
+| Recursos extras | Controle remoto (outro aparelho com o Heisuca, mesma rede e conta; não reconhece TV comum) · atalhos de teclado e controle pelo celular (quando o aparelho suporta) |
 | Ao assistir (técnico) | **Reprodução avançada** (subtela: Comportamento — inclui "Modo aleatório começa do início" —, Reprodutor, Vídeo e tela, Áudio, Qualidade técnica, Lembrar ajustes) · Opções do mpv · Espera antes de pular · Sempre detectar abertura pelos capítulos · Nome do capítulo de abertura · Nome do capítulo de créditos |
 | Legendas (técnico) | Estilo das legendas ASS (anime) · Resolução da legenda |
 | Este aparelho | Geral (subtela: forçar modo TV, perfil ao abrir, som de abertura, seção inicial na TV, tela cheia no computador) |
@@ -53,10 +53,10 @@ Na **Início**, o botão Recarregar virou **puxar para atualizar** (além da atu
 # Tabelas por tela
 
 > Até a 1.6.0 as seções eram cartões ("aberta"/"fechada" abaixo). Desde a 1.6.1 tudo é lista plana; onde cada
-> opção mora agora está nas duas tabelas de cima e em `docs/cgflix/REFINO_2B.md`.
+> opção mora agora está nas duas tabelas de cima.
 
 As tabelas abaixo foram geradas a partir do código das telas e dos textos em português. "padrão do app" significa que o
-valor padrão é o do Plezy (sem alteração do CGFLIX).
+valor padrão é o do Plezy (sem alteração do Heisuca).
 
 ## Geral
 
@@ -78,7 +78,7 @@ valor padrão é o do Plezy (sem alteração do CGFLIX).
 
 | Opção | O que faz | Padrão |
 |---|---|---|
-| Iniciar em tela cheia | Abrir o CGFLIX em modo de tela cheia ao iniciar | desligado |
+| Iniciar em tela cheia | Abrir o Heisuca em modo de tela cheia ao iniciar | desligado |
 
 ## Aparência
 
@@ -241,28 +241,27 @@ valor padrão é o do Plezy (sem alteração do CGFLIX).
 
 | Item | Situação |
 |---|---|
-| Trakt | único serviço na tela; usa o app **CGFLIX** do trakt.tv (secrets do CI). Sem os secrets, o item Serviços some |
+| Trakt | único serviço na tela; usa o app **Heisuca** do trakt.tv (secrets do CI). Sem os secrets, o item Serviços some |
 | MyAnimeList, AniList, Simkl, MDBList | fora da interface (o código do upstream fica; as chaves do Plezy saíram) |
 | Seerr (pedidos) | fora dos Serviços: a busca entra sozinha pelo Quick Connect ("Disponível para pedir"); "Meus pedidos" fica no menu do usuário |
 
-A dedicatória ("Feito com amor, para Isis e Heitor") fica **somente no Sobre**; o interruptor "Mostrar dedicatória" saiu.
+Textos institucionais ficam no Sobre, sem dados pessoais.
 
 ## Refino 1 (versão 1.5.0)
 
 | Item | Onde | Padrão |
 |---|---|---|
-| Apoie o CGFLIX | último item das Configurações (coração rosa), menu do usuário e uma linha no Sobre | sempre visível no APK; o AAB da Play sai sem (até entrar o Play Billing) |
+| Apoie o Heisuca | último item das Configurações (coração rosa), menu do usuário e uma linha no Sobre | sempre visível no APK; o AAB da Play sai sem (até entrar o Play Billing) |
 | Minha conta (foto e senha) | topo do menu do usuário, só com Jellyfin conectado | — |
-| Ícone do app | segue o Tema: Heitor = verde; Isis e Automático = roxo (troca quando o app sai da tela) | roxo |
-| Relatório de erros | saiu do Avançado (não fazia nada: os builds do CGFLIX não ligam o Sentry) | — |
-| Aparência (resumo) | mostra só o tema, ex.: "Isis (escuro, roxo)" | — |
+| Ícone do app | segue o Tema: Hisui = verde; Shikkoku e Automático = roxo (troca quando o app sai da tela) | roxo |
+| Relatório de erros | saiu do Avançado (não fazia nada: os builds do Heisuca não ligam o Sentry) | — |
+| Aparência (resumo) | mostra só o tema, ex.: "Shikkoku (escuro, roxo)" | — |
 | Sincronia de áudio/legenda | aparece em segundos ("+0,15 s"); continua guardada em milissegundos | 0 s |
 | Música tema / som do trailer | não existe no app (o Plezy não toca nenhum dos dois sozinho) | — |
 
 ## Refino 2 (versão 1.6.0)
 
-As tabelas acima seguem valendo para cada opção; mudou a **ordem** e o lugar de algumas (detalhes em
-`docs/cgflix/REFINO_2.md`):
+As tabelas acima seguem valendo para cada opção; mudou a **ordem** e o lugar de algumas:
 
 - **Tela principal**: Ao assistir · Áudio, legenda e conta · Aparência · Geral ─ Baixados ─ Contas e servidores
   (fechado; com Organizar bibliotecas e Serviços) ─ Avançado (agora com a Cópia de segurança) ─ Sobre ─ Apoie.
@@ -272,11 +271,10 @@ As tabelas acima seguem valendo para cada opção; mudou a **ordem** e o lugar d
 - **Avançado** ganha: Sempre detectar abertura pelos capítulos, Nome do capítulo de abertura e de créditos.
 - **Padrão novo**: Baixar só no Wi-Fi = **ligado** (antes desligado).
 - Itens com "?" (dica): Pular abertura, Áudio, legenda e conta, Baixar só no Wi-Fi, Gestos, Abrir a janelinha ao
-  sair, Qualidade padrão. Todas as dicas: Sobre › Dicas do CGFLIX.
+  sair, Qualidade padrão. Todas as dicas: Sobre › Dicas do Heisuca.
 
 ## Refino 2b (versão 1.6.1)
 
 Configurações no padrão do Android/Material 3: lista plana com cabeçalhos, sem sanfonas nem setas, switch M3 com
 check, números em controle deslizante, cores em círculos, prévia ao vivo da legenda, Avançado fechado no fim. A
-subtela Geral saiu da frente (o idioma foi para Aparência; o resto está em Avançado › Este aparelho). Tabela completa
-"item → onde estava → onde ficou → por quê" em `docs/cgflix/REFINO_2B.md`.
+subtela Geral saiu da frente (o idioma foi para Aparência; o resto está em Avançado › Este aparelho). As tabelas deste documento descrevem a organização das opções.

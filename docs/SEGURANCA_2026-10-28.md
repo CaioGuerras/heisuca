@@ -13,7 +13,7 @@ d6813e0 (comparação por nome).
 | Ameaça | Teste | Resultado |
 |---|---|---|
 | Android 12+ ignora `allowBackup=false` na transferência entre aparelhos e levaria `shared_prefs` (onde ficava a chave do cofre) | `test/android/manifest_security_test.dart` (backup) | Antes: falhava (sem `dataExtractionRules` nem `fullBackupContent`). Depois: passa. Commit 86bcdd0 (`data_extraction_rules.xml` exclui os 9 domínios em nuvem e em transferência) |
-| Componente exportado a mais, provider/receiver exportado, `debuggable` ligado, intent-filter aceitando http/https/file/content/intent | `test/android/manifest_security_test.dart` | Já estava certo: só `.MainActivity`, `.IconeIsis` e `.IconeHeitor` exportados; só `plezy://play` e `plezy://live`, sem BROWSABLE. Teste trava para não regredir (86bcdd0) |
+| Componente exportado a mais, provider/receiver exportado, `debuggable` ligado, intent-filter aceitando http/https/file/content/intent | `test/android/manifest_security_test.dart` | Já estava certo: só a atividade principal e os aliases de ícone previstos exportados; só `plezy://play` e `plezy://live`, sem BROWSABLE. Teste trava para não regredir (86bcdd0) |
 | `root-path` do FileProvider emitiria URI para `shared_prefs` e `databases` | `android/app/src/test/kotlin/app/heisuca/ExternalFileContainmentTest.kt` (11 casos JVM: `../`, symlink para `databases`, caminho direto em `shared_prefs`, cartão SD, vazio) e a checagem "contenção antes de `getUriForFile`" em `manifest_security_test.dart` | Antes: sem contenção (o teste JVM não compilava sem a classe). Depois: passa. Commit a7f8cbf. O `root-path` ficou, porque os downloads padrão estão em `app_flutter/downloads` e o cartão SD precisa dele; a trava está no emissor (`ExternalFileContainment`, caminho canônico) |
 | Link malicioso em `plezy://live` (javascript:, file:, content:, intent:, `../`, 1 MB, `%00`, URI malformada) | `test/utils/live_tv_deep_link_fuzz_test.dart` (entradas fixas + 500 aleatórias, semente 20261028) | Nunca lança; só `plezy://live` válido é aceito; `../` vira só texto de busca. Commit 28a66a8 |
 | `plezy://play` com `content_id` hostil | mesmo arquivo (`SystemShelfService.parseContentId`) | Antes: `plezy__x` lançava `ArgumentError` fora de try/catch. Depois: devolve null. Commit 28a66a8 |
@@ -93,7 +93,7 @@ novas. APK de release local compilou e os testes JVM do CI passaram. Ainda não 
 - O Kotlin da contenção do FileProvider só tem teste JVM; nada foi testado em aparelho. A bancada adb de deep link
   (`am start -d`) fica para a P6/bancada.
 
-## 6. Decisões do Caio (28/10: "mantém tudo")
+## 6. Política de conexão e credenciais
 
 1. Só HTTPS também na LAN: Jellyfin descoberto que anuncia só `http://` não conecta (mostra "Use um endereço https://").
 2. Seerr em `http://host:5055` na LAN não conecta (mesma regra).

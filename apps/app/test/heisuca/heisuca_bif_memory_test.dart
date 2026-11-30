@@ -8,7 +8,7 @@ void main() {
     // O port está bloqueado pelo contrato de fonte/partTimeline. Não é skip:
     // executa a reprodução e aceita SOMENTE o resultado conhecido (16).
     // XPASS também quebra o portão, exigindo retirar esta exceção explicitamente.
-    // Diagnóstico: docs/DIAGNOSTICO_O_COMPATIBILIDADE_2026-10-26.md.
+    // Regressão: preservar o limite de memória ao carregar miniaturas BIF.
     final bytes = buildBif([
       (timestamp: 0, bytes: [0x10, 0x20]),
     ]);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Falha se a ferramenta, a análise ou os testes falharem. Não interpreta texto de logs.
 set -euo pipefail
-export PATH="/home/caioguerras/sdk/flutter/bin:$HOME/sdk/flutter/bin:$PATH"
+export PATH="$HOME/sdk/flutter/bin:$PATH"
 cd "$(dirname "$0")/.."
 flutter pub get --no-example
 python3 -m unittest discover -s scripts/bancada -p 'test_*.py'

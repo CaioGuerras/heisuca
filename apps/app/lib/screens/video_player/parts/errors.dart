@@ -337,126 +337,77 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
     await _trackManager?.onBackendSwitched();
   }
 
-  /// Vigia de reprodução: se em 8 s do play o mpv não renderizou nenhum quadro
-  /// (ou quadros perdidos > 30 %), pausa e mostra o aviso.
+  /// Confirma lentidão em janelas consecutivas e tenta recuperação local
+  /// na TV antes de interromper o filme com um aviso.
   void _armPlaybackRenderWatchdog(Player currentPlayer, int generation) {
-    _renderWatchdogTimer?.cancel();
-    _renderWatchdogTimer = null;
+    _renderWatchdog?.cancel();
+    _renderWatchdog = null;
     if (_renderWatchdogDisarmed) {
       unawaited(_playbackDiagnostics?.watchdog(decision: 'disabled', inputs: {'watchdogDisarmed': true}));
       return;
     }
-
-    void scheduleCheck() {
-      final armedAt = Stopwatch()..start();
-      _renderWatchdogTimer?.cancel();
-      _renderWatchdogTimer = Timer(const Duration(seconds: 8), () async {
-        _renderWatchdogTimer = null;
-        if (!mounted || _shuttingDown || _isExiting.value || _renderWatchdogDisarmed) return;
-        if (player != currentPlayer || !_isCurrentPlaybackGeneration(generation, currentPlayer)) return;
-
-        final diagnostics = _playbackDiagnostics;
-        // Pausa/buffering não são um veredito sobre suporte ao formato.
-        if (currentPlayer.state.buffering || currentPlayer.state.playing == false) {
-          unawaited(diagnostics?.watchdog(decision: 'pausedOrBuffering', inputs: {
-            'watchdogElapsedMs': armedAt.elapsedMilliseconds,
-            'buffering': currentPlayer.state.buffering, 'playing': currentPlayer.state.playing,
-            'hasRendered': currentPlayer.state.hasRenderedFrame || _firstFrame.rendered,
-          }));
-          return;
-        }
-
-        final hasRendered = currentPlayer.state.hasRenderedFrame || _firstFrame.rendered;
-        var stallDetected = false;
-        int? measuredDrop;
-        double? measuredFps;
-        double? measuredPosition;
-        int? measuredExpected;
-        if (!hasRendered) {
-          stallDetected = true;
-        } else {
-          final frameDrop = int.tryParse(await currentPlayer.getProperty('frame-drop-count') ?? '') ?? 0;
-          measuredDrop = frameDrop;
-          if (frameDrop > 0) {
-            final fps =
-                double.tryParse(await currentPlayer.getProperty('container-fps') ?? '') ??
-                double.tryParse(await currentPlayer.getProperty('estimated-vf-fps') ?? '') ??
-                24.0;
-            final timePos = double.tryParse(await currentPlayer.getProperty('time-pos') ?? '') ?? 0.0;
-            final expectedFrames = (timePos * fps).round();
-            measuredFps = fps;
-            measuredPosition = timePos;
-            measuredExpected = expectedFrames;
-
-            if (expectedFrames >= 48 && (frameDrop / expectedFrames) > 0.30) {
-              stallDetected = true;
-            }
+    bool isCurrent() =>
+        mounted &&
+        !_shuttingDown &&
+        !_isExiting.value &&
+        !_renderWatchdogDisarmed &&
+        !_hasFatalPlaybackError &&
+        _isCurrentPlaybackGeneration(generation, currentPlayer);
+    final diagnostics = _playbackDiagnostics;
+    final watchdog = _renderWatchdog = PlaybackRenderWatchdog(
+      player: currentPlayer,
+      isCurrent: isCurrent,
+      hasRendered: () => currentPlayer.state.hasRenderedFrame || _firstFrame.rendered,
+      allowSoftwareRecovery: Platform.isAndroid && PlatformDetector.isTV() && !widget.isLive,
+      onDecision: (decision, inputs) => unawaited(diagnostics?.watchdog(decision: decision, inputs: inputs)),
+      onStall: () async {
+        if (!isCurrent()) return;
+        await currentPlayer.pause();
+        if (!isCurrent()) return;
+        final version = _playbackSession?.selectedVersion;
+        final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
+        MediaVersion? altVersion;
+        int? altIndex;
+        for (var i = 0; i < _availableVersions.length; i++) {
+          final candidate = _availableVersions[i];
+          if (candidate.id != version?.id && isVersionPlayable(candidate)) {
+            altVersion = candidate;
+            altIndex = i;
+            break;
           }
         }
-
-        unawaited(diagnostics?.watchdog(decision: stallDetected ? 'slowDeliveryOrDevice' : 'healthy', inputs: {
-          'watchdogElapsedMs': armedAt.elapsedMilliseconds,
-          'buffering': currentPlayer.state.buffering, 'playing': currentPlayer.state.playing,
-          'hasRendered': hasRendered, 'watchdogFrameDropCount': measuredDrop,
-          'watchdogFps': measuredFps, 'watchdogTimePos': measuredPosition,
-          'watchdogExpectedFrames': measuredExpected,
-        }));
-
-        if (stallDetected && mounted && !_isExiting.value) {
-          await currentPlayer.pause();
-
-          final version = _playbackSession?.selectedVersion;
-          final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
-
-          MediaVersion? altVersion;
-          int? altIndex;
-          final avail = _availableVersions;
-          for (var i = 0; i < avail.length; i++) {
-            final v = avail[i];
-            if (v.id != version?.id && isVersionPlayable(v)) {
-              altVersion = v;
-              altIndex = i;
-              break;
-            }
-          }
-          final altRes = altVersion == null ? null :
-              (altVersion.videoResolution?.trim().isNotEmpty ?? false) ? altVersion.videoResolution!.trim() :
-              (altVersion.height != null ? '${altVersion.height}p' : '${altIndex! + 1}');
-
-          if (!mounted || _isExiting.value) return;
-
-          final action = await showUnplayableMediaDialog(
-            context,
-            formatReason: formatReason,
-            cause: UnplayableMediaCause.slowDeliveryOrDevice,
-            alternativeResolution: altRes,
-          );
-
-          if (!mounted || _isExiting.value) return;
-
-          if (action == UnplayableMediaAction.back) {
-            unawaited(_handleBackButton());
-          } else if (action == UnplayableMediaAction.playVersion && altIndex != null) {
-            unawaited(_switchPlaybackSource(newMediaIndex: altIndex));
-          } else if (action == UnplayableMediaAction.tryAnyway) {
-            _renderWatchdogDisarmed = true;
-            await currentPlayer.play();
-          }
+        final altRes = altVersion == null
+            ? null
+            : (altVersion.videoResolution?.trim().isNotEmpty ?? false)
+            ? altVersion.videoResolution!.trim()
+            : (altVersion.height != null ? '${altVersion.height}p' : '${altIndex! + 1}');
+        if (!mounted || !isCurrent()) return;
+        final action = await showUnplayableMediaDialog(
+          context,
+          formatReason: formatReason,
+          cause: UnplayableMediaCause.slowDeliveryOrDevice,
+          alternativeResolution: altRes,
+        );
+        if (!isCurrent()) return;
+        if (action == UnplayableMediaAction.back) {
+          unawaited(_handleBackButton());
+        } else if (action == UnplayableMediaAction.playVersion && altIndex != null) {
+          unawaited(_switchPlaybackSource(newMediaIndex: altIndex));
+        } else if (action == UnplayableMediaAction.tryAnyway) {
+          _renderWatchdogDisarmed = true;
+          await currentPlayer.play();
         }
-      });
-    }
-
+      },
+    );
     final outcome = _playbackAttempt?.outcome;
     if (outcome != null && !outcome.isSettled) {
-      outcome.fileLoaded.then((loaded) {
-        if (!mounted || _shuttingDown || _isExiting.value || _renderWatchdogDisarmed) return;
-        if (player != currentPlayer || !_isCurrentPlaybackGeneration(generation, currentPlayer)) return;
-        if (loaded) {
-          scheduleCheck();
-        }
-      });
+      unawaited(
+        outcome.fileLoaded.then((loaded) {
+          if (loaded && isCurrent() && identical(_renderWatchdog, watchdog)) watchdog.start();
+        }),
+      );
     } else {
-      scheduleCheck();
+      watchdog.start();
     }
   }
 }

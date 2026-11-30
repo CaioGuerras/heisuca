@@ -99,6 +99,7 @@ import '../utils/android_exit_diagnostics.dart';
 import 'video_player/completion_latch.dart';
 import 'video_player/episode_session_state.dart';
 import 'video_player/first_frame_gate.dart';
+import 'video_player/playback_render_watchdog.dart';
 import 'video_player/frame_rate_matcher.dart';
 import 'video_player/player_output_format.dart';
 import 'video_player/media_controls_screen_controller.dart';
@@ -880,7 +881,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   bool _showStillWatchingPrompt = false;
   final ValueNotifier<int> _stillWatchingCountdown = ValueNotifier<int>(30);
   Timer? _stillWatchingTimer;
-  Timer? _renderWatchdogTimer;
+  PlaybackRenderWatchdog? _renderWatchdog;
   bool _renderWatchdogDisarmed = false;
   PlaybackDiagnostics? _playbackDiagnostics;
   late final FocusNode _stillWatchingPauseFocusNode;
@@ -1089,6 +1090,9 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
   /// mutation drain at their replacement-open boundary.
   _PlaybackAttempt _beginPlaybackAttempt(Player currentPlayer, {bool isMediaReload = false}) {
     _playbackAttempt?.outcome.abort('superseded by a newer playback attempt');
+    final decoderRecoveryDrain = _renderWatchdog?.pendingRecovery ?? Future<void>.value();
+    _renderWatchdog?.cancel();
+    _renderWatchdog = null;
     unawaited(_playbackDiagnostics?.close());
     final diagnostics = _playbackDiagnostics = PlatformDetector.isTV()
         ? PlaybackDiagnostics(player: currentPlayer)
@@ -1124,6 +1128,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
       ),
       Future.wait<void>([
         trackMutationDrain,
+        decoderRecoveryDrain,
         _userRateMutation.catchError((Object error) {
           appLogger.w('Playback rate change failed before source replacement', error: error);
         }),
@@ -2433,7 +2438,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _tvSuspend.dispose();
 
     _stillWatchingTimer?.cancel();
-    _renderWatchdogTimer?.cancel();
+    _renderWatchdog?.cancel();
     _stillWatchingCountdown.dispose();
 
     _liveSeek.dispose();
@@ -2880,7 +2885,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
     _tvSuspend.cancelGrace();
     _episode.autoPlayTimer?.cancel();
     _stillWatchingTimer?.cancel();
-    _renderWatchdogTimer?.cancel();
+    _renderWatchdog?.cancel();
     _abortCurrentOpen('playback shutdown');
     _liveSeek.cancel();
     _relativeSkip.cancel();

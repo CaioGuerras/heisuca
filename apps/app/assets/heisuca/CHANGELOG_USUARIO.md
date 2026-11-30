@@ -1,3 +1,8 @@
+## 2.0.51 — O que mudou
+
+### Corrigido
+- TV: o aviso "Reprodução lenta" não aparece mais por um tropeço no começo do vídeo. Se a imagem travar de verdade, o app tenta sozinho decodificar de outro jeito antes de perguntar.
+
 ## 2.0.50 — O que mudou
 
 ### Novo

@@ -675,9 +675,11 @@ class SettingsService extends BaseSharedPreferencesService {
   static const cleanedOldImageCache = BoolPref('cleaned_old_image_cache');
   static const rememberTrackSelections = BoolPref('remember_track_selections', defaultValue: true);
 
-  /// Episode advance follows the server's per-episode audio/subtitle
-  /// selections instead of carrying the current choice over (#1717).
-  static const followServerTrackSelections = BoolPref('follow_server_track_selections', defaultValue: true); // CGFLIX
+  /// Opt-out explícito da herança de escolhas dentro da mesma série.
+  /// A chave antiga não distingue o true padrão de uma escolha deliberada.
+  /// A v2 começa desligada também nas instalações existentes; religá-la nos
+  /// ajustes continua permitindo seguir somente o servidor.
+  static const followServerTrackSelections = BoolPref('follow_server_track_selections_v2');
   static const showChapterMarkersOnTimeline = BoolPref('show_chapter_markers_on_timeline', defaultValue: true);
   static const clickVideoTogglesPlayback = BoolPref('click_video_toggles_playback');
   static const skipIntroMode = _SkipMarkerModePref('skip_intro_mode', legacyKey: _legacyAutoSkipIntroKey);

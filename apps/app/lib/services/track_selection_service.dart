@@ -1002,7 +1002,10 @@ class TrackSelectionService {
     // Heisuca: uma escolha manual continua prioritária. Sem faixa em português,
     // mantém o fluxo de seleção do servidor e do perfil sem inventar uma faixa.
     final settings = SettingsService.instanceOrNull;
-    if (settings?.read(SettingsService.heisucaPreferPortugueseAudio) == true) {
+    // Uma intenção herdada recusada deve cair no padrão do novo item.
+    // A preferência geral continua valendo nas aberturas sem essa intenção.
+    if (preferredAudioTrack?.id != carriedAudioTrackId &&
+        settings?.read(SettingsService.heisucaPreferPortugueseAudio) == true) {
       final portuguese = _findTrackByPreferredLanguage<AudioTrack>(availableTracks, 'por', (track) => track.language);
       if (portuguese != null) {
         return TrackSelectionResult(portuguese, TrackSelectionPriority.profile);

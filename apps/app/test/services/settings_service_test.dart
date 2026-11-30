@@ -31,6 +31,17 @@ void main() {
     TvDetectionService.debugSetAutomotiveOverride(null);
   });
 
+  for (final legacy in [null, false, true]) {
+    test('herda escolhas explícitas mesmo com configuração antiga $legacy', () async {
+      resetSharedPreferencesForTest(initialAsync: {'follow_server_track_selections': ?legacy});
+      final settings = await SettingsService.getInstance();
+      expect(settings.read(SettingsService.followServerTrackSelections), isFalse);
+      await settings.write(SettingsService.followServerTrackSelections, true);
+      SettingsService.resetForTesting();
+      expect((await SettingsService.getInstance()).read(SettingsService.followServerTrackSelections), isTrue);
+    });
+  }
+
   group('SettingsService.parseMpvConfigText', () {
     test('parses plain key=value lines', () {
       final out = SettingsService.parseMpvConfigText('hwdec=auto\nvolume=100');

@@ -222,7 +222,7 @@
     "rememberTrackSelectionsDescription": "Guardar suas escolhas de áudio e legenda para cada título",
     "rememberTrackSelectionsBackendRule": "No Plex, cada escolha fica salva no servidor por arquivo; no Jellyfin, também liga a opção \"Lembrar seleções\" da sua conta; no Emby não funciona",
     "followServerTrackSelections": "Usar o áudio e a legenda do servidor em cada episódio",
-    "followServerTrackSelectionsDescription": "Ao trocar de episódio, usar o áudio e a legenda escolhidos no servidor em vez de manter a escolha atual",
+    "followServerTrackSelectionsDescription": "Desligado: manter suas escolhas nos próximos episódios da mesma série. Ligado: usar o áudio e a legenda do servidor",
     "resumeMusicOnLaunch": "Lembrar a sessão de música",
     "resumeMusicOnLaunchDescription": "Ao abrir o app, retomar a última música de onde parou",
     "showChapterMarkersOnTimeline": "Mostrar capítulos na barra de progresso",

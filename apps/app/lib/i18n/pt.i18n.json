@@ -116,6 +116,10 @@
     "checkFailed": "Não deu para procurar atualizações. Confira a internet e tente de novo."
   },
   "settings": {
+    "deviceNotices": "Avisos no aparelho",
+    "deviceNoticesDescription": "Receba um aviso quando o seu pedido chegar ou sair episódio novo de uma série que você acompanha. Nada de aviso de madrugada (23h às 8h).",
+    "deviceNoticesPermission": "Libere as notificações nas configurações do sistema para receber avisos.",
+    "deviceNoticesError": "Não foi possível ligar os avisos. Confira sua conexão e entre na conta novamente, se necessário.",
     "title": "Configurações",
     "supportDeveloper": "Apoie o Heisuca",
     "supportDeveloperDescription": "Doe pelo Liberapay para ajudar no desenvolvimento",

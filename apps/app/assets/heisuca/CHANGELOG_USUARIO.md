@@ -1,3 +1,8 @@
+## 2.0.50 — O que mudou
+
+### Novo
+- Avisos no aparelho: o app avisa quando o seu pedido chegar ou sair episódio novo (Configurações).
+
 ## 2.0.49 — O que mudou
 
 ### Melhor

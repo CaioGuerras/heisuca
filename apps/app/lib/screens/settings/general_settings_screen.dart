@@ -8,6 +8,8 @@ import '../../cgflix/cgflix_config_itens.dart';
 import '../../cgflix/cgflix_intro.dart';
 import '../../cgflix/cgflix_navigation.dart';
 import '../../i18n/strings.g.dart';
+import '../../heisuca/avisos/avisos_service.dart';
+import '../../heisuca/avisos/avisos_tile.dart';
 import '../../navigation/navigation_tabs.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../services/settings_service.dart';
@@ -26,7 +28,10 @@ class GeneralSettingsScreen extends StatelessWidget {
   const GeneralSettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ListenableBuilder(listenable: AvisosService.instance, builder: (context, _) => _buildPage(context));
+
+  Widget _buildPage(BuildContext context) {
     // Watched at build level so the tiles can be excluded with a plain `if` —
     // a child that renders SizedBox.shrink() would corrupt the group corners.
     final hasMultipleProfiles = context.watch<ActiveProfileProvider>().hasMultipleProfiles;
@@ -63,6 +68,7 @@ class GeneralSettingsScreen extends StatelessWidget {
                 title: t.settings.tvUseNativeKeyboard,
                 subtitle: t.settings.tvUseNativeKeyboardDescription,
               ),
+            if (AvisosService.instance.visible) const AvisosTile(),
             if (Platform.isAndroid) const CgflixIntroSoundTile(), // CGFLIX: som de abertura (veio do Avançado)
           ],
         ),

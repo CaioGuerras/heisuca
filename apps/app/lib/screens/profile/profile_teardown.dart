@@ -1,3 +1,4 @@
+import '../../heisuca/avisos/avisos_service.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -363,6 +364,7 @@ Future<void> logoutAllProfiles(BuildContext context, {CgflixSecureStore? secureS
   }
 
   // Encerra as sessões nos servidores remotos antes de limpar os dados locais
+  await AvisosService.instance.endSession();
   await scope.serverManager.logoutAllServers();
 
   // Credentials and the signed-out users' server-side preferences go first so

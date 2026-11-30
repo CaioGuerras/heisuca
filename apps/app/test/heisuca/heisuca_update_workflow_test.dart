@@ -30,11 +30,26 @@ void main() {
     expect(feed, hasLength(2));
     for (final i in feed) {
       expect(linhas[i], contains('--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ '));
-      expect(linhas[i], contains('--dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br)'));
+      expect(linhas[i], contains('--dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br '));
+      final avisoUrl = RegExp(r'--dart-define=HEISUCA_AVISOS_URL=([^\s)]+)').firstMatch(linhas[i]);
+      expect(avisoUrl, isNotNull);
+      expect(Uri.parse(avisoUrl!.group(1)!).scheme, 'https');
+      expect(Uri.parse(avisoUrl.group(1)!).path, '/__push/');
+      final hosts = RegExp(r'--dart-define=HEISUCA_AVISOS_SERVIDORES=([^\s)]+)').firstMatch(linhas[i]);
+      expect(hosts, isNotNull);
+      expect(hosts!.group(1)!.split(','), everyElement(isNot(isEmpty)));
       expect(
         linhas[i - 1].trim(),
         r'if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then',
       );
     }
+  });
+
+  test('a Play não recebe a configuração dos avisos e o worker participa dos testes nativos', () {
+    final play = builds.singleWhere((line) => line.contains('--flavor play'));
+    expect(play, isNot(contains('HEISUCA_AVISOS')));
+    expect(play, isNot(contains('feed_args')));
+    expect(linhas.where((line) => line.contains('HEISUCA_AVISOS_URL=')), hasLength(2));
+    expect(linhas.join('\n'), contains('--tests app.heisuca.avisos.AvisosWorkerTest'));
   });
 }

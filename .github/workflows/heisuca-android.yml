@@ -114,7 +114,7 @@ jobs:
       - name: Testar limites nativos do buffer mpv
         run: |
           cd android
-          ./gradlew :app:testDirectDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest --tests app.heisuca.updates.* -PtargetAbi=arm64-v8a -PheisucaPreview=true
+          ./gradlew :app:testDirectDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.avisos.AvisosWorkerTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest --tests app.heisuca.updates.* -PtargetAbi=arm64-v8a -PheisucaPreview=true
 
       - name: Compilar APK Release (arm64-v8a)
         run: |
@@ -126,7 +126,7 @@ jobs:
           # "Heisuca Teste", que se atualiza pelo canal de teste (com código). A da Play nunca recebe feed.
           feed_args=()
           if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then
-            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br)
+            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br --dart-define=HEISUCA_AVISOS_URL=https://heisuca.docaio.com.br/__push/ --dart-define=HEISUCA_AVISOS_SERVIDORES=netflix.docaio.com.br,servidor.docaio.com.br)
           fi
           flutter build apk --release --flavor direct --target-platform android-arm64 --split-per-abi -PtargetAbi=arm64-v8a "${preview_args[@]}" "${feed_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
           cp build/app/outputs/flutter-apk/app-arm64-v8a-direct-release.apk build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
@@ -179,7 +179,7 @@ jobs:
           # "Heisuca Teste", que se atualiza pelo canal de teste (com código). A da Play nunca recebe feed.
           feed_args=()
           if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then
-            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br)
+            feed_args+=(--dart-define=HEISUCA_UPDATE_FEED_URL=https://heisuca.docaio.com.br/pacotes/ --dart-define=HEISUCA_UPDATE_APK_HOSTS=heisuca.docaio.com.br --dart-define=HEISUCA_AVISOS_URL=https://heisuca.docaio.com.br/__push/ --dart-define=HEISUCA_AVISOS_SERVIDORES=netflix.docaio.com.br,servidor.docaio.com.br)
           fi
           flutter build apk --release --flavor direct --target-platform android-arm,android-arm64 --build-number "$build_number" -PheisucaAbis=armeabi-v7a,arm64-v8a "${preview_args[@]}" "${feed_args[@]}" --dart-define=GIT_COMMIT=${{ github.sha }}
           cp build/app/outputs/flutter-apk/app-direct-release.apk build/app/outputs/flutter-apk/app-release.apk

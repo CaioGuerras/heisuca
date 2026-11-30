@@ -1066,6 +1066,8 @@ class MainActivity : FlutterActivity() {
       }
     }
 
+    flutterEngine.plugins.add(app.heisuca.avisos.AvisosPlugin())
+
     // Register Watch Next plugin and keep reference for deep link handling
     watchNextPlugin = WatchNextPlugin()
     flutterEngine.plugins.add(watchNextPlugin!!)

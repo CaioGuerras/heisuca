@@ -1,3 +1,8 @@
+## 2.0.53 — O que mudou
+
+### Corrigido
+- TV: a tela inicial da TV mostra o ícone do Heisuca, não mais o antigo.
+
 ## 2.0.52 — O que mudou
 
 ### Corrigido

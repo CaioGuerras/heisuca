@@ -320,11 +320,16 @@ void main() {
     });
 
     test('the stream the server did pick still plays', () {
+      // Heisuca: a escolhida é uma forçada em inglês; só vale sozinha para quem lê inglês.
       final result = PlaybackSubtitleResolver.resolve(
         metadata: metadata,
         mediaInfo: jellyfinInfo(defaultSubtitleStreamIndex: 3),
         sidecars: const [],
-        profileSettings: profileWithMode('Default'),
+        profileSettings: JellyfinAccountPreferences.fromConfiguration({
+          'SubtitleMode': 'Default',
+          'PlayDefaultAudioTrack': true,
+          'SubtitleLanguagePreference': 'eng',
+        }),
       );
 
       expect(result.isOff, isFalse);

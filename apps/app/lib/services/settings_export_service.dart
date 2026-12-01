@@ -138,7 +138,8 @@ class SettingsExportService {
     if (pref.key == SettingsService.automotiveUiScale.key) return _typeDouble;
     if (pref.key == SettingsService.autoPip.key ||
         pref.key == SettingsService.useExternalPlayer.key ||
-        pref.key == SettingsService.audioPassthrough.key) {
+        pref.key == SettingsService.audioPassthrough.key ||
+        pref.key == SettingsService.useExoPlayer.key) {
       return _typeBool;
     }
     throw StateError('Portable preference ${pref.key} has no storage type');

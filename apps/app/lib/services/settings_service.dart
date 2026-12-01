@@ -433,6 +433,43 @@ class _UseExternalPlayerPref extends Pref<bool> {
   Future<void> writeTo(BaseSharedPreferencesService svc, bool value) => svc.writeBool(key, value);
 }
 
+/// Player do Android (ExoPlayer/Media3) ou mpv.
+///
+/// Heisuca, 30/11/2026: na Android TV o padrão passa a ser o ExoPlayer. Em TV
+/// com chip MediaTek fraco (TCL MT9221) o mpv com mediacodec não
+/// mostra a imagem (só o áudio), e a decodificação por software não dá conta
+/// do 1080p; o ExoPlayer usa o decodificador da TV pelo caminho do próprio
+/// Android e toca. Formato que o ExoPlayer não suporta continua caindo no mpv
+/// sozinho (ver [PlayerAndroid.usingMpvFallback]).
+///
+/// A escolha fica numa chave nova: a antiga podia guardar `false` sem decisão
+/// da pessoa. Fora da TV, a chave antiga continua valendo enquanto a nova não
+/// for escrita, para quem escolheu o ExoPlayer no celular não perder a escolha.
+class UseExoPlayerPref extends Pref<bool> {
+  const UseExoPlayerPref() : super('android_use_exoplayer_v2');
+
+  /// Chave usada até a 2.0.51; só lida (nunca apagada).
+  static const legacyKey = 'android_use_exoplayer';
+
+  /// Só para testes: simula (ou não) uma Android TV, já que os testes rodam fora do Android.
+  @visibleForTesting
+  static bool? debugAndroidTvOverride;
+
+  @override
+  bool get resolvedDefault => debugAndroidTvOverride ?? (Platform.isAndroid && PlatformDetector.isTV());
+
+  @override
+  bool readFrom(BaseSharedPreferencesService svc) {
+    final stored = svc.readNullableBool(key);
+    if (stored != null) return stored;
+    if (resolvedDefault) return true;
+    return svc.readNullableBool(legacyKey) ?? false;
+  }
+
+  @override
+  Future<void> writeTo(BaseSharedPreferencesService svc, bool value) => svc.writeBool(key, value);
+}
+
 /// Native Dolby playback: bitstreaming on Android TV, Apple's EAC3+JOC
 /// sample-buffer renderer on Apple TV. Both default on for the living-room
 /// form factor, off everywhere else.
@@ -807,7 +844,7 @@ class SettingsService extends BaseSharedPreferencesService {
   /// default, and honoring those picks would leave the devices that most
   /// need the new backend on the old one. Dropping it ([onInit]) puts every
   /// install on mpv; choosing ExoPlayer again writes this key and sticks.
-  static const useExoPlayer = BoolPref('android_use_exoplayer');
+  static const useExoPlayer = UseExoPlayerPref();
   static const startupSection = EnumPref<NavigationTabId>(
     'startup_section',
     values: NavigationTabId.values,

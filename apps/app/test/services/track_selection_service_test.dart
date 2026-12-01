@@ -690,8 +690,10 @@ void main() {
       ];
 
       test('applies the server default instead of waiting for a sidecar', () {
+        // Heisuca: a forçada é em inglês, então o perfil precisa ler inglês para ela valer sozinha.
         final result = _svc(
           metadata: _meta(backend: MediaBackend.jellyfin),
+          profile: _profile(defaultSubtitleLanguage: 'eng'),
           info: directPlayInfo(),
         ).selectSubtitleTrack(nativeTracks, null, null);
 
@@ -722,6 +724,7 @@ void main() {
         final result =
             _svc(
               metadata: _meta(backend: MediaBackend.jellyfin),
+              profile: _profile(defaultSubtitleLanguage: 'eng'),
               info: directPlayInfo(),
             ).selectSubtitleTrack(
               nativeTracks,
@@ -1419,6 +1422,87 @@ void main() {
     test('stereo player track maps to the 2-channel Plex stream', () {
       final match = findPlexTrackForMpvAudio(mpvStereo, plexTracks, allMpvTracks: allMpv);
       expect(match?.id, 20);
+    });
+  });
+
+  group('Heisuca: forçada de outro idioma não entra sozinha', () {
+    // Caso real (30/11/2026): MKV dublado com todas as legendas marcadas como padrão e forçadas em japonês e
+    // espanhol; o servidor e a regra "primeira forçada" escolhiam o japonês num filme em português.
+    final jellyfin = _meta(backend: MediaBackend.jellyfin);
+
+    test('forçada estrangeira marcada como padrão não vira legenda padrão', () {
+      final tracks = [_sub('1', lang: 'jpn', isForced: true, isDefault: true), _sub('2', lang: 'por')];
+      final result = _svc().selectSubtitleTrack(tracks, null, null)!;
+      expect(result.track.id, isNot('1'));
+    });
+
+    test('forçada no idioma do perfil continua padrão', () {
+      final tracks = [_sub('1', lang: 'por', isForced: true, isDefault: true), _sub('2', lang: 'eng')];
+      final result = _svc(profile: _profile(defaultSubtitleLanguage: 'por')).selectSubtitleTrack(tracks, null, null)!;
+      expect(result.track.id, '1');
+    });
+
+    test('forçada sem idioma conserva o comportamento antigo', () {
+      final tracks = [_sub('1', isForced: true, isDefault: true), _sub('2', lang: 'eng')];
+      final result = _svc().selectSubtitleTrack(tracks, null, null)!;
+      expect(result.priority, TrackSelectionPriority.defaultTrack);
+      expect(result.track.id, '1');
+    });
+
+    test('DefaultSubtitleStreamIndex numa forçada estrangeira é recusado', () {
+      final tracks = [_sub('1', lang: 'por'), _sub('2', lang: 'jpn', isForced: true)];
+      final info = _info(
+        subs: [
+          _plexSub(10, index: 10, language: 'por', languageCode: 'por'),
+          _plexSub(22, index: 22, language: 'jpn', languageCode: 'jpn', forced: true),
+        ],
+        defaultSubtitleStreamIndex: 22,
+      );
+      final result = _svc(metadata: jellyfin, info: info).selectSubtitleTrack(tracks, null, null);
+      expect(result?.track.language, isNot('jpn'));
+    });
+
+    test('servidor que marca uma forçada estrangeira como selecionada é recusado', () {
+      final tracks = [_sub('1', lang: 'por'), _sub('2', lang: 'spa', isForced: true)];
+      final info = _info(
+        subs: [
+          _plexSub(10, language: 'por', languageCode: 'por'),
+          _plexSub(34, language: 'spa', languageCode: 'spa', forced: true, selected: true),
+        ],
+      );
+      final result = _svc(info: info).selectSubtitleTrack(tracks, null, null);
+      expect(result?.track.language, isNot('spa'));
+    });
+
+    test('servidor que seleciona uma legenda comum continua valendo', () {
+      final tracks = [_sub('1', lang: 'por'), _sub('2', lang: 'eng')];
+      final info = _info(
+        subs: [
+          _plexSub(10, language: 'por', languageCode: 'por'),
+          _plexSub(11, language: 'eng', languageCode: 'eng', selected: true),
+        ],
+      );
+      final result = _svc(info: info).selectSubtitleTrack(tracks, null, null)!;
+      expect(result.priority, TrackSelectionPriority.serverSelected);
+      expect(result.track.language, 'eng');
+    });
+
+    test('modo Sempre sem o idioma do perfil não cai numa forçada estrangeira', () {
+      final tracks = [_sub('1', lang: 'jpn', isForced: true), _sub('2', lang: 'eng')];
+      final result = _svc(
+        metadata: jellyfin,
+        profile: _jellyfinProfile(defaultSubtitleLanguage: 'por', subtitleMode: SubtitlePlaybackMode.always),
+      ).selectSubtitleTrack(tracks, null, null)!;
+      expect(result.track.id, '2');
+    });
+
+    test('modo Só forçadas ignora forçada de outro idioma', () {
+      final tracks = [_sub('1', lang: 'por'), _sub('2', lang: 'jpn', isForced: true)];
+      final result = _svc(
+        metadata: jellyfin,
+        profile: _jellyfinProfile(defaultSubtitleLanguage: 'por', subtitleMode: SubtitlePlaybackMode.onlyForced),
+      ).selectSubtitleTrack(tracks, null, null)!;
+      expect(result.track.id, 'no');
     });
   });
 }

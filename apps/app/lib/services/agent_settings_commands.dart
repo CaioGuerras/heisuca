@@ -206,7 +206,7 @@ class AgentSettingsCommands {
         if (!PlatformDetector.supportsExternalPlayers()) return 'External players are unavailable on this device.';
       case 'audio_passthrough':
         if (!PlatformDetector.supportsAudioPassthrough()) return 'Audio passthrough is unavailable on this device.';
-      case 'android_use_exoplayer' || 'match_content_frame_rate' || 'dv_conversion_mode':
+      case 'android_use_exoplayer_v2' || 'match_content_frame_rate' || 'dv_conversion_mode':
         if (!Platform.isAndroid) return 'This setting is Android-only.';
       case 'match_content_resolution':
         if (!Platform.isAndroid || !tv) return 'Content resolution matching requires Android TV.';
@@ -340,7 +340,7 @@ class AgentSettingsCommands {
     'use_external_player',
     'external_players',
     'selected_external_player',
-    'android_use_exoplayer',
+    'android_use_exoplayer_v2',
     'playback_buffer_tier',
     'deinterlace',
     'player_always_on_top',

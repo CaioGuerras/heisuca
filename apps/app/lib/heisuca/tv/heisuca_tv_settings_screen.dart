@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -58,6 +59,7 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
   int _subtitleSize = 38;
   bool _stillWatching = true;
   bool _performanceOverlay = false;
+  bool _playerDoAndroid = true;
 
   @override
   void initState() {
@@ -73,6 +75,7 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
       final count = settings.read(SettingsService.stillWatchingEpisodes);
       _stillWatching = count > 0;
       _performanceOverlay = settings.read(SettingsService.showPerformanceOverlay);
+      _playerDoAndroid = settings.read(SettingsService.useExoPlayer);
       final lang = settings.read(SettingsService.subtitleSearchLanguage);
       _subtitleLang = (lang == 'por' || lang == 'pt') ? 'Português' : 'Desligada';
     }
@@ -113,6 +116,14 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
     final next = !_performanceOverlay;
     setState(() => _performanceOverlay = next);
     await SettingsService.instanceOrNull?.write(SettingsService.showPerformanceOverlay, next);
+  }
+
+  /// Player do Android (padrão na TV) ou mpv. O mpv fica como opção para quem quer a legenda de anime com o
+  /// estilo completo; em TV fraca ele pode tocar só o áudio.
+  Future<void> _togglePlayer() async {
+    final next = !_playerDoAndroid;
+    setState(() => _playerDoAndroid = next);
+    await SettingsService.instanceOrNull?.write(SettingsService.useExoPlayer, next);
   }
 
   Future<void> _trocarTema() async {
@@ -170,6 +181,12 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
         valor: _performanceOverlay ? 'Ligado' : 'Desligado',
         aoTocar: () => unawaited(_togglePerformanceOverlay()),
       ),
+      if (Platform.isAndroid)
+        _LinhaDeAjuste(
+          titulo: 'Player de vídeo',
+          valor: _playerDoAndroid ? 'Android (recomendado)' : 'mpv',
+          aoTocar: () => unawaited(_togglePlayer()),
+        ),
       if (atualizacoes?.permiteAjustes == true)
         _LinhaDeAjuste(
           titulo: 'Atualizações',

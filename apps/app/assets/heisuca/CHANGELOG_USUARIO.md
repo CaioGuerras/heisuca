@@ -1,3 +1,9 @@
+## 2.0.52 — O que mudou
+
+### Corrigido
+- TV: em TVs Android mais simples o vídeo ficava preto ou só com som. Agora a TV usa o player do próprio Android. Se precisar, dá para voltar ao player antigo em Ajustes → Player de vídeo.
+- Legenda: o app não liga mais sozinho uma legenda forçada em outro idioma (por exemplo, japonês num filme dublado).
+
 ## 2.0.51 — O que mudou
 
 ### Corrigido

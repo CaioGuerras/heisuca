@@ -37,18 +37,18 @@
       "key": "1969ddb9cb26"
     },
     "windows": {
-      "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-c09832dcccbf",
+      "assetBase": "https://github.com/edde746/mpv-build/releases/download/binaries-c7b7e537df16",
       "assets": {
         "aarch64": {
-          "asset": "libmpv-windows-b4827f238130-aarch64.zip",
-          "checksum": "c1ac70b21a94d90632b8253ceab5b843ba24347c01eacf8e57cb9083f06d2204"
+          "asset": "libmpv-windows-d0d5f82d20f7-aarch64.zip",
+          "checksum": "9161a14bed0fed469fc39c54fc3232cf09cd1bc67ea2208e73e9f76065a9dce3"
         },
         "x86_64": {
-          "asset": "libmpv-windows-b4827f238130-x86_64.zip",
-          "checksum": "8b00ac1b3b98f056f0485d83f389d7fb86037ee532f6898bba69174f27b805fe"
+          "asset": "libmpv-windows-d0d5f82d20f7-x86_64.zip",
+          "checksum": "47abe582f230339124b6dedcc5ee908bda52079af872625ad535778dd22ffb55"
         }
       },
-      "key": "b4827f238130"
+      "key": "d0d5f82d20f7"
     }
   },
   "commit": "4fb660d6bc9857326cc0e362aa497c125fc18e3e",

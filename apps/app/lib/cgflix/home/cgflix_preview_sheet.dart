@@ -1,6 +1,5 @@
 // Prévia de um título (painel inferior), como no site: fundo, logo, ano · classificação ·
 // duração/temporadas · ★ nota, gêneros, sinopse curta e Assistir / Minha lista / Detalhes.
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -169,7 +168,7 @@ class _CgflixPreviewState extends State<_CgflixPreview> {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.headlineSmall?.copyWith(
-                            fontFamily: 'Sora',
+                            fontFamily: 'Inter',
                             fontWeight: FontWeight.w800,
                             letterSpacing: -0.4,
                           ),
@@ -213,7 +212,7 @@ class _CgflixPreviewState extends State<_CgflixPreview> {
                     ),
                   if (genres.isNotEmpty) ...[
                     const SizedBox(height: 4),
-                    Text(genres, style: theme.textTheme.bodySmall?.copyWith(color: context.cgflix.accentSoft)),
+                    Text(genres, style: theme.textTheme.bodySmall?.copyWith(color: context.cgflix.accent)),
                   ],
                   if (overview.isNotEmpty) ...[
                     const SizedBox(height: 10),

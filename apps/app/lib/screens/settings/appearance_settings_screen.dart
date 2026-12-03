@@ -1,3 +1,4 @@
+import '../../cgflix/cgflix_theme_picker.dart';
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
@@ -190,7 +191,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
           icon: themeProvider.themeModeIcon,
           title: t.settings.theme,
           subtitleBuilder: themeModeLabel,
-          options: settings.ThemeMode.values.map((m) => DialogOption(value: m, title: themeModeLabel(m))).toList(),
+          options: cgflixThemeChoices.map((m) => DialogOption(value: m, title: cgflixThemeName(m))).toList(),
         );
       },
     );
@@ -212,7 +213,7 @@ class AppearanceSettingsScreen extends StatelessWidget {
                 children: [
                   const AppIcon(Symbols.grid_view_rounded, fill: 1),
                   const SizedBox(width: 16),
-                  Text(t.settings.libraryDensity, style: settingsOptionTitleStyle(context)),
+                  Expanded(child: Text(t.settings.libraryDensity, style: settingsOptionTitleStyle(context))),
                 ],
               ),
               const SizedBox(height: 12),

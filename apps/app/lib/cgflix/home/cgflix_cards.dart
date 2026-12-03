@@ -3,13 +3,13 @@
 // - Pôsteres 2:3 e Cards 16:9 com Squircle 12dp, borda especular hairline (0.75dp) e sombra profunda
 // - Números Tabulares (FontFeature.tabularFigures) no Continuar Assistindo
 // - Top 10 alinhado na base com gradiente metálico
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../heisuca/heisuca_design_system.dart';
+import '../../heisuca/heisuca_text_metrics.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_server_client.dart';
@@ -165,11 +165,11 @@ class CgflixRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontFamily: 'Sora',
-                    fontSize: 17.5,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.35,
-                  ),
+                fontFamily: 'Inter',
+                fontSize: 17.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.35,
+              ),
             ),
           ),
           SizedBox(
@@ -340,6 +340,8 @@ class CgflixWideCard extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.showProgress = true,
+    this.width = cgflixWideWidth,
+    this.siteStyle = false,
   });
 
   final MediaItem item;
@@ -347,8 +349,25 @@ class CgflixWideCard extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
   final bool showProgress;
+  final double width;
+  final bool siteStyle;
+  double get artHeight => width * 9 / 16;
+
+  String _clock(int milliseconds) {
+    final seconds = milliseconds ~/ 1000;
+    final minutes = seconds ~/ 60;
+    return '$minutes:${(seconds % 60).toString().padLeft(2, '0')}';
+  }
 
   static const double titleBlockHeight = 50;
+
+  static double titleBlockHeightFor(BuildContext context, {bool siteStyle = false}) {
+    final theme = Theme.of(context).textTheme;
+    final title = theme.bodyMedium!.copyWith(fontWeight: FontWeight.w600, fontSize: siteStyle ? 12 : null);
+    final subtitle = theme.bodySmall!.copyWith(fontSize: siteStyle ? 10.5 : null);
+    final measured = 6 + heisucaLineHeight(context, title) + heisucaLineHeight(context, subtitle);
+    return measured > titleBlockHeight ? measured : titleBlockHeight;
+  }
 
   double? get _progress {
     final offset = item.viewOffsetMs;
@@ -371,7 +390,7 @@ class CgflixWideCard extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: title,
       child: SizedBox(
-        width: cgflixWideWidth,
+        width: width,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -390,117 +409,137 @@ class CgflixWideCard extends StatelessWidget {
                       ],
               ),
               child: DecoratedBox(
-              position: DecorationPosition.foreground,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: context.cgflix.isLight
-                      ? Colors.black.withValues(alpha: 0.08)
-                      : Colors.white.withValues(alpha: 0.11),
-                  width: 0.75,
+                position: DecorationPosition.foreground,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: context.cgflix.isLight
+                        ? Colors.black.withValues(alpha: 0.08)
+                        : Colors.white.withValues(alpha: 0.11),
+                    width: 0.75,
+                  ),
                 ),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: cgflixWideWidth,
-                  height: cgflixWideHeight,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      ColoredBox(
-                        color: context.cgflix.surface,
-                        child: OptimizedMediaImage(
-                          client: client,
-                          imagePath: cgflixWidePath(item),
-                          width: cgflixWideWidth,
-                          height: cgflixWideHeight,
-                          imageType: ImageType.thumb,
-                          fadeInDuration: CgflixMotion.fast,
-                        ),
-                      ),
-                      // Scrim sutil inferior e selo de play rápido
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        height: 44,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.black.withValues(alpha: 0.0),
-                                Colors.black.withValues(alpha: 0.65),
-                              ],
-                            ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: SizedBox(
+                    width: width,
+                    height: artHeight,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        ColoredBox(
+                          color: context.cgflix.surface,
+                          child: OptimizedMediaImage(
+                            client: client,
+                            imagePath: cgflixWidePath(item),
+                            width: width,
+                            height: artHeight,
+                            imageType: ImageType.thumb,
+                            fadeInDuration: CgflixMotion.fast,
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: 8,
-                        bottom: progress != null ? 9 : 7,
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.55),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 0.75),
-                          ),
-                          child: const Center(
-                            child: AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 16, color: Colors.white),
-                          ),
-                        ),
-                      ),
-                      if (progress != null)
+                        // Scrim sutil inferior e selo de play rápido
                         Positioned(
                           left: 0,
                           right: 0,
                           bottom: 0,
-                          child: LinearProgressIndicator(
-                            value: progress,
-                            minHeight: 3.5,
-                            color: context.cgflix.accent,
-                            backgroundColor: context.cgflix.progressTrack,
+                          height: 44,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.black.withValues(alpha: 0.0), Colors.black.withValues(alpha: 0.65)],
+                              ),
+                            ),
                           ),
                         ),
-                    ],
+                        if (siteStyle)
+                          Align(
+                            alignment: Alignment.center,
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.black26,
+                                border: Border.all(color: Colors.white, width: 2),
+                              ),
+                              child: const AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 30, color: Colors.white),
+                            ),
+                          )
+                        else
+                          Positioned(
+                            left: 8,
+                            bottom: progress != null ? 9 : 7,
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: const BoxDecoration(color: Colors.black54, shape: BoxShape.circle),
+                              child: const Center(
+                                child: AppIcon(Symbols.play_arrow_rounded, fill: 1, size: 16, color: Colors.white),
+                              ),
+                            ),
+                          ),
+                        if (siteStyle && (item.viewOffsetMs ?? 0) > 0 && (item.durationMs ?? 0) > 0)
+                          Positioned(
+                            right: 8,
+                            bottom: 12,
+                            child: Text(
+                              '${_clock(item.viewOffsetMs!)} / ${_clock(item.durationMs!)}',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: [FontFeature.tabularFigures()],
+                              ),
+                            ),
+                          ),
+                        if (progress != null)
+                          Positioned(
+                            left: siteStyle ? 10 : 0,
+                            right: siteStyle ? 10 : 0,
+                            bottom: siteStyle ? 5 : 0,
+                            child: LinearProgressIndicator(
+                              value: progress,
+                              minHeight: 3.5,
+                              color: siteStyle ? Colors.white : context.cgflix.accent,
+                              backgroundColor: siteStyle ? Colors.white38 : context.cgflix.progressTrack,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-            ),
             const SizedBox(height: 6),
             SizedBox(
-              height: titleBlockHeight - 6,
-              // Fonte grande do sistema não estoura o cartão (no máximo 1,2×).
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.2,
-                child: ClipRect(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      if (subtitle != null && subtitle.isNotEmpty)
-                        Text(
-                          subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: context.cgflix.textMuted,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                    ],
+              height: titleBlockHeightFor(context, siteStyle: siteStyle) - 6,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      fontSize: siteStyle ? 12 : null,
+                    ),
                   ),
-                ),
+                  if (subtitle != null && subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: context.cgflix.textMuted,
+                        fontSize: siteStyle ? 10.5 : null,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
@@ -520,8 +559,10 @@ class CgflixTop10Card extends StatelessWidget {
     this.heroTag,
     this.onTap,
     this.onLongPress,
+    this.siteStyle = false,
   });
 
+  final bool siteStyle;
   final int rank;
   final MediaItem item;
   final MediaServerClient? client;
@@ -535,30 +576,35 @@ class CgflixTop10Card extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final number = '$rank';
-    const baseStyle = TextStyle(fontSize: 128, height: 1, fontWeight: FontWeight.w900, letterSpacing: -10);
+    final baseStyle = TextStyle(
+      fontSize: siteStyle ? 72 : 128,
+      height: siteStyle ? 0.74 : 1,
+      fontWeight: FontWeight.w900,
+      letterSpacing: siteStyle ? -4.3 : -10,
+    );
     final strokeStyle = baseStyle.copyWith(
       foreground: Paint()
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
+        ..strokeWidth = siteStyle ? 1.5 : 3
         ..color = context.cgflix.rankStroke,
     );
     return Semantics(
       // O número grande não é lido; a posição vai junto do nome do título.
       label: 'Em alta, posição $rank',
       child: SizedBox(
-        width: widthFor(rank),
-        height: cgflixPosterHeight,
+        width: siteStyle ? 148.8 : widthFor(rank),
+        height: siteStyle ? 134.4 : cgflixPosterHeight,
         child: Stack(
           clipBehavior: Clip.none,
           children: [
             Positioned(
               left: 0,
-              bottom: -10,
+              bottom: siteStyle ? 0 : -10,
               child: ExcludeSemantics(
                 child: Stack(
                   children: [
                     // Preenchimento da cor do fundo por baixo do contorno: o número "vaza" o fundo.
-                    Text(number, style: baseStyle.copyWith(color: context.cgflix.background)),
+                    if (!siteStyle) Text(number, style: baseStyle.copyWith(color: context.cgflix.background)),
                     Text(number, style: strokeStyle),
                   ],
                 ),
@@ -569,6 +615,7 @@ class CgflixTop10Card extends StatelessWidget {
               top: 0,
               bottom: 0,
               child: CgflixPosterCard(
+                width: siteStyle ? 89.6 : cgflixPosterWidth,
                 item: item,
                 client: client,
                 heroTag: heroTag,

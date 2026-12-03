@@ -4,7 +4,6 @@
 // - ClearLogo com elevação suave, Badges Técnicos Nobres, Números Tabulares (tnum)
 // - Botões com Física de Mola Tátil (120Hz) e Indicadores de Carrossel em Pílula Viva
 import 'dart:async';
-import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,7 +16,6 @@ import '../../widgets/app_icon.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../cgflix_detail.dart';
 import '../cgflix_layout.dart';
-import '../cgflix_navigation.dart';
 import '../cgflix_palette.dart';
 import '../cgflix_style.dart';
 import 'cgflix_actions.dart';
@@ -286,7 +284,7 @@ class _HeroInfo extends StatelessWidget {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.headlineMedium?.copyWith(
-                fontFamily: 'Sora',
+                fontFamily: 'Inter',
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.6,
               ),
@@ -314,7 +312,7 @@ class _HeroInfo extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(Icons.star_rounded, size: 15, color: Color(0xFFFFC107)),
+                  Icon(Icons.star_rounded, size: 15, color: context.cgflix.accent),
                   const SizedBox(width: 2),
                   Text(
                     rating,

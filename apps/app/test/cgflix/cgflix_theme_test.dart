@@ -1,28 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:plezy/cgflix/cgflix_theme.dart';
-import 'package:plezy/services/settings_service.dart' as settings;
+import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/services/settings_service.dart' as settings;
+import 'package:heisuca/utils/platform_detector.dart';
 
 void main() {
-  test('Isis (padrão): escuro, fundo preto puro e destaque roxo', () {
+  test('Isis (padrão): escuro, Obsidian Plum', () {
     final theme = cgflixAppTheme();
     expect(theme.brightness, Brightness.dark);
-    expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF0F0D13));
     expect(theme.colorScheme, cgflixIsisScheme);
-    expect(theme.colorScheme.surface, const Color(0xFF120E1A));
-    expect(theme.progressIndicatorTheme.color, const Color(0xFFA855F7));
+    expect(theme.colorScheme.surface, const Color(0xFF0F0D13));
+    expect(theme.progressIndicatorTheme.color, const Color(0xFFB8ADDE));
     expect(theme.extension<CgflixPalette>(), CgflixPalette.isis);
   });
 
-  test('Heitor: claro, fundo #f4fcee, botões e foco em primary verde', () {
+  test('TV: escolha antiga clara resolve Shikkoku', () {
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+    for (final theme in [cgflixLightTheme(), cgflixDarkTheme()]) {
+      expect(theme.brightness, Brightness.dark);
+      expect(theme.scaffoldBackgroundColor, const Color(0xFF0F0D13));
+      expect(theme.colorScheme, cgflixTvScheme);
+      expect(theme.extension<CgflixPalette>(), CgflixPalette.tv);
+    }
+    expect(cgflixMaterialThemeMode(settings.ThemeMode.light), ThemeMode.dark);
+  });
+
+  test('Hisui: claro, botão neutro e acento pequeno verde', () {
     final theme = cgflixAppTheme(CgflixThemeVariant.heitor);
     expect(theme.brightness, Brightness.light);
-    expect(theme.scaffoldBackgroundColor, const Color(0xFFF4FCEE));
+    expect(theme.scaffoldBackgroundColor, const Color(0xFFF8F6EF));
     expect(theme.colorScheme, cgflixHeitorScheme);
-    expect(theme.colorScheme.primary, const Color(0xFF006E28));
-    expect(theme.progressIndicatorTheme.color, const Color(0xFF006E28));
+    expect(theme.colorScheme.primary, const Color(0xFF276C4F));
+    expect(theme.progressIndicatorTheme.color, const Color(0xFF276C4F));
     expect(theme.extension<CgflixPalette>(), CgflixPalette.heitor);
-    expect(theme.filledButtonTheme.style?.backgroundColor?.resolve({}), const Color(0xFF006E28));
+    expect(theme.filledButtonTheme.style?.backgroundColor?.resolve({}), CgflixPalette.heitor.action);
     expect(theme.appBarTheme.systemOverlayStyle?.statusBarIconBrightness, Brightness.dark);
   });
 
@@ -34,20 +47,22 @@ void main() {
   });
 
   testWidgets('player sempre escuro, mesmo dentro do Heitor', (tester) async {
-    late Brightness inside;
+    late ThemeData inside;
     await tester.pumpWidget(
       MaterialApp(
         theme: cgflixAppTheme(CgflixThemeVariant.heitor),
         home: cgflixAlwaysDark(
           Builder(
             builder: (context) {
-              inside = Theme.of(context).brightness;
+              inside = Theme.of(context);
               return const SizedBox();
             },
           ),
         ),
       ),
     );
-    expect(inside, Brightness.dark);
+    expect(inside.brightness, Brightness.dark);
+    expect(inside.extension<CgflixPalette>(), CgflixPalette.player);
+    expect(inside.scaffoldBackgroundColor, CgflixPalette.sumi.background);
   });
 }

@@ -1,3 +1,9 @@
+## 2.0.54 — O que mudou
+
+### Corrigido
+- TV ao vivo: a biblioteca mostra os canais, e um toque no canal já abre a transmissão.
+- TV ao vivo: canal aberto pela tela inicial ou pela busca vai direto para a transmissão.
+
 ## 2.0.53 — O que mudou
 
 ### Corrigido

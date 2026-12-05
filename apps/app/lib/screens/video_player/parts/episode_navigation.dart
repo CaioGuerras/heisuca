@@ -137,6 +137,13 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
         !scope.accepts(target, _episodeTrackClient(target))) {
       return null;
     }
+    // Sem nenhuma escolha (ex.: "Automático") não há o que herdar: o próximo
+    // item segue o padrão, sem segurar a troca pela validade do escopo.
+    if (_sessionAudioPreference == null &&
+        _sessionSubtitlePreference == null &&
+        _sessionSecondarySubtitlePreference == null) {
+      return null;
+    }
     return EpisodeTrackCarry(
       scope: scope,
       audio: _sessionAudioPreference,
@@ -202,6 +209,10 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
         return MediaReloadOutcome.superseded;
       }
       final carry = _trackCarryTo(episodeMetadata, settingsService);
+      final intentScope = _sessionTrackScope;
+      final intentAudio = _sessionAudioPreference;
+      final intentSubtitle = _sessionSubtitlePreference;
+      final intentSecondary = _sessionSecondarySubtitlePreference;
       final outcome = await _reloadMediaInPlace(
         metadata: episodeMetadata,
         // Sem escolha salva o índice vai nulo: a versão vem da assinatura
@@ -226,7 +237,13 @@ extension _VideoPlayerEpisodeNavigationMethods on VideoPlayerScreenState {
         reason: 'episode navigation',
       );
       // Só descarte após a troca: uma falha deve permitir tentar novamente.
-      if (outcome == MediaReloadOutcome.opened && carry == null) _clearTrackIntent();
+      // Uma escolha feita durante a troca já pertence ao novo item: fica.
+      final intentUnchanged =
+          identical(_sessionTrackScope, intentScope) &&
+          identical(_sessionAudioPreference, intentAudio) &&
+          identical(_sessionSubtitlePreference, intentSubtitle) &&
+          identical(_sessionSecondarySubtitlePreference, intentSecondary);
+      if (outcome == MediaReloadOutcome.opened && carry == null && intentUnchanged) _clearTrackIntent();
       return outcome;
     } catch (e, stackTrace) {
       appLogger.e('Failed to navigate to the next item', error: e, stackTrace: stackTrace);

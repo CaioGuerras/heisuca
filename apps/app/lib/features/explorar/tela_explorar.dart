@@ -27,6 +27,7 @@ class TelaExplorar extends StatefulWidget {
     this.bibliotecaAtual,
     this.aoEscolherBiblioteca,
     this.aoAbrirFavoritos,
+    this.aoAbrirGuia,
     this.generos = const [],
     this.generoAtual,
     this.aoEscolherGenero,
@@ -56,6 +57,9 @@ class TelaExplorar extends StatefulWidget {
 
   /// Abre os favoritos (pílula depois das bibliotecas); sem isto a pílula não existe.
   final VoidCallback? aoAbrirFavoritos;
+
+  /// TV ao vivo aberta: abre o guia da programação (pílula depois das bibliotecas); sem isto a pílula não existe.
+  final VoidCallback? aoAbrirGuia;
 
   /// Gêneros da biblioteca aberta. Vazio esconde a faixa.
   final List<GeneroDoExplorar> generos;
@@ -292,6 +296,8 @@ class _TelaExplorarState extends State<TelaExplorar> {
                       ),
                     if (widget.aoAbrirFavoritos != null)
                       PilulaDeEscolha(texto: 'Favoritos', aoTocar: widget.aoAbrirFavoritos),
+                    if (widget.aoAbrirGuia != null)
+                      PilulaDeEscolha(texto: 'Guia', rotulo: 'Guia da programação', aoTocar: widget.aoAbrirGuia),
                   ],
                 ),
               ),

@@ -11,6 +11,7 @@ import 'package:heisuca/media/media_kind.dart';
 import 'package:heisuca/media/media_library.dart';
 import 'package:heisuca/media/media_server_client.dart';
 import 'package:heisuca/models/livetv_channel.dart';
+import 'package:heisuca/models/livetv_program.dart';
 import 'package:heisuca/providers/multi_server_provider.dart';
 import 'package:heisuca/services/data_aggregation_service.dart';
 import 'package:heisuca/services/multi_server_manager.dart';
@@ -32,6 +33,23 @@ class _TvAoVivo implements LiveTvSupport {
     return [
       LiveTvChannel(key: 'c1', title: 'Canal Um', number: '1'),
       LiveTvChannel(key: 'c2', title: 'Canal Dois', number: '2'),
+    ];
+  }
+
+  /// Guia: o Canal Um está no ar com um episódio; o Canal Dois só tem programa que já acabou.
+  @override
+  Future<List<LiveTvProgram>> fetchSchedule({DateTime? from, DateTime? to}) async {
+    final agora = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    return [
+      LiveTvProgram(
+        title: 'Episódio 3',
+        grandparentTitle: 'Topa ou Não Topa',
+        index: 3,
+        channelIdentifier: 'c1',
+        beginsAt: agora - 600,
+        endsAt: agora + 600,
+      ),
+      LiveTvProgram(title: 'Jornal', channelIdentifier: 'c2', beginsAt: agora - 7200, endsAt: agora - 3600),
     ];
   }
 
@@ -99,11 +117,15 @@ void main() {
     expect(tela.itens.every((item) => item.aoTocar != null), isTrue);
     expect(servidor.tv.pedidos, 1);
     expect(servidor.paginas, isEmpty, reason: '/Items da TV ao vivo volta vazio: não é pedido');
+    expect(tela.itens.map((item) => item.anos), ['Topa ou Não Topa', null], reason: 'o programa no ar sob o nome');
+    expect(tela.aoAbrirGuia, isNotNull, reason: 'a TV ao vivo tem a pílula do guia');
 
     // Trocar para os filmes volta às páginas da biblioteca.
     tela.aoEscolherBiblioteca!('casa:filmes');
     await tester.pumpAndSettle();
     expect(servidor.paginas, ['filmes']);
-    expect(tester.widget<TelaExplorar>(find.byType(TelaExplorar)).itens.map((item) => item.titulo), ['Filme']);
+    final filmes = tester.widget<TelaExplorar>(find.byType(TelaExplorar));
+    expect(filmes.itens.map((item) => item.titulo), ['Filme']);
+    expect(filmes.aoAbrirGuia, isNull, reason: 'o guia só aparece na TV ao vivo');
   });
 }

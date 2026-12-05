@@ -4,6 +4,10 @@
 - TV ao vivo: a biblioteca mostra os canais, e um toque no canal já abre a transmissão.
 - TV ao vivo: canal aberto pela tela inicial ou pela busca vai direto para a transmissão.
 
+### Novo
+- TV ao vivo: cada canal mostra o programa que está passando agora.
+- TV ao vivo: botão Guia, com a programação de todos os canais.
+
 ## 2.0.53 — O que mudou
 
 ### Corrigido

@@ -23,12 +23,15 @@ import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../mixins/refreshable.dart';
 import '../../models/livetv_channel.dart';
+import '../../models/livetv_program.dart';
 import '../../navigation/main_screen_scope.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../screens/livetv/live_tv_screen.dart';
 import '../../services/plex_client.dart';
 import '../../utils/download_utils.dart';
+import '../../utils/live_tv_matching.dart';
 import '../../utils/live_tv_player_navigation.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../casca/pilula_do_perfil_ativo.dart';
@@ -462,6 +465,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         _carregando = false;
       });
       if (widget.naTv && _cartoes.isNotEmpty) _focarPrimeiro();
+      unawaited(_programasNoAr(fonte.cliente, escopados, geracao));
     } catch (_) {
       if (!mounted || geracao != _geracao) return;
       setState(() {
@@ -471,9 +475,34 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
     }
   }
 
-  ItemDoExplorar _canalEmCartao(MediaServerClient cliente, LiveTvChannel canal) => ItemDoExplorar(
+  /// O programa no ar entra embaixo do nome de cada canal. Chega depois dos canais: o guia não segura a lista,
+  /// e sem guia (ou com erro) os cartões ficam só com o nome.
+  Future<void> _programasNoAr(MediaServerClient cliente, List<LiveTvChannel> canais, int geracao) async {
+    try {
+      final agora = DateTime.now();
+      final programas = await cliente.liveTv.fetchSchedule(from: agora, to: agora);
+      if (!mounted || geracao != _geracao) return;
+      final noAr = programaNoArPorCanal(programas, canais, agora: agora);
+      if (noAr.isEmpty) return;
+      setState(() {
+        _cartoes = [
+          for (final canal in canais) _canalEmCartao(cliente, canal, noAr: noAr[liveTvChannelScopeKey(canal)]),
+        ];
+      });
+    } catch (_) {
+      // Sem guia: os canais seguem só com o nome.
+    }
+  }
+
+  void _abrirGuia() {
+    if (!mounted) return;
+    unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const LiveTvScreen())));
+  }
+
+  ItemDoExplorar _canalEmCartao(MediaServerClient cliente, LiveTvChannel canal, {String? noAr}) => ItemDoExplorar(
     chave: liveTvChannelScopeKey(canal),
     titulo: canal.displayName,
+    anos: noAr,
     arte: canal.thumb == null
         ? null
         : (context, tamanho) => OptimizedMediaImage(
@@ -701,6 +730,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
           if (fonte != null) _escolher(fonte);
         },
         aoAbrirFavoritos: favoritos == null ? null : () => unawaited(cgflixOpenFavorites(context, favoritos)),
+        aoAbrirGuia: _naTvAoVivo && !foraDoAr ? _abrirGuia : null,
         generos: _generos,
         generoAtual: _genero,
         aoEscolherGenero: _escolherGenero,
@@ -722,6 +752,26 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
       ),
     );
   }
+}
+
+/// Título do que está no ar [agora] em cada canal, pela chave de [liveTvChannelScopeKey]. Episódio mostra o nome
+/// da série (cabe no cartão); canal sem programa no ar fica de fora.
+Map<String, String> programaNoArPorCanal(List<LiveTvProgram> programas, List<LiveTvChannel> canais, {DateTime? agora}) {
+  final instante = (agora ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+  final noAr = <String, String>{};
+  for (final canal in canais) {
+    for (final programa in programas) {
+      final inicio = programa.beginsAt;
+      final fim = programa.endsAt;
+      if (inicio == null || fim == null || instante < inicio || instante >= fim) continue;
+      if (!liveTvProgramMatchesChannel(programa, canal)) continue;
+      final serie = programa.grandparentTitle?.trim();
+      final titulo = (serie != null && serie.isNotEmpty) ? serie : programa.title.trim();
+      if (titulo.isNotEmpty) noAr[liveTvChannelScopeKey(canal)] = titulo;
+      break;
+    }
+  }
+  return noAr;
 }
 
 /// Selo do tipo no cartão do Explorar: série mostra as temporadas, coleção os filmes; o resto fica sem selo.

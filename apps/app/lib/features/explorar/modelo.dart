@@ -52,7 +52,7 @@ class ItemDoExplorar {
   final String chave;
   final String titulo;
 
-  /// Ano ou intervalo ("2000 - 2010"), embaixo do nome.
+  /// Ano ou intervalo ("2000 - 2010"), embaixo do nome. Num canal de TV ao vivo, o programa no ar.
   final String? anos;
   final FazArte? arte;
 

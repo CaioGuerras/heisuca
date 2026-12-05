@@ -24,9 +24,11 @@ import '../../media/media_kind.dart';
 import '../../media/media_role.dart';
 import '../../media/media_server_client.dart';
 import '../../providers/download_provider.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../screens/actor_media_screen.dart';
 import '../../services/settings_service.dart';
 import '../../utils/download_utils.dart';
+import '../../utils/live_tv_player_navigation.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../inicio/fileira.dart';
@@ -151,12 +153,18 @@ class LigacaoDoTitulo extends StatefulWidget {
   final Future<void> Function(BuildContext context, MediaItem item)? alternarVisto;
 
   /// Abre a página do título por cima da tela atual.
-  static Future<void> abrir(BuildContext context, MediaItem item, {MediaItem? episodio, bool naTv = false}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LigacaoDoTitulo(item: item, episodio: episodio, naTv: naTv),
-        ),
-      );
+  static Future<void> abrir(BuildContext context, MediaItem item, {MediaItem? episodio, bool naTv = false}) async {
+    // Canal de TV não tem detalhe: um toque já sintoniza.
+    if (isLiveTvChannelItem(item)) {
+      final servidores = Provider.of<MultiServerProvider>(context, listen: false);
+      if (await openLiveTvChannelItem(context, item, multiServer: servidores) || !context.mounted) return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LigacaoDoTitulo(item: item, episodio: episodio, naTv: naTv),
+      ),
+    );
+  }
 
   @override
   State<LigacaoDoTitulo> createState() => _LigacaoDoTituloState();

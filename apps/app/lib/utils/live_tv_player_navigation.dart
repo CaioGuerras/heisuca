@@ -125,3 +125,53 @@ LiveTvServerInfo? liveTvServerInfoForChannel(MultiServerProvider multiServer, Li
   }
   return multiServer.liveTvServers.where((s) => s.serverId == serverId).firstOrNull;
 }
+
+/// Jellyfin TV channel that reached a regular title surface (home rows,
+/// "continue watching", details): its raw dto says `Type: TvChannel`.
+bool isLiveTvChannelItem(MediaItem item) => item.raw?['Type']?.toString().toLowerCase() == 'tvchannel';
+
+/// The Live TV entry for [serverId], running the availability check first
+/// when the server has not been through it yet (the player refuses a channel
+/// whose server is missing from [MultiServerProvider.liveTvServers]). A failed
+/// check is not fatal: the caller still lists channels and the player reports
+/// the server on tap.
+Future<LiveTvServerInfo?> ensureLiveTvServerInfo(MultiServerProvider multiServer, String serverId) async {
+  LiveTvServerInfo? find() => multiServer.liveTvServers.where((s) => s.serverId == serverId).firstOrNull;
+  if (find() == null) {
+    try {
+      await multiServer.checkLiveTvAvailability();
+    } catch (e) {
+      appLogger.d('Live TV check failed for $serverId', error: e);
+    }
+  }
+  return find();
+}
+
+/// Opens a TV channel that arrived as a [MediaItem] straight in the live
+/// player, with the server's channel list for channel up/down. Returns false
+/// when the item is not a channel or the channel cannot be found, so the
+/// caller keeps its regular route.
+Future<bool> openLiveTvChannelItem(
+  BuildContext context,
+  MediaItem item, {
+  required MultiServerProvider multiServer,
+}) async {
+  final serverId = item.serverId;
+  if (!isLiveTvChannelItem(item) || serverId == null) return false;
+  final client = multiServer.getClientForServer(ServerId(serverId));
+  if (client == null) return false;
+  try {
+    final info = await ensureLiveTvServerInfo(multiServer, serverId);
+    final channels = [
+      for (final channel in await client.liveTv.fetchChannels(lineup: info?.lineup))
+        channel.copyWith(serverId: serverId, liveDvrKey: info?.dvrKey),
+    ];
+    final channel = channels.where((c) => c.key == item.id).firstOrNull;
+    if (channel == null || !context.mounted) return false;
+    await navigateToLiveTv(context, multiServer: multiServer, channel: channel, channels: channels);
+    return true;
+  } catch (e) {
+    appLogger.d('Could not open channel ${item.id} as live TV', error: e);
+    return false;
+  }
+}

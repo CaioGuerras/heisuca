@@ -4,12 +4,15 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:provider/provider.dart';
 
 import '../../media/ids.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_server_client.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../utils/app_logger.dart';
+import '../../utils/live_tv_player_navigation.dart';
 import '../../utils/media_navigation_helper.dart';
 import '../../utils/provider_extensions.dart';
 import '../../utils/snackbar_helper.dart';
@@ -99,6 +102,10 @@ Future<MediaItem?> cgflixResolvePlayable(MediaServerClient? client, MediaItem it
 /// servidor sabe qual é, senão abre a página (para escolher a temporada).
 Future<void> cgflixPlay(BuildContext context, MediaItem item) async {
   unawaited(HapticFeedback.lightImpact());
+  if (isLiveTvChannelItem(item)) {
+    final servidores = Provider.of<MultiServerProvider>(context, listen: false);
+    if (await openLiveTvChannelItem(context, item, multiServer: servidores) || !context.mounted) return;
+  }
   final playable = await cgflixResolvePlayable(cgflixClientFor(context, item), item);
   if (!context.mounted) return;
   if (playable != null) {

@@ -451,6 +451,7 @@ class JellyfinMappers {
       createdAt: jellyfinIsoToEpochSeconds(_jfString(view['DateCreated'])),
       hidden: false,
       isShared: false,
+      isLiveTv: collectionType?.trim().toLowerCase() == 'livetv',
       serverId: serverId,
       serverName: serverName,
     );

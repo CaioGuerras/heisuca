@@ -4,10 +4,13 @@ import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/models/livetv_channel.dart';
 import 'package:heisuca/media/ids.dart';
 import 'package:heisuca/media/media_backend.dart';
+import 'package:heisuca/media/media_item.dart';
+import 'package:heisuca/media/media_kind.dart';
 import 'package:heisuca/media/media_server_client.dart';
 import 'package:heisuca/media/server_capabilities.dart';
 import 'package:heisuca/providers/multi_server_provider.dart';
 import 'package:heisuca/screens/video_player_screen.dart';
+import 'package:heisuca/services/data_aggregation_service.dart';
 import 'package:heisuca/services/multi_server_manager.dart';
 import 'package:heisuca/utils/live_tv_player_navigation.dart';
 
@@ -124,6 +127,38 @@ void main() {
 
     expect(find.text('Сървърът за телевизия на живо не е свързан.'), findsOneWidget);
     expect(find.text('Live TV server is not connected.'), findsNothing);
+  });
+
+  test('a Jellyfin TV channel reaching a title surface is recognised as a channel', () {
+    MediaItem item(Map<String, Object?> raw) =>
+        MediaItem(id: 'c1', backend: MediaBackend.jellyfin, kind: MediaKind.unknown, serverId: 'casa', raw: raw);
+    expect(isLiveTvChannelItem(item({'Type': 'TvChannel'})), isTrue);
+    expect(isLiveTvChannelItem(item({'Type': 'Movie'})), isFalse);
+    expect(isLiveTvChannelItem(item({})), isFalse);
+    // The player's own placeholder must not loop back into the channel route.
+    final placeholder = liveTvChannelItem(
+      LiveTvChannel(key: 'c1', title: 'Canal'),
+      backend: MediaBackend.jellyfin,
+      serverId: 'casa',
+    );
+    expect(isLiveTvChannelItem(placeholder), isFalse);
+  });
+
+  testWidgets('a regular title is left to its usual route', (tester) async {
+    final manager = MultiServerManager();
+    final provider = MultiServerProvider(manager, DataAggregationService(manager));
+    addTearDown(provider.dispose);
+    addTearDown(manager.dispose);
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    final movie = MediaItem(
+      id: 'm1',
+      backend: MediaBackend.jellyfin,
+      kind: MediaKind.movie,
+      serverId: 'casa',
+      raw: const {'Type': 'Movie'},
+    );
+    expect(await openLiveTvChannelItem(context, movie, multiServer: provider), isFalse);
   });
 }
 

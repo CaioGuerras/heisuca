@@ -33,6 +33,11 @@ class MediaLibrary {
   /// (Plex's "shared with me" surface). Jellyfin returns no such marker.
   final bool isShared;
 
+  /// The server's Live TV root (Jellyfin `CollectionType: livetv`). It holds
+  /// channels, not titles: `/Items` under it comes back empty, so a browser
+  /// lists it through [MediaServerClient.liveTv] instead.
+  final bool isLiveTv;
+
   final String? serverId;
   final String? serverName;
 
@@ -47,6 +52,7 @@ class MediaLibrary {
     this.createdAt,
     this.hidden = false,
     this.isShared = false,
+    this.isLiveTv = false,
     this.serverId,
     this.serverName,
   });

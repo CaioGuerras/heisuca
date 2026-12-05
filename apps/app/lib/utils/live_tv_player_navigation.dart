@@ -168,6 +168,10 @@ Future<bool> openLiveTvChannelItem(
     ];
     final channel = channels.where((c) => c.key == item.id).firstOrNull;
     if (channel == null || !context.mounted) return false;
+    // navigateToLiveTv refuses (snackbar only) a channel whose server is not a
+    // known Live TV server; report that as "not opened" so the caller falls
+    // back to the detail screen.
+    if (liveTvServerInfoForChannel(multiServer, channel) == null) return false;
     await navigateToLiveTv(context, multiServer: multiServer, channel: channel, channels: channels);
     return true;
   } catch (e) {

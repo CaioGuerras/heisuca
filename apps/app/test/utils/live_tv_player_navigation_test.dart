@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/models/livetv_channel.dart';
 import 'package:heisuca/media/ids.dart';
+import 'package:heisuca/media/live_tv_support.dart';
 import 'package:heisuca/media/media_backend.dart';
 import 'package:heisuca/media/media_item.dart';
 import 'package:heisuca/media/media_kind.dart';
@@ -160,10 +161,47 @@ void main() {
     );
     expect(await openLiveTvChannelItem(context, movie, multiServer: provider), isFalse);
   });
+
+  testWidgets('a channel whose server the player would refuse falls back to the detail route', (tester) async {
+    manager.debugRegisterClientForTesting(
+      _TestClient(ServerId('server-a'), fakeLiveTv: _CanaisFixos([LiveTvChannel(key: 'c1', title: 'Canal')])),
+    );
+    multiServer.debugSetLiveTvServersForTesting(const []);
+    await tester.pumpWidget(TranslationProvider(child: const MaterialApp(home: Scaffold(body: SizedBox()))));
+    final context = tester.element(find.byType(SizedBox));
+    final canal = MediaItem(
+      id: 'c1',
+      backend: MediaBackend.jellyfin,
+      kind: MediaKind.unknown,
+      serverId: 'server-a',
+      raw: const {'Type': 'TvChannel'},
+    );
+    late bool abriu;
+    await tester.runAsync(() async => abriu = await openLiveTvChannelItem(context, canal, multiServer: multiServer));
+    await tester.pump();
+    expect(abriu, isFalse);
+    expect(find.byType(VideoPlayerScreen), findsNothing);
+  });
+}
+
+class _CanaisFixos implements LiveTvSupport {
+  _CanaisFixos(this.canais);
+  final List<LiveTvChannel> canais;
+
+  @override
+  Future<List<LiveTvChannel>> fetchChannels({String? lineup}) async => canais;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _TestClient implements MediaServerClient {
-  _TestClient(this.serverId);
+  _TestClient(this.serverId, {this.fakeLiveTv});
+
+  final LiveTvSupport? fakeLiveTv;
+
+  @override
+  LiveTvSupport get liveTv => fakeLiveTv ?? (throw UnimplementedError('liveTv'));
 
   @override
   final ServerId serverId;

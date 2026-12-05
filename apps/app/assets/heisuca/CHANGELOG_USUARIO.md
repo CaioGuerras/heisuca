@@ -1,3 +1,8 @@
+## 2.0.55 — O que mudou
+
+### Corrigido
+- Episódios: o áudio e a legenda que você escolheu continuam no próximo episódio.
+
 ## 2.0.54 — O que mudou
 
 ### Corrigido

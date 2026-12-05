@@ -614,16 +614,31 @@ def pagina_sobre_tv(nos):
     return 'nada entre você e o filme.' in textos and 'dicas do heisuca' in textos
 
 
-def abrir_sobre_tv(max_passos=12):
-    """Procura o foco de Sobre por D-Pad, independentemente das opções anteriores."""
+def abrir_sobre_tv(max_passos=24):
+    """Procura o foco de Sobre por D-Pad, independentemente das opções anteriores.
+    Os Ajustes da TV são uma grade de 2 colunas e o Sobre fica na direita: desce a coluna esquerda e, quando o foco
+    para de mudar, passa para a direita e sobe."""
+    direcao, anterior = 'down', None
     for passo in range(max_passos + 1):
         foco = inspecionar_foco(dump_tv())
         rotulo = (foco.get('texto') or '').splitlines()
         if foco['visivel'] and rotulo and rotulo[0].strip().lower() == 'sobre':
             dpad_center(espera=2.0)
             return pagina_sobre_tv(dump_tv())
-        if passo < max_passos:
+        if passo == max_passos:
+            break
+        atual = (foco.get('bounds'), rotulo[:1])
+        if atual == anterior and direcao == 'down':
+            dpad_right(espera=0.5)
+            if inspecionar_foco(dump_tv()).get('bounds') == foco.get('bounds'):
+                dpad_up(espera=0.5)  # último item (Sair) sem vizinho à direita
+                dpad_right(espera=0.5)
+            direcao = 'up'
+        elif direcao == 'down':
             dpad_down(espera=0.5)
+        else:
+            dpad_up(espera=0.5)
+        anterior = atual
     return False
 
 

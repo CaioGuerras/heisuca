@@ -600,6 +600,47 @@ void main() {
     );
   });
 
+  // Achado na bancada Android TV (23/12): com "Pular abertura" em foco, a seta
+  // para baixo não trazia os controles.
+  group('seta para baixo com "Pular abertura" na TV Android', () {
+    setUp(() async {
+      TvDetectionService.debugSetAppleTVOverride(null);
+      await TvDetectionService.getInstance(forceTv: true);
+      TvDetectionService.setForceTVSync(true);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      await setNavigationEnabled(true);
+    });
+
+    final abertura = [MediaMarker(id: 1, type: 'intro', startTimeOffset: 10000, endTimeOffset: 45000)];
+
+    playerTest('no botão em foco, mostra os controles com foco neles', markers: abertura, (tester) async {
+      InputModeTracker.reportNonPointerInput();
+      player.emitPosition(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(focusLabel(), 'SkipMarkerButton', reason: 'pré-condição: o botão nasce em foco');
+      expect(chrome.controlsVisible, isFalse, reason: 'pré-condição: controles escondidos');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(chrome.controlsVisible, isTrue, reason: 'a seta para baixo pede os controles');
+      expect(focusLabel(), 'TvPlay', reason: 'o foco vai para o botão de pausar');
+      expect(player.state.position, const Duration(seconds: 15), reason: 'a seta não pula a abertura');
+    });
+
+    playerTest('depois de pular, mostra os controles com foco neles', markers: abertura, (tester) async {
+      InputModeTracker.reportNonPointerInput();
+      player.emitPosition(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.select);
+      expect(player.state.position, const Duration(seconds: 45), reason: 'pré-condição: o OK pulou a abertura');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(chrome.controlsVisible, isTrue);
+      expect(focusLabel(), 'TvPlay');
+    });
+  });
+
   group('skip intro on a television', () {
     setUp(() async {
       TvDetectionService.debugSetAppleTVOverride(true);

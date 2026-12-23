@@ -984,7 +984,7 @@ class TestCapturasDoPlayerTv(unittest.TestCase):
 
     def test_06_acorda_controles_sumidos_antes_da_captura(self):
         eventos = []
-        with patch('tv.dump_tv', side_effect=[[], self._barra()]), \
+        with patch('tv.dump_tv', side_effect=[[], self._barra()]), patch('tv.tecla_pausar'), \
              patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
              patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
             ok = tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png'))
@@ -992,9 +992,20 @@ class TestCapturasDoPlayerTv(unittest.TestCase):
         self.assertEqual(eventos, ['baixo', 'baixo', 'baixo', '06_player_pausado.png'])
 
     def test_06_nao_declara_pausado_se_controles_nao_aparecem(self):
-        with patch('tv.dump_tv', return_value=[]), patch('tv.dpad_down'), patch('tv.capturar_png') as captura:
+        with patch('tv.dump_tv', return_value=[]), patch('tv.dpad_down'), patch('tv.tecla_pausar'), \
+                patch('tv.time.sleep'), patch('tv.capturar_png') as captura:
             self.assertFalse(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
         captura.assert_called_once()  # A falha também deixa evidência visual.
+
+    def test_06_pausa_pela_tecla_quando_o_ok_pulou_a_abertura(self):
+        # O OK caiu em "Pular abertura": o vídeo segue tocando e os controles somem antes de o dump acabar.
+        eventos = []
+        with patch('tv.dump_tv', side_effect=[[], self._barra()]), patch('tv.time.sleep'), \
+             patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
+             patch('tv.tecla_pausar', side_effect=lambda **kw: eventos.append('pausar')), \
+             patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
+            self.assertTrue(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
+        self.assertEqual(eventos, ['baixo', 'pausar', 'baixo', 'baixo', '06_player_pausado.png'])
 
     def test_06_pausa_pelo_botao_quando_ok_anterior_so_acordou_hud(self):
         tocando = self._barra()

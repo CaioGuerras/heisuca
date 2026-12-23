@@ -59,6 +59,7 @@ KEY_MENU = 82
 KEY_SEARCH = 84
 KEY_MEDIA_PLAY_PAUSE = 85
 KEY_MEDIA_FAST_FORWARD = 90
+KEY_MEDIA_PAUSE = 127
 
 
 def tecla(codigo, espera=1.0):
@@ -85,6 +86,11 @@ def dpad_right(espera=1.0):
 
 def dpad_center(espera=1.5):
     tecla(KEY_CENTER, espera)
+
+
+def tecla_pausar(espera=0.15):
+    """Só pausa: se o vídeo já estiver parado, não volta a tocar."""
+    tecla(KEY_MEDIA_PAUSE, espera)
 
 
 def back(espera=1.5):
@@ -159,10 +165,11 @@ def _salvar_rotulos_tv(destino, nos):
         pass
 
 
-def capturar_player_pausado_tv(destino, tentativas=6):
-    """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
+def _acordar_controles_do_player_tv(tentativas, intervalo):
+    """Seta para baixo até os controles aparecerem na hierarquia.
 
-    Emuladores lentos ainda podem estar carregando o vídeo aqui: insistir algumas vezes antes de reprovar.
+    Tocando, eles somem em 4 s, antes de o dump acabar no emulador lento; pausado, ficam. Por isso, se não
+    aparecerem, pausar pela tecla de mídia: o OK anterior pode ter caído em "Pular abertura" e não na pausa.
     """
     nos = []
     for _ in range(tentativas):
@@ -170,7 +177,17 @@ def capturar_player_pausado_tv(destino, tentativas=6):
         nos = dump_tv()
         if controles_do_player_tv_visiveis(nos):
             break
-        time.sleep(1.5)
+        tecla_pausar()
+        time.sleep(intervalo)
+    return nos
+
+
+def capturar_player_pausado_tv(destino, tentativas=6):
+    """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
+
+    Emuladores lentos ainda podem estar carregando o vídeo aqui: insistir algumas vezes antes de reprovar.
+    """
+    nos = _acordar_controles_do_player_tv(tentativas, 1.5)
     rotulos = _rotulos_exatos_tv(nos)
     if controles_do_player_tv_visiveis(nos) and rotulos & {'pausar', 'pause'}:
         if _focar_controle_do_player_tv(nos, {'pausar', 'pause'}):
@@ -200,13 +217,7 @@ def menu_de_faixas_tv_aberto(nos):
 
 def capturar_menu_de_faixas_tv(destino):
     """08 só é aprovada após D-pad até a pílula e OK, com confirmação da folha aberta."""
-    nos = []
-    for _ in range(4):
-        dpad_down(espera=0.15)
-        nos = dump_tv()
-        if controles_do_player_tv_visiveis(nos):
-            break
-        time.sleep(1.0)
+    nos = _acordar_controles_do_player_tv(4, 1.0)
     abriu = False
     if _focar_controle_do_player_tv(nos, {'áudio', 'audio', 'legendas', 'subtitles'}):
         dpad_center(espera=1.0)
@@ -620,8 +631,9 @@ def abrir_sobre_tv(max_passos=24):
     anterior = None
     for passo in range(max_passos + 1):
         foco = inspecionar_foco(dump_tv())
-        rotulo = (foco.get('texto') or '').splitlines()
-        if foco['visivel'] and rotulo and rotulo[0].strip().lower() == 'sobre':
+        # A linha é lida como "título, valor, dica"; versões antigas separavam por quebra de linha.
+        rotulo = re.split(r'[\n,]', foco.get('texto') or '')
+        if foco['visivel'] and rotulo[0].strip().lower() == 'sobre':
             dpad_center(espera=2.0)
             return pagina_sobre_tv(dump_tv())
         atual = (foco.get('bounds'), rotulo[:1])

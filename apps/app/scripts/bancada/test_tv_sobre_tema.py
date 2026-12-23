@@ -22,6 +22,16 @@ class SobreComTemaTest(unittest.TestCase):
         self.assertEqual(descer.call_count, 10)
         confirmar.assert_called_once()
 
+    def test_reconhece_sobre_no_rotulo_falado_com_virgulas(self):
+        # Desde a coluna única, a linha é lida como "título, valor, dica" (bancada de 22/12 parou em "Sair").
+        linhas = ['Atualizações, Em dia, Procura versão nova',
+                  'Sobre, Heisuca 2.0, Versão, código aberto e agradecimentos']
+        with patch.object(tv, 'dump_tv', side_effect=[*[linha_focada(t) for t in linhas], SOBRE]), \
+                patch.object(tv, 'dpad_down') as descer, patch.object(tv, 'dpad_center') as confirmar:
+            self.assertTrue(tv.abrir_sobre_tv())
+        self.assertEqual(descer.call_count, 1)
+        confirmar.assert_called_once()
+
     def test_nao_confirma_outro_ajuste_quando_sobre_nao_recebe_foco(self):
         with patch.object(tv, 'dump_tv', return_value=linha_focada('Ainda está aí?')), \
                 patch.object(tv, 'dpad_down'), patch.object(tv, 'dpad_center') as confirmar:

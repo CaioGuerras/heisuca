@@ -286,7 +286,8 @@ extension _PlexVideoControlsMarkerMethods on _PlexVideoControlsState {
               autoSkipProgress: autoSkipProgress,
               focusNode: _skipMarkerFocusNode,
               onActivate: _activateSkipMarker,
-              onFocusDown: () => _desktopControlsKey.currentState?.requestPlayPauseFocus(),
+              // Com os controles escondidos não há botão para receber o foco: mostrar primeiro.
+              onFocusDown: _showControlsWithFocus,
             );
           },
         );

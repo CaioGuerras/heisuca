@@ -746,6 +746,45 @@ class PlexVideoControls extends StatefulWidget {
   State<PlexVideoControls> createState() => _PlexVideoControlsState();
 }
 
+/// Véu atrás dos controles. Na TV o título e a barra ocupam a metade de baixo e em cima só há as horas:
+/// o escuro começa mais alto embaixo e é mais leve em cima.
+LinearGradient get _controlsScrim => PlatformDetector.isTV() ? _tvControlsScrim : _defaultControlsScrim;
+
+final _tvControlsScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Colors.black.withValues(alpha: 0.62),
+    Colors.black.withValues(alpha: 0.34),
+    Colors.black.withValues(alpha: 0.10),
+    Colors.transparent,
+    Colors.transparent,
+    Colors.black.withValues(alpha: 0.22),
+    Colors.black.withValues(alpha: 0.56),
+    Colors.black.withValues(alpha: 0.80),
+    Colors.black.withValues(alpha: 0.92),
+  ],
+  stops: const [0.00, 0.10, 0.20, 0.28, 0.42, 0.55, 0.70, 0.85, 1.00],
+);
+
+final _defaultControlsScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Colors.black.withValues(alpha: 0.78),
+    Colors.black.withValues(alpha: 0.56),
+    Colors.black.withValues(alpha: 0.28),
+    Colors.black.withValues(alpha: 0.07),
+    Colors.transparent,
+    Colors.transparent,
+    Colors.black.withValues(alpha: 0.08),
+    Colors.black.withValues(alpha: 0.30),
+    Colors.black.withValues(alpha: 0.58),
+    Colors.black.withValues(alpha: 0.82),
+  ],
+  stops: const [0.00, 0.07, 0.15, 0.23, 0.30, 0.66, 0.74, 0.83, 0.92, 1.00],
+);
+
 class _PlexVideoControlsState extends State<PlexVideoControls>
     with WindowListener, ListenableBindingsMixin, MountedSetStateMixin {
   /// Janela com lado menor abaixo disto é tamanho de PiP, não de tela.
@@ -1303,34 +1342,7 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                                           // controls subtree and drop its state.
                                           return RasterizedGradient(
                                             gradient: hasFrame
-                                                ? LinearGradient(
-                                                    begin: Alignment.topCenter,
-                                                    end: Alignment.bottomCenter,
-                                                    colors: [
-                                                      Colors.black.withValues(alpha: 0.78),
-                                                      Colors.black.withValues(alpha: 0.56),
-                                                      Colors.black.withValues(alpha: 0.28),
-                                                      Colors.black.withValues(alpha: 0.07),
-                                                      Colors.transparent,
-                                                      Colors.transparent,
-                                                      Colors.black.withValues(alpha: 0.08),
-                                                      Colors.black.withValues(alpha: 0.30),
-                                                      Colors.black.withValues(alpha: 0.58),
-                                                      Colors.black.withValues(alpha: 0.82),
-                                                    ],
-                                                    stops: const [
-                                                      0.00,
-                                                      0.07,
-                                                      0.15,
-                                                      0.23,
-                                                      0.30,
-                                                      0.66,
-                                                      0.74,
-                                                      0.83,
-                                                      0.92,
-                                                      1.00,
-                                                    ],
-                                                  )
+                                                ? _controlsScrim
                                                 : const LinearGradient(colors: [Colors.black, Colors.black]),
                                             child: child,
                                           );

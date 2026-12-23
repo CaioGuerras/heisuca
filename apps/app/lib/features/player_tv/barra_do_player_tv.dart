@@ -42,7 +42,7 @@ class ItemDaBarraTv {
 /// Barra de baixo do player da TV: transporte seguido das faixas, com o mesmo respiro entre todos.
 ///
 /// Um caminho só de foco: ← e → passam por todos os botões, das duas metades, pulando os apagados;
-/// OK aciona; ↑ chama [aoSubir] (a linha do tempo). Sobre o vídeo vale sempre o tema escuro.
+/// OK aciona; ↑ chama [aoSubir] (a linha do tempo). Tema claro vira Shikkoku sobre o vídeo.
 /// Com letra grande, usa valores compactos e a escala pequena dos tokens, mantendo uma linha.
 class BarraDoPlayerTv extends StatelessWidget {
   const BarraDoPlayerTv({super.key, required this.transporte, required this.faixas, this.aoSubir, this.aoMexer});
@@ -107,7 +107,7 @@ class BarraDoPlayerTv extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final escuro = Theme.of(context).copyWith(extensions: const [TemaHeisuca.shikkoku]);
+    final escuro = Theme.of(context).copyWith(extensions: [TemaHeisuca.sobreVideo(context)]);
     return Theme(
       data: escuro,
       child: Focus(

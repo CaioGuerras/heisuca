@@ -1516,7 +1516,7 @@ class _Translations$liveTv$pt extends Translations$liveTv$en {
 	@override String get unknownError => 'Erro desconhecido';
 	@override String channelNumber({required Object number}) => 'Canal ${number}';
 	@override String get unknownChannel => 'Canal desconhecido';
-	@override String get live => 'AO VIVO';
+	@override String get live => 'Ao vivo';
 	@override String get reloadGuide => 'Recarregar guia';
 	@override String get searchGuide => 'Buscar no guia';
 	@override String get searchHint => 'Buscar canais e programas';
@@ -4358,7 +4358,7 @@ extension on TranslationsPt {
 			'liveTv.unknownError' => 'Erro desconhecido',
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconhecido',
-			'liveTv.live' => 'AO VIVO',
+			'liveTv.live' => 'Ao vivo',
 			'liveTv.reloadGuide' => 'Recarregar guia',
 			'liveTv.searchGuide' => 'Buscar no guia',
 			'liveTv.searchHint' => 'Buscar canais e programas',

@@ -28,6 +28,7 @@ import '../../providers/multi_server_provider.dart';
 import '../../screens/actor_media_screen.dart';
 import '../../services/settings_service.dart';
 import '../../utils/download_utils.dart';
+import '../../utils/duracao_da_obra.dart';
 import '../../utils/live_tv_player_navigation.dart';
 import '../../utils/media_image_helper.dart';
 import '../../widgets/optimized_media_image.dart';
@@ -43,6 +44,8 @@ import 'modelo.dart';
 import 'tela_titulo.dart';
 import 'tela_titulo_tv.dart';
 
+export '../../utils/duracao_da_obra.dart' show duracaoDe;
+
 /// O texto do botão principal. "Continuar" só quando há posição salva; em série, leva o código do episódio.
 @visibleForTesting
 String rotuloDeAssistirDe(MediaItem item, MediaItem? alvo) {
@@ -51,17 +54,6 @@ String rotuloDeAssistirDe(MediaItem item, MediaItem? alvo) {
   final verbo = (alvo.viewOffsetMs ?? 0) > 0 ? 'Continuar' : 'Assistir';
   final codigo = cgflixEpisodeCode(alvo);
   return codigo.isEmpty ? verbo : '$verbo $codigo';
-}
-
-/// Duração para ler de relance: "24 min", "2 h", "1 h 45 min". Menos de um minuto, `null`.
-@visibleForTesting
-String? duracaoDe(int? ms) {
-  if (ms == null || ms < Duration.millisecondsPerMinute) return null;
-  final minutos = ms ~/ Duration.millisecondsPerMinute;
-  if (minutos < 60) return '$minutos min';
-  final horas = minutos ~/ 60;
-  final resto = minutos % 60;
-  return resto == 0 ? '$horas h' : '$horas h $resto min';
 }
 
 /// A temporada que abre primeiro: a pedida, senão a do episódio que vai tocar, senão a primeira que não é

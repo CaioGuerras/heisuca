@@ -193,13 +193,13 @@ void main() {
   }
 
   for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.doKids]) {
-    testWidgets('${tema.nome}: sobre o vídeo vale sempre o tema escuro', (tester) async {
+    testWidgets('${tema.nome}: sobre o vídeo vale o tema da pessoa, e o Shikkoku no lugar do claro', (tester) async {
       final barra = _Barra();
       addTearDown(barra.descartar);
       await tester.pumpWidget(naTela(tema: tema, barra.widget()));
       barra.audio.requestFocus();
       await tester.pumpAndSettle();
-      const escuro = TemaHeisuca.shikkoku;
+      final escuro = tema.brilho == Brightness.dark ? tema : TemaHeisuca.shikkoku;
       final texto = tester.widget<Text>(find.text('Áudio · Português (AAC 2.0)'));
       expect(texto.style!.color, escuro.botaoTexto, reason: 'com foco, o conteúdo usa a tinta do botão');
       final solto = tester.widget<Text>(find.text('Episódios'));

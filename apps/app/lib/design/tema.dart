@@ -213,6 +213,12 @@ class TemaHeisuca extends ThemeExtension<TemaHeisuca> {
   /// O tema da tela. Fora de um `Theme` da V2, vale o padrão (Shikkoku).
   static TemaHeisuca de(BuildContext context) => Theme.of(context).extension<TemaHeisuca>() ?? shikkoku;
 
+  /// Tema do que fica por cima do vídeo: o da pessoa, menos quando é claro, porque o vídeo pede tinta clara.
+  static TemaHeisuca sobreVideo(BuildContext context) {
+    final tema = de(context);
+    return tema.brilho == Brightness.dark ? tema : shikkoku;
+  }
+
   /// Tinta legível sobre [base]: a que contrasta mais, entre o texto e o fundo do tema.
   Color sobre(Color base) => contraste(texto, base) >= contraste(fundo, base) ? texto : fundo;
 

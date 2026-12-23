@@ -1,6 +1,7 @@
 import '../cgflix/cgflix_palette.dart';
 import 'package:flutter/material.dart';
 import 'heisuca_theme.dart';
+import 'tv/heisuca_tv_area_segura.dart';
 import 'heisuca_logo.dart';
 import 'heisuca_service_type.dart';
 import 'heisuca_login_screen.dart';
@@ -57,63 +58,65 @@ class HeisucaSelectServiceScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: CustomScrollView(
-          physics: const BouncingScrollPhysics(),
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    const SizedBox(height: 16),
-                    const HeisucaLogo(height: 52),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Nada entre você e o filme.',
-                      style: TextStyle(
-                        fontFamily: HeisucaTheme.fonteTexto,
-                        fontSize: 14.5,
-                        color: Colors.white.withValues(alpha: 0.6),
-                        letterSpacing: 0.2,
+        child: HeisucaMargemSeNaTv(
+          child: CustomScrollView(
+            physics: const BouncingScrollPhysics(),
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 32.0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      const SizedBox(height: 16),
+                      const HeisucaLogo(height: 52),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Nada entre você e o filme.',
+                        style: TextStyle(
+                          fontFamily: HeisucaTheme.fonteTexto,
+                          fontSize: 14.5,
+                          color: Colors.white.withValues(alpha: 0.6),
+                          letterSpacing: 0.2,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 36),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Conectar Fonte de Mídia',
-                        style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 19, letterSpacing: -0.2),
+                      const SizedBox(height: 36),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Conectar Fonte de Mídia',
+                          style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 19, letterSpacing: -0.2),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        'Escolha o servidor ou armazenamento para reproduzir em alta fidelidade.',
-                        style: Theme.of(
-                          context,
-                        ).textTheme.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.55)),
+                      const SizedBox(height: 6),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Escolha o servidor ou armazenamento para reproduzir em alta fidelidade.',
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(color: Colors.white.withValues(alpha: 0.55)),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverPadding(
-              padding: const EdgeInsets.symmetric(horizontal: 20.0),
-              sliver: SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final type = HeisucaServiceType.values[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 12.0),
-                    child: _ServiceCard(type: type, onTap: () => _handleServiceSelection(context, type)),
-                  );
-                }, childCount: HeisucaServiceType.values.length),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 20.0),
+                sliver: SliverList(
+                  delegate: SliverChildBuilderDelegate((context, index) {
+                    final type = HeisucaServiceType.values[index];
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 12.0),
+                      child: _ServiceCard(type: type, onTap: () => _handleServiceSelection(context, type)),
+                    );
+                  }, childCount: HeisucaServiceType.values.length),
+                ),
               ),
-            ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
-          ],
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
+            ],
+          ),
         ),
       ),
     );

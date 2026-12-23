@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../design/tema.dart';
+import '../../utils/platform_detector.dart';
 
 /// Margem segura da TV: 5 % da tela de cada lado, onde o overscan de muitas TVs come a imagem.
 ///
@@ -21,6 +22,17 @@ class HeisucaTvAreaSegura extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(padding: margem(MediaQuery.sizeOf(context)), child: child);
+}
+
+/// A margem segura para o corpo de uma tela que serve celular e TV: na TV aplica [HeisucaTvAreaSegura];
+/// no celular devolve [child] como veio. Usar dentro do `Scaffold`, para o fundo continuar até a borda.
+class HeisucaMargemSeNaTv extends StatelessWidget {
+  const HeisucaMargemSeNaTv({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => PlatformDetector.isTV() ? HeisucaTvAreaSegura(child: child) : child;
 }
 
 /// Lista da TV que some aos poucos nas bordas de cima e de baixo, em vez de cortar seco: o item que sai

@@ -16,6 +16,7 @@ import '../../profiles/profile_avatar.dart';
 import '../../screens/profile/profile_switch_screen.dart';
 import '../../services/updates/update_controller.dart';
 import '../kids/heisuca_kids_flow.dart';
+import 'heisuca_tv_canvas.dart';
 
 /// Menu oficial do Heisuca na TV: o trilho que entra pela esquerda (avatar no topo, ou ← na borda do conteúdo).
 ///
@@ -33,6 +34,10 @@ class HeisucaTvMenu extends StatefulWidget {
   /// Destinos que a tela principal sabe abrir (o resto são ações do próprio menu).
   static const destinos = ['Início', 'Filmes', 'Séries', 'Animes', 'Buscar'];
 
+  /// Tela de referência do menu: nela a letra de 20 sai com 24 px num painel de 1080p, como na TV Samsung,
+  /// e todos os itens cabem sem rolar.
+  static const double larguraReferencia = 1600;
+
   static Future<void> show(
     BuildContext context, {
     required ValueChanged<String> onSelectDestination,
@@ -45,15 +50,18 @@ class HeisucaTvMenu extends StatefulWidget {
       // O véu do próprio trilho escurece a beirada; o resto da tela continua à vista.
       barrierColor: Colors.transparent,
       transitionDuration: Movimento.tela,
-      pageBuilder: (ctx, _, _) => Align(
-        alignment: Alignment.centerLeft,
-        child: HeisucaTvMenu(
-          onSelectDestination: (dest) {
-            Navigator.of(ctx).pop();
-            onSelectDestination(dest);
-          },
-          initialDestination: initialDestination,
-          onClose: () => Navigator.of(ctx).pop(),
+      pageBuilder: (ctx, _, _) => HeisucaTvCanvas(
+        larguraReferencia: larguraReferencia,
+        child: Align(
+          alignment: Alignment.centerLeft,
+          child: HeisucaTvMenu(
+            onSelectDestination: (dest) {
+              Navigator.of(ctx).pop();
+              onSelectDestination(dest);
+            },
+            initialDestination: initialDestination,
+            onClose: () => Navigator.of(ctx).pop(),
+          ),
         ),
       ),
       transitionBuilder: (ctx, animacao, _, filho) {

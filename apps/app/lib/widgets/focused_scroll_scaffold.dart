@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../focus/input_mode_tracker.dart';
 import '../focus/key_event_utils.dart';
+import '../heisuca/tv/heisuca_tv_area_segura.dart';
 import 'desktop_app_bar.dart';
 import 'system_bottom_inset.dart';
 
@@ -110,29 +111,31 @@ class _FocusedScrollScaffoldState extends State<FocusedScrollScaffold> {
       child: FocusScope(
         node: _scopeNode,
         child: Scaffold(
-          body: CustomScrollView(
-            slivers: [
-              if (!_appBarFocusEnabled)
-                ExcludeFocus(
-                  child: CustomAppBar(
+          body: HeisucaMargemSeNaTv(
+            child: CustomScrollView(
+              slivers: [
+                if (!_appBarFocusEnabled)
+                  ExcludeFocus(
+                    child: CustomAppBar(
+                      title: widget.title,
+                      pinned: widget.pinned,
+                      actions: widget.actions,
+                      automaticallyImplyLeading: widget.automaticallyImplyLeading,
+                    ),
+                  )
+                else
+                  CustomAppBar(
                     title: widget.title,
                     pinned: widget.pinned,
                     actions: widget.actions,
                     automaticallyImplyLeading: widget.automaticallyImplyLeading,
                   ),
-                )
-              else
-                CustomAppBar(
-                  title: widget.title,
-                  pinned: widget.pinned,
-                  actions: widget.actions,
-                  automaticallyImplyLeading: widget.automaticallyImplyLeading,
-                ),
-              ...widget.slivers,
-              // Keeps the last row scrollable clear of the Android
-              // navigation bar / iOS home indicator; zero-height elsewhere.
-              const SliverSystemBottomInset(),
-            ],
+                ...widget.slivers,
+                // Keeps the last row scrollable clear of the Android
+                // navigation bar / iOS home indicator; zero-height elsewhere.
+                const SliverSystemBottomInset(),
+              ],
+            ),
           ),
         ),
       ),

@@ -9,10 +9,13 @@
 ### Melhor
 - Player: áudio e legenda aparecem com o nome do idioma em português.
 - TV: áudio, legendas e ajustes do vídeo abrem ao lado, com letra maior, sem escurecer a imagem.
+- TV: o menu ficou no tamanho certo e mostra todos os itens de uma vez.
 
 ### Corrigido
 - TV: "Legenda padrão", nos Ajustes, agora vale ao abrir o vídeo: Automática, Português ou Só forçadas.
 - TV: com "Pular abertura" na tela, a seta para baixo volta a mostrar os controles.
+- TV: as telas têm o mesmo tamanho em qualquer TV. Em alguns modelos o app abria grande demais.
+- TV: Dicas, Licenças e Novidades não ficam mais coladas na borda da tela.
 
 ## 2.0.55 — O que mudou
 

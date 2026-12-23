@@ -6,6 +6,7 @@ import '../../design/forma.dart';
 import '../../design/movimento.dart';
 import '../../design/tema.dart';
 import '../../design/tipo.dart';
+import '../../heisuca/tv/heisuca_tv_area_segura.dart';
 
 /// Um destino do trilho da TV (Início, Filmes, Ajustes…).
 class ItemDoTrilhoTv {
@@ -64,8 +65,8 @@ class TrilhoDaTv extends StatefulWidget {
   /// → ou Voltar: o trilho fecha e o foco volta ao conteúdo.
   final VoidCallback aoFechar;
 
-  /// Largura do painel numa TV de 960 dp: mantém os rótulos completos e o conteúdo à vista sob o véu.
-  static const double largura = 360;
+  /// Largura dos itens, fora a margem segura: mantém os rótulos completos e o conteúdo à vista sob o véu.
+  static const double larguraDosItens = 296;
 
   /// Quanto o véu avança sobre o conteúdo à direita do painel.
   static const double larguraDoVeu = 160;
@@ -185,7 +186,7 @@ class _TrilhoDaTvState extends State<TrilhoDaTv> {
   Widget build(BuildContext context) {
     final tema = TrilhoDaTv.escuroDaTv(TemaHeisuca.de(context));
     final chaveInicial = _chaveDoFocoInicial;
-    final margem = Forma.margemSeguraTv;
+    final margem = HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context));
     return Theme(
       data: Theme.of(context).copyWith(extensions: [tema]),
       child: Focus(
@@ -197,7 +198,7 @@ class _TrilhoDaTvState extends State<TrilhoDaTv> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-              width: TrilhoDaTv.largura,
+              width: margem.left + TrilhoDaTv.larguraDosItens + Forma.espaco4,
               child: DecoratedBox(
                 decoration: BoxDecoration(color: tema.fundo.withValues(alpha: _opacidadeDoPainel)),
                 child: SingleChildScrollView(

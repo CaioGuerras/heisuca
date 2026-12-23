@@ -205,7 +205,7 @@ class DevicePerformance {
   }
 
   /// One-line display summary for the startup log and bug-report headers,
-  /// e.g. `3840x2160 physical, 960x540 logical @ 4.00x (budget 2.0x)`.
+  /// e.g. `3840x2160 physical, 960x540 logical @ 4.00x (budget 2.0x), font 1.00x`.
   ///
   /// This is what tells a 1080p-composited TV apart from a true-4K surface
   /// when a user reports soft artwork on a 4K panel: on the former nothing
@@ -227,6 +227,8 @@ class DevicePerformance {
       buffer.write(', display ${display.width.round()}x${display.height.round()}');
     }
     buffer.write(' (budget ${displayBudgetFactor().toStringAsFixed(1)}x)');
+    // Letra do sistema: junto da densidade, explica uma tela grande ou pequena demais.
+    buffer.write(', font ${PlatformDispatcher.instance.textScaleFactor.toStringAsFixed(2)}x');
     return buffer.toString();
   }
 

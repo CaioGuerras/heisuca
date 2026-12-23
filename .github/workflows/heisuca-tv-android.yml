@@ -44,7 +44,7 @@ jobs:
       - name: Dependências
         run: flutter pub get --no-example
       - name: Testes do roteiro da TV
-        run: python3 -m unittest discover -s scripts/bancada -p 'test_tv.py'
+        run: python3 -m unittest discover -s scripts/bancada -p 'test_*tv.py'
       - name: Compilar APK de depuração
         env:
           ORG_GRADLE_PROJECT_heisucaPreview: "true"
@@ -157,6 +157,7 @@ jobs:
             adb shell wm size
             adb shell wm density
             python3 scripts/bancada/tv.py --perfil ${{ matrix.perfil.id }}
+            python3 scripts/bancada/tamanhos_tv.py --perfil ${{ matrix.perfil.id }}
       - name: Classificar sem confundir infraestrutura com aprovação
         if: always()
         env:

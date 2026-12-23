@@ -3058,6 +3058,7 @@ class VideoPlayerScreenState extends State<VideoPlayerScreen>
           listenable: _chromeController,
           builder: (context, _) => _escalaDoPlayerTv(
             OverlaySheetHost(
+              colunaNaTv: true,
               // Só estados efêmeros bloqueiam o pop; no celular a rota pode acompanhar
               // o gesto oficial. O host já impede sair enquanto uma folha está aberta.
               canPop:

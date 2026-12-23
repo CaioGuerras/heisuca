@@ -3,13 +3,16 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:heisuca/design/tema.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/media/media_source_info.dart';
 import 'package:heisuca/mpv/mpv.dart';
 import 'package:heisuca/services/playback_subtitle_resolver.dart';
 import 'package:heisuca/services/playback_initialization_types.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:heisuca/widgets/overlay_sheet.dart';
 import 'package:heisuca/widgets/video_controls/models/track_controls_state.dart';
 import 'package:heisuca/widgets/video_controls/sheets/track_sheet.dart';
@@ -21,6 +24,71 @@ void main() {
 
   setUp(() {
     LocaleSettings.setLocaleSync(AppLocale.en);
+  });
+
+  group('Painel do player na TV', () {
+    final faixas = _FakeTrackSheetPlayer(
+      tracks: const Tracks(
+        audio: [
+          AudioTrack(id: 'a1', title: 'Português', language: 'por', codec: 'eac3', channels: 6),
+          AudioTrack(id: 'a2', title: 'Inglês', language: 'eng', codec: 'aac', channels: 2),
+        ],
+      ),
+      track: const TrackSelection(
+        audio: AudioTrack(id: 'a1'),
+        subtitle: SubtitleTrack.off,
+      ),
+    );
+    const estado = TrackControlsState(ratingKey: '123', serverId: 's', subtitleSearchSupported: false);
+
+    ListTile linha(WidgetTester tester, int i) => tester.widgetList<ListTile>(find.byType(ListTile)).elementAt(i);
+    List<TextStyle> letras(WidgetTester tester, int i) => tester
+        .renderObjectList<RenderParagraph>(
+          find.descendant(
+            of: find.byType(ListTile).at(i),
+            matching: find.byWidgetPredicate(
+              (w) => w is RichText && (w.text as TextSpan).style?.fontFamily != 'MaterialSymbolsRounded',
+            ),
+          ),
+        )
+        .map((p) => p.text.style!)
+        .where((s) => !(s.fontFamily ?? '').contains('MaterialSymbols'))
+        .toList();
+    Color? fundo(ListTile l) => l.selected ? l.selectedTileColor : l.tileColor;
+
+    testWidgets('a linha em foco inverte, a escolhida fica no véu e a letra é de sala', (tester) async {
+      TvDetectionService.debugSetTvOverride(true);
+      addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+      await _pumpTrackSheet(tester, player: faixas, trackControlsState: estado);
+      final tema = TemaHeisuca.sobreVideo(tester.element(find.byType(ListTile).first));
+
+      linha(tester, 0).focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(linha(tester, 0).selected, isTrue);
+      expect(fundo(linha(tester, 0)), tema.botaoFundo);
+      expect(letras(tester, 0).first.color, tema.botaoTexto);
+
+      linha(tester, 1).focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(fundo(linha(tester, 1)), tema.botaoFundo);
+      expect(letras(tester, 1).first.color, tema.botaoTexto);
+      for (final estilo in letras(tester, 1)) {
+        expect(estilo.fontSize, greaterThanOrEqualTo(20));
+        // Tudo na linha branca precisa ser lido: nada de lilás ou cinza claro em cima do branco.
+        expect(TemaHeisuca.contraste(estilo.color!, tema.botaoFundo), greaterThanOrEqualTo(4.5));
+      }
+      expect(fundo(linha(tester, 0)), tema.texto.withValues(alpha: 0.16));
+      expect(letras(tester, 0).first.color, tema.texto);
+      expect(tester.getSize(find.byType(ListTile).at(1)).height, greaterThanOrEqualTo(60));
+    });
+
+    testWidgets('no celular a linha continua como era', (tester) async {
+      await _pumpTrackSheet(tester, player: faixas, trackControlsState: estado);
+      linha(tester, 1).focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(linha(tester, 1).tileColor, isNull);
+      expect(letras(tester, 1).last.fontSize, 12);
+    });
   });
 
   group('TrackSheet subtitle controls', () {

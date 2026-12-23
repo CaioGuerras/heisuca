@@ -56,6 +56,17 @@ void main() {
     }
   }
 
+  testWidgets('A caixinha da idade não mostra o prefixo do país', (tester) async {
+    await tester.pumpWidget(
+      montar(const LinhaDeDadosTv(antes: ['2024'], idade: 'BR-14', depois: ['Drama'], estilo: TextStyle(fontSize: 24))),
+    );
+    expect(find.text('14'), findsOneWidget);
+    expect(find.text('BR-14'), findsNothing);
+
+    await tester.pumpWidget(montar(const LinhaDeDadosTv(idade: 'TV-MA', estilo: TextStyle(fontSize: 24))));
+    expect(find.text('TV-MA'), findsOneWidget);
+  });
+
   testWidgets('D-pad leva o foco do botão ao cartão e o OK aciona cada um', (tester) async {
     var botao = 0;
     var cartao = 0;

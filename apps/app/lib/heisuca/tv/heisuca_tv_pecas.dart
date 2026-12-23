@@ -319,7 +319,8 @@ class LinhaDeDadosTv extends StatelessWidget {
             ),
             // O Text de fora já escala a caixinha inteira com a letra do aparelho.
             child: Text(
-              idade,
+              // O prefixo do país não diz nada a quem escolhe o que ver: "BR-14" vira "14".
+              idade.replaceFirst(RegExp('^BR-'), ''),
               textScaler: TextScaler.noScaling,
               style: estilo.copyWith(fontWeight: FontWeight.w500, height: 1.2),
             ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../heisuca/tv/heisuca_tv_painel.dart';
+
 /// Side-by-side pair of sheet columns separated by a hairline rule.
 ///
 /// The pair is as tall as its taller column, not as tall as the sheet allows.
@@ -30,9 +32,10 @@ class SheetSplitColumns extends StatelessWidget {
         // at the horizontal centre. VerticalDivider has no intrinsic height and
         // fills whatever it is given — harmless here, because a positioned
         // child cannot influence the Stack's size.
-        Positioned.fill(
-          child: Center(child: VerticalDivider(width: 1, color: Theme.of(context).dividerColor)),
-        ),
+        if (!PainelDoPlayerTv.em(context))
+          Positioned.fill(
+            child: Center(child: VerticalDivider(width: 1, color: Theme.of(context).dividerColor)),
+          ),
       ],
     );
   }

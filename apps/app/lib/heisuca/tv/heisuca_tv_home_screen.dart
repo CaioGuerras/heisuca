@@ -679,7 +679,7 @@ class _Informacao extends StatelessWidget {
         const SizedBox(height: Forma.espaco6),
         LinhaDeDadosTv(
           antes: [item.year?.toString(), if (item.kind != MediaKind.show) duracaoDe(item.durationMs)],
-          idade: item.contentRating?.replaceFirst(RegExp('^BR-'), ''),
+          idade: item.contentRating,
           depois: [item.genres?.take(2).join(', ')],
           estilo: dados,
         ),

@@ -4,7 +4,7 @@ import 'package:heisuca/design/tema.dart';
 import 'package:heisuca/design/tipo.dart';
 
 void main() {
-  for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.doKids]) {
+  for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.daTv, ...TemaHeisuca.doKids]) {
     final doKids = TemaHeisuca.doKids.contains(tema);
     group(doKids ? 'kids sobre ${tema.nome}, acento ${tema.acento.toARGB32().toRadixString(16)}' : tema.nome, () {
       final material = tema.paraMaterial();

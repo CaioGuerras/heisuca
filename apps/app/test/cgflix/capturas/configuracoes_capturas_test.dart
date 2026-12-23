@@ -82,7 +82,7 @@ void main() {
   });
   prepararConfiguracoes();
 
-  for (final variante in CgflixThemeVariant.values) {
+  for (final variante in CgflixThemeVariant.doCelular) {
     for (final MapEntry(key: fonte, value: escala) in _escalas.entries) {
       final prefixo = '${variante.name}-$fonte';
 

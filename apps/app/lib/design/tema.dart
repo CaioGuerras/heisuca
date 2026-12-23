@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../heisuca/theme/heisuca_base.dart';
+import '../heisuca/theme/temas/tema_glicinia.dart';
 import '../heisuca/theme/temas/tema_hisui.dart';
 import '../heisuca/theme/temas/tema_ichigo.dart';
 import '../heisuca/theme/temas/tema_ichigo_noite.dart';
+import '../heisuca/theme/temas/tema_oled.dart';
 import '../heisuca/theme/temas/tema_shikkoku.dart';
 import '../heisuca/theme/temas/tema_sorairo.dart';
 import '../heisuca/theme/temas/tema_sorairo_noite.dart';
@@ -118,6 +120,48 @@ class TemaHeisuca extends ThemeExtension<TemaHeisuca> {
     sucesso: TemaSumi.temaCorSucesso,
   );
 
+  /// O tema escuro da TV.
+  static const glicinia = TemaHeisuca(
+    nome: 'glicinia',
+    brilho: Brightness.dark,
+    fundo: TemaGlicinia.temaCorFundo,
+    superficie: TemaGlicinia.temaCorSuperficie,
+    superficie2: TemaGlicinia.temaCorSuperficie2,
+    borda: TemaGlicinia.temaCorBorda,
+    texto: TemaGlicinia.temaCorTexto,
+    texto2: TemaGlicinia.temaCorTexto2,
+    acento: TemaGlicinia.temaCorAcento,
+    acentoSuave: TemaGlicinia.temaCorAcentoSuave,
+    botaoFundo: TemaGlicinia.temaCorBotaoFundo,
+    botaoTexto: TemaGlicinia.temaCorBotaoTexto,
+    foco: TemaGlicinia.temaCorFoco,
+    selo: TemaGlicinia.temaCorSelo,
+    erro: TemaGlicinia.temaCorErro,
+    aviso: TemaGlicinia.temaCorAviso,
+    sucesso: TemaGlicinia.temaCorSucesso,
+  );
+
+  /// A Glicínia sobre preto puro, também só da TV.
+  static const oled = TemaHeisuca(
+    nome: 'oled',
+    brilho: Brightness.dark,
+    fundo: TemaOled.temaCorFundo,
+    superficie: TemaOled.temaCorSuperficie,
+    superficie2: TemaOled.temaCorSuperficie2,
+    borda: TemaOled.temaCorBorda,
+    texto: TemaOled.temaCorTexto,
+    texto2: TemaOled.temaCorTexto2,
+    acento: TemaOled.temaCorAcento,
+    acentoSuave: TemaOled.temaCorAcentoSuave,
+    botaoFundo: TemaOled.temaCorBotaoFundo,
+    botaoTexto: TemaOled.temaCorBotaoTexto,
+    foco: TemaOled.temaCorFoco,
+    selo: TemaOled.temaCorSelo,
+    erro: TemaOled.temaCorErro,
+    aviso: TemaOled.temaCorAviso,
+    sucesso: TemaOled.temaCorSucesso,
+  );
+
   // O kids não é um tema: é o claro ou o escuro com outro acento. O nome continua o do tema de base,
   // para a cor do pôster tingir o fundo do mesmo jeito.
 
@@ -206,6 +250,9 @@ class TemaHeisuca extends ThemeExtension<TemaHeisuca> {
   );
 
   static const todos = <TemaHeisuca>[shikkoku, hisui, sumi];
+
+  /// Os temas da TV. O celular segue com [todos].
+  static const daTv = <TemaHeisuca>[glicinia, oled];
 
   /// Os acentos do kids, sobre o claro e o escuro.
   static const doKids = <TemaHeisuca>[ichigo, ichigoNoite, sorairo, sorairoNoite];

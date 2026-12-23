@@ -3,7 +3,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../heisuca/theme/temas/tema_shikkoku.dart';
+import '../heisuca/theme/temas/tema_glicinia.dart';
 import '../heisuca/theme/temas/tema_hisui.dart';
+import '../heisuca/theme/temas/tema_oled.dart';
 import '../heisuca/theme/temas/tema_sumi.dart';
 import '../heisuca/theme/temas/tema_ichigo.dart';
 import '../heisuca/theme/temas/tema_sorairo.dart';
@@ -22,23 +24,35 @@ const heisucaHisuiDarkSurface = TemaHisui.temaCorSuperficie;
 const heisucaHisuiDarkSurface2 = TemaHisui.temaCorSuperficie2;
 const heisucaHisuiDarkSurface3 = TemaHisui.temaCorAcento;
 const heisucaHisuiAccent = TemaHisui.temaCorAcento;
-const heisucaTvCanvas = TemaShikkoku.temaCorFundo;
-const heisucaTvSurface = TemaShikkoku.temaCorSuperficie;
-const heisucaTvSurface2 = TemaShikkoku.temaCorSuperficie2;
-const heisucaTvSurface3 = TemaShikkoku.temaCorSuperficie2;
-const heisucaTvDetail = TemaShikkoku.temaCorTexto2;
-const heisucaTvAccent = TemaShikkoku.temaCorAcento;
-const heisucaTvText = TemaShikkoku.temaCorTexto;
-const heisucaTvLine = TemaShikkoku.temaCorBorda;
+const heisucaTvCanvas = TemaGlicinia.temaCorFundo;
+const heisucaTvSurface = TemaGlicinia.temaCorSuperficie;
+const heisucaTvSurface2 = TemaGlicinia.temaCorSuperficie2;
+const heisucaTvSurface3 = TemaGlicinia.temaCorSuperficie2;
+const heisucaTvDetail = TemaGlicinia.temaCorTexto2;
+const heisucaTvAccent = TemaGlicinia.temaCorAcento;
+const heisucaTvText = TemaGlicinia.temaCorTexto;
+const heisucaTvLine = TemaGlicinia.temaCorBorda;
 
 enum CgflixThemeVariant {
   isis,
   heitor,
   sumi,
   ichigo,
-  sorairo;
+  sorairo,
+
+  /// Os dois temas da TV.
+  glicinia,
+  oled;
 
   bool get isKids => this == ichigo || this == sorairo;
+
+  /// Só existem na TV: no celular as mesmas vagas são Isis e Sumi.
+  bool get daTv => this == glicinia || this == oled;
+
+  static final doCelular = [
+    for (final v in values)
+      if (!v.daTv) v,
+  ];
 }
 
 const cgflixIsisScheme = ColorScheme(
@@ -344,7 +358,79 @@ const cgflixSorairoNoiteScheme = ColorScheme(
   onInverseSurface: TemaShikkoku.temaCorFundo,
   inversePrimary: TemaShikkoku.temaCorFundo,
 );
-const cgflixTvScheme = cgflixIsisScheme;
+const cgflixGliciniaScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: TemaGlicinia.temaCorAcento,
+  onPrimary: TemaGlicinia.temaCorFundo,
+  primaryContainer: TemaGlicinia.temaCorSuperficie2,
+  onPrimaryContainer: TemaGlicinia.temaCorTexto,
+  secondary: TemaGlicinia.temaCorAcento,
+  onSecondary: TemaGlicinia.temaCorFundo,
+  secondaryContainer: TemaGlicinia.temaCorSuperficie2,
+  onSecondaryContainer: TemaGlicinia.temaCorTexto,
+  tertiary: TemaGlicinia.temaCorAcento,
+  onTertiary: TemaGlicinia.temaCorFundo,
+  error: TemaGlicinia.temaCorErro,
+  errorContainer: TemaGlicinia.temaCorSuperficie2,
+  onErrorContainer: TemaGlicinia.temaCorTexto,
+  tertiaryContainer: TemaGlicinia.temaCorSuperficie2,
+  onTertiaryContainer: TemaGlicinia.temaCorTexto,
+  onError: TemaGlicinia.temaCorFundo,
+  surface: TemaGlicinia.temaCorFundo,
+  onSurface: TemaGlicinia.temaCorTexto,
+  onSurfaceVariant: TemaGlicinia.temaCorTexto2,
+  surfaceDim: TemaGlicinia.temaCorFundo,
+  surfaceBright: TemaGlicinia.temaCorSuperficie,
+  surfaceContainerLowest: TemaGlicinia.temaCorSuperficie,
+  surfaceContainerLow: TemaGlicinia.temaCorSuperficie,
+  surfaceContainer: TemaGlicinia.temaCorSuperficie,
+  surfaceContainerHigh: TemaGlicinia.temaCorSuperficie2,
+  surfaceContainerHighest: TemaGlicinia.temaCorSuperficie2,
+  outline: TemaGlicinia.temaCorTexto2,
+  outlineVariant: TemaGlicinia.temaCorBorda,
+  shadow: Colors.black,
+  scrim: Colors.black,
+  inverseSurface: TemaGlicinia.temaCorTexto,
+  onInverseSurface: TemaGlicinia.temaCorFundo,
+  inversePrimary: TemaGlicinia.temaCorFundo,
+);
+const cgflixOledScheme = ColorScheme(
+  brightness: Brightness.dark,
+  primary: TemaOled.temaCorAcento,
+  onPrimary: TemaOled.temaCorFundo,
+  primaryContainer: TemaOled.temaCorSuperficie2,
+  onPrimaryContainer: TemaOled.temaCorTexto,
+  secondary: TemaOled.temaCorAcento,
+  onSecondary: TemaOled.temaCorFundo,
+  secondaryContainer: TemaOled.temaCorSuperficie2,
+  onSecondaryContainer: TemaOled.temaCorTexto,
+  tertiary: TemaOled.temaCorAcento,
+  onTertiary: TemaOled.temaCorFundo,
+  error: TemaOled.temaCorErro,
+  errorContainer: TemaOled.temaCorSuperficie2,
+  onErrorContainer: TemaOled.temaCorTexto,
+  tertiaryContainer: TemaOled.temaCorSuperficie2,
+  onTertiaryContainer: TemaOled.temaCorTexto,
+  onError: TemaOled.temaCorFundo,
+  surface: TemaOled.temaCorFundo,
+  onSurface: TemaOled.temaCorTexto,
+  onSurfaceVariant: TemaOled.temaCorTexto2,
+  surfaceDim: TemaOled.temaCorFundo,
+  surfaceBright: TemaOled.temaCorSuperficie,
+  surfaceContainerLowest: TemaOled.temaCorSuperficie,
+  surfaceContainerLow: TemaOled.temaCorSuperficie,
+  surfaceContainer: TemaOled.temaCorSuperficie,
+  surfaceContainerHigh: TemaOled.temaCorSuperficie2,
+  surfaceContainerHighest: TemaOled.temaCorSuperficie2,
+  outline: TemaOled.temaCorTexto2,
+  outlineVariant: TemaOled.temaCorBorda,
+  shadow: Colors.black,
+  scrim: Colors.black,
+  inverseSurface: TemaOled.temaCorTexto,
+  onInverseSurface: TemaOled.temaCorFundo,
+  inversePrimary: TemaOled.temaCorFundo,
+);
+const cgflixTvScheme = cgflixGliciniaScheme;
 
 class CgflixPalette extends ThemeExtension<CgflixPalette> {
   const CgflixPalette({
@@ -841,13 +927,103 @@ class CgflixPalette extends ThemeExtension<CgflixPalette> {
     brandShine: TemaShikkoku.temaCorTexto,
     emblemAsset: 'assets/heisuca/selo_pequeno_sorairo.svg',
   );
-  static const tv = isis; // Compatibilidade: a TV usa os mesmos tokens.
+  static const glicinia = CgflixPalette(
+    variant: CgflixThemeVariant.glicinia,
+    light: false,
+    background: TemaGlicinia.temaCorFundo,
+    surface: TemaGlicinia.temaCorSuperficie,
+    surfaceHigh: TemaGlicinia.temaCorSuperficie2,
+    accent: TemaGlicinia.temaCorAcento,
+    accentSoft: TemaGlicinia.temaCorAcentoSuave,
+    action: TemaGlicinia.temaCorBotaoFundo,
+    onAction: TemaGlicinia.temaCorBotaoTexto,
+    progress: TemaGlicinia.temaCorAcento,
+    progressTrack: TemaGlicinia.temaCorSuperficie2,
+    textMuted: TemaGlicinia.temaCorTexto2,
+    divider: TemaGlicinia.temaCorBorda,
+    heroVeil: [Colors.black54, Colors.transparent, Colors.transparent, TemaGlicinia.temaCorFundo, TemaGlicinia.temaCorFundo],
+    topVeil: [TemaGlicinia.temaCorFundo, Colors.transparent],
+    sheetVeil: [Colors.transparent, TemaGlicinia.temaCorSuperficie],
+    glass: TemaGlicinia.temaCorSuperficie,
+    glassBorder: TemaGlicinia.temaCorBorda,
+    onGlass: TemaGlicinia.temaCorTexto,
+    chipSelected: TemaGlicinia.temaCorSuperficie2,
+    chipSelectedBorder: TemaGlicinia.temaCorAcento,
+    pressed: TemaGlicinia.temaCorSuperficie2,
+    hovered: TemaGlicinia.temaCorSuperficie2,
+    focused: TemaGlicinia.temaCorSuperficie2,
+    focusRing: TemaGlicinia.temaCorFoco,
+    secondaryAction: TemaGlicinia.temaCorSuperficie2,
+    onSecondaryAction: TemaGlicinia.temaCorTexto,
+    photoButton: Colors.black54,
+    onPhotoButton: Colors.white,
+    badge: TemaGlicinia.temaCorSuperficie2,
+    badgeBorder: TemaGlicinia.temaCorBorda,
+    onBadge: TemaGlicinia.temaCorTexto,
+    success: TemaGlicinia.temaCorSucesso,
+    danger: TemaGlicinia.temaCorErro,
+    dedication: TemaGlicinia.temaCorAcento,
+    rankStroke: TemaGlicinia.temaCorTexto2,
+    cardShadow: [BoxShadow(color: Colors.transparent)],
+    brandArc: [TemaGlicinia.temaCorSelo, TemaGlicinia.temaCorSelo, TemaGlicinia.temaCorSelo, TemaGlicinia.temaCorSelo],
+    brandPlay: [TemaGlicinia.temaCorTexto, TemaGlicinia.temaCorTexto],
+    brandGlow: TemaGlicinia.temaCorSelo,
+    brandShine: TemaGlicinia.temaCorTexto,
+    emblemAsset: 'assets/heisuca/selo_pequeno_shikkoku.svg',
+  );
+  static const oled = CgflixPalette(
+    variant: CgflixThemeVariant.oled,
+    light: false,
+    background: TemaOled.temaCorFundo,
+    surface: TemaOled.temaCorSuperficie,
+    surfaceHigh: TemaOled.temaCorSuperficie2,
+    accent: TemaOled.temaCorAcento,
+    accentSoft: TemaOled.temaCorAcentoSuave,
+    action: TemaOled.temaCorBotaoFundo,
+    onAction: TemaOled.temaCorBotaoTexto,
+    progress: TemaOled.temaCorAcento,
+    progressTrack: TemaOled.temaCorSuperficie2,
+    textMuted: TemaOled.temaCorTexto2,
+    divider: TemaOled.temaCorBorda,
+    heroVeil: [Colors.black54, Colors.transparent, Colors.transparent, TemaOled.temaCorFundo, TemaOled.temaCorFundo],
+    topVeil: [TemaOled.temaCorFundo, Colors.transparent],
+    sheetVeil: [Colors.transparent, TemaOled.temaCorSuperficie],
+    glass: TemaOled.temaCorSuperficie,
+    glassBorder: TemaOled.temaCorBorda,
+    onGlass: TemaOled.temaCorTexto,
+    chipSelected: TemaOled.temaCorSuperficie2,
+    chipSelectedBorder: TemaOled.temaCorAcento,
+    pressed: TemaOled.temaCorSuperficie2,
+    hovered: TemaOled.temaCorSuperficie2,
+    focused: TemaOled.temaCorSuperficie2,
+    focusRing: TemaOled.temaCorFoco,
+    secondaryAction: TemaOled.temaCorSuperficie2,
+    onSecondaryAction: TemaOled.temaCorTexto,
+    photoButton: Colors.black54,
+    onPhotoButton: Colors.white,
+    badge: TemaOled.temaCorSuperficie2,
+    badgeBorder: TemaOled.temaCorBorda,
+    onBadge: TemaOled.temaCorTexto,
+    success: TemaOled.temaCorSucesso,
+    danger: TemaOled.temaCorErro,
+    dedication: TemaOled.temaCorAcento,
+    rankStroke: TemaOled.temaCorTexto2,
+    cardShadow: [BoxShadow(color: Colors.transparent)],
+    brandArc: [TemaOled.temaCorSelo, TemaOled.temaCorSelo, TemaOled.temaCorSelo, TemaOled.temaCorSelo],
+    brandPlay: [TemaOled.temaCorTexto, TemaOled.temaCorTexto],
+    brandGlow: TemaOled.temaCorSelo,
+    brandShine: TemaOled.temaCorTexto,
+    emblemAsset: 'assets/heisuca/selo_pequeno_sumi.svg',
+  );
+  static const tv = glicinia;
   ColorScheme get scheme => identical(this, CgflixPalette.player)
       ? cgflixPlayerScheme
       : switch (variant) {
           CgflixThemeVariant.isis => cgflixIsisScheme,
           CgflixThemeVariant.heitor => cgflixHeitorScheme,
           CgflixThemeVariant.sumi => cgflixSumiScheme,
+          CgflixThemeVariant.glicinia => cgflixGliciniaScheme,
+          CgflixThemeVariant.oled => cgflixOledScheme,
           CgflixThemeVariant.ichigo => isLight ? cgflixIchigoScheme : cgflixIchigoNoiteScheme,
           CgflixThemeVariant.sorairo => isLight ? cgflixSorairoScheme : cgflixSorairoNoiteScheme,
         };
@@ -867,6 +1043,8 @@ class CgflixPalette extends ThemeExtension<CgflixPalette> {
   static CgflixPalette forVariant(CgflixThemeVariant variant, {bool dark = false}) => switch (variant) {
     CgflixThemeVariant.isis => isis,
     CgflixThemeVariant.sumi => sumi,
+    CgflixThemeVariant.glicinia => glicinia,
+    CgflixThemeVariant.oled => oled,
     CgflixThemeVariant.heitor => heitor,
     CgflixThemeVariant.ichigo => dark ? ichigoNoite : ichigo,
     CgflixThemeVariant.sorairo => dark ? sorairoNoite : sorairo,

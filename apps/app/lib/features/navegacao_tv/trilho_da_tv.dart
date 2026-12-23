@@ -78,7 +78,7 @@ class TrilhoDaTv extends StatefulWidget {
     if (tema.brilho == Brightness.dark) return tema;
     if (tema.acento == TemaHeisuca.ichigo.acento) return TemaHeisuca.ichigoNoite;
     if (tema.acento == TemaHeisuca.sorairo.acento) return TemaHeisuca.sorairoNoite;
-    return TemaHeisuca.shikkoku;
+    return TemaHeisuca.glicinia;
   }
 
   @override

@@ -1,4 +1,4 @@
-// P2: WCAG AA para os papéis de texto das três paletas aprovadas.
+// P2: WCAG AA para os papéis de texto das paletas aprovadas.
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,6 +15,8 @@ void main() {
     ('Shikkoku', cgflixIsisScheme, CgflixPalette.isis),
     ('Hisui claro', cgflixHeitorScheme, CgflixPalette.heitor),
     ('Sumi', cgflixSumiScheme, CgflixPalette.sumi),
+    ('Glicínia', cgflixGliciniaScheme, CgflixPalette.glicinia),
+    ('OLED', cgflixOledScheme, CgflixPalette.oled),
   ]) {
     final backgrounds = {
       'canvas': p.background,

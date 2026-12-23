@@ -192,7 +192,7 @@ void main() {
     });
   }
 
-  for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.doKids]) {
+  for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.daTv, ...TemaHeisuca.doKids]) {
     testWidgets('${tema.nome}: sobre o vídeo vale o tema da pessoa, e o Shikkoku no lugar do claro', (tester) async {
       final barra = _Barra();
       addTearDown(barra.descartar);

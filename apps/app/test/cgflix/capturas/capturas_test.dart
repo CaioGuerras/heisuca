@@ -207,7 +207,7 @@ void main() {
     CgflixFavoritesSource.debugOverride = null;
   });
 
-  for (final variante in CgflixThemeVariant.values) {
+  for (final variante in CgflixThemeVariant.doCelular) {
     final tema = variante.name;
 
     testWidgets('$tema: menu do usuário', skip: pular != null, (tester) async {

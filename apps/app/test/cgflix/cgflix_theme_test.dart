@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/cgflix/cgflix_theme_picker.dart';
+import 'package:heisuca/design/tema.dart';
 import 'package:heisuca/services/settings_service.dart' as settings;
 import 'package:heisuca/utils/platform_detector.dart';
 
@@ -15,17 +17,66 @@ void main() {
     expect(theme.extension<CgflixPalette>(), CgflixPalette.isis);
   });
 
-  test('TV: escolha antiga clara resolve Shikkoku', () {
+  test('TV: escolha antiga clara resolve Glicínia', () {
     TvDetectionService.debugSetTvOverride(true);
     addTearDown(() => TvDetectionService.debugSetTvOverride(null));
     for (final theme in [cgflixLightTheme(), cgflixDarkTheme()]) {
       expect(theme.brightness, Brightness.dark);
       expect(theme.scaffoldBackgroundColor, const Color(0xFF0F0D13));
       expect(theme.colorScheme, cgflixTvScheme);
-      expect(theme.extension<CgflixPalette>(), CgflixPalette.tv);
+      expect(theme.extension<CgflixPalette>(), CgflixPalette.glicinia);
+      expect(theme.extension<CgflixPalette>()?.accent, const Color(0xFFB8ADDE));
+      expect(theme.extension<TemaHeisuca>(), TemaHeisuca.glicinia);
     }
     expect(cgflixMaterialThemeMode(settings.ThemeMode.light), ThemeMode.dark);
   });
+
+  test('TV: a escolha Sumi guardada vira o OLED, com fundo preto e o mesmo lilás', () {
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+    final theme = cgflixDarkTheme(settings.ThemeMode.sumi);
+    expect(theme.scaffoldBackgroundColor, const Color(0xFF000000));
+    expect(theme.extension<CgflixPalette>(), CgflixPalette.oled);
+    expect(theme.extension<CgflixPalette>()?.accent, const Color(0xFFB8ADDE));
+    expect(theme.extension<TemaHeisuca>(), TemaHeisuca.oled);
+  });
+
+  test('os nomes na TV são Glicínia e OLED; no celular, Escuro e OLED', () {
+    expect(cgflixThemeName(settings.ThemeMode.oled), 'Escuro');
+    expect(cgflixThemeName(settings.ThemeMode.sumi), 'OLED');
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+    expect(cgflixThemeName(settings.ThemeMode.oled), 'Glicínia');
+    expect(cgflixThemeName(settings.ThemeMode.sumi), 'OLED');
+  });
+
+  for (final (modo, paleta, tema) in [
+    (settings.ThemeMode.oled, CgflixPalette.glicinia, TemaHeisuca.glicinia),
+    (settings.ThemeMode.sumi, CgflixPalette.oled, TemaHeisuca.oled),
+  ]) {
+    testWidgets('TV: o player fica no tema escolhido (${tema.nome})', (tester) async {
+      TvDetectionService.debugSetTvOverride(true);
+      addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+      late ThemeData dentro;
+      late TemaHeisuca sobreVideo;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: cgflixDarkTheme(modo),
+          home: cgflixAlwaysDark(
+            Builder(
+              builder: (context) {
+                dentro = Theme.of(context);
+                sobreVideo = TemaHeisuca.sobreVideo(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        ),
+      );
+      expect(dentro.extension<CgflixPalette>(), paleta);
+      expect(sobreVideo, tema);
+    });
+  }
 
   test('Hisui: claro, botão neutro e acento pequeno verde', () {
     final theme = cgflixAppTheme(CgflixThemeVariant.heitor);

@@ -125,6 +125,10 @@ enum SubAssOverride { no, yes, scale, force, strip }
 /// [quarter] trade sharpness for raster throughput on render-bound low-end TVs.
 enum SubtitleRenderResolution { screen, video, threeQuarter, half, third, quarter }
 
+/// Heisuca: linha "Legenda padrão" dos Ajustes da TV. [automatica] segue o servidor; as outras duas mandam na
+/// escolha automática, e a legenda escolhida no player vence todas.
+enum LegendaDaTv { automatica, portugues, soForcadas }
+
 /// Who reduces HDR content to what the display can actually show, on the Linux
 /// native video plane.
 ///
@@ -615,6 +619,12 @@ class SettingsService extends BaseSharedPreferencesService {
   static const enableDebugLogging = BoolPref('enable_debug_logging', onWrite: setLoggerLevel);
   // Preferência local do Heisuca; desligada preserva a seleção do servidor.
   static const heisucaPreferPortugueseAudio = BoolPref('heisuca_prefer_portuguese_audio');
+  // Só os Ajustes da TV gravam; no celular fica sempre em [LegendaDaTv.automatica].
+  static const heisucaTvLegenda = EnumPref<LegendaDaTv>(
+    'heisuca_tv_subtitle_mode',
+    values: LegendaDaTv.values,
+    defaultValue: LegendaDaTv.automatica,
+  );
   static const enableHardwareDecoding = BoolPref('enable_hardware_decoding', defaultValue: true);
   static const enableHDR = BoolPref('enable_hdr', defaultValue: true);
   // Linux native video plane only. Defaults to the compositor: photographed on a
@@ -1394,6 +1404,7 @@ class SettingsService extends BaseSharedPreferencesService {
     enableDebugLogging,
     enableHardwareDecoding,
     heisucaPreferPortugueseAudio,
+    heisucaTvLegenda,
     enableHDR,
     hdrToneMapping,
     viewMode,

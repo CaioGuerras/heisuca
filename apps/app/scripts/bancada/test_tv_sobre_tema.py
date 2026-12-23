@@ -14,12 +14,12 @@ SOBRE = [{'text': 'Nada entre você e o filme.'}, {'text': 'Dicas do Heisuca'}]
 
 class SobreComTemaTest(unittest.TestCase):
     def test_alcanca_sobre_por_rotulo_depois_da_linha_tema(self):
-        linhas = ['Perfil', 'Tema', 'Áudio padrão', 'Legenda padrão', 'Tamanho da legenda',
-                  'Ainda está aí?', 'Desempenho na tela', 'Sobre\nHeisuca\nVer']
+        linhas = ['Áudio padrão', 'Legenda padrão', 'Tamanho da legenda', 'Ainda está aí?', 'Player de vídeo',
+                  'Perfil', 'Tema', 'Desempenho na tela', 'Atualizações', 'Sobre\nHeisuca 2.0']
         with patch.object(tv, 'dump_tv', side_effect=[*[linha_focada(t) for t in linhas], SOBRE]), \
                 patch.object(tv, 'dpad_down') as descer, patch.object(tv, 'dpad_center') as confirmar:
             self.assertTrue(tv.abrir_sobre_tv())
-        self.assertEqual(descer.call_count, 7)
+        self.assertEqual(descer.call_count, 9)
         confirmar.assert_called_once()
 
     def test_nao_confirma_outro_ajuste_quando_sobre_nao_recebe_foco(self):
@@ -27,6 +27,17 @@ class SobreComTemaTest(unittest.TestCase):
                 patch.object(tv, 'dpad_down'), patch.object(tv, 'dpad_center') as confirmar:
             self.assertFalse(tv.abrir_sobre_tv(max_passos=2))
         confirmar.assert_not_called()
+
+    def test_foco_parado_encerra_sem_tocar_nas_setas_para_o_lado(self):
+        # Na coluna única, esquerda e direita trocam o valor da linha: a bancada mudaria um ajuste.
+        with patch.object(tv, 'dump_tv', side_effect=[linha_focada('Tema'), *[linha_focada('Sair')] * 9]), \
+                patch.object(tv, 'dpad_down') as descer, patch.object(tv, 'dpad_right') as direita, \
+                patch.object(tv, 'dpad_left') as esquerda, patch.object(tv, 'dpad_center') as confirmar:
+            self.assertFalse(tv.abrir_sobre_tv())
+        direita.assert_not_called()
+        esquerda.assert_not_called()
+        confirmar.assert_not_called()
+        self.assertEqual(descer.call_count, 2)
 
     def test_nao_aprova_ajustes_com_sobre_visivel_mas_sem_abrir_a_pagina(self):
         ajustes = linha_focada('Ainda está aí?\nDesligado') + [{'text': 'Sobre'}, {'text': 'Ajustes'}]

@@ -58,7 +58,13 @@ void main() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(nativo, null);
   });
 
-  Future<void> montar(WidgetTester tester, Widget tela, {double letra = 1}) async {
+  Future<void> montar(
+    WidgetTester tester,
+    Widget tela, {
+    double letra = 1,
+    settings.ThemeMode modo = settings.ThemeMode.oled,
+  }) async {
+    await settings.SettingsService.instanceOrNull!.write(settings.SettingsService.themeMode, modo);
     await heisucaLoadFonts();
     tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 2;
@@ -69,7 +75,9 @@ void main() {
           value: atualizacoes,
           child: MaterialApp(
             debugShowCheckedModeBanner: false,
-            theme: cgflixDarkTheme(),
+            theme: cgflixAppTheme(
+              modo == settings.ThemeMode.sumi ? CgflixThemeVariant.oled : CgflixThemeVariant.glicinia,
+            ),
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(letra)),
               child: child!,
@@ -84,18 +92,24 @@ void main() {
 
   Future<void> descer(WidgetTester tester, int vezes) async {
     for (var i = 0; i < vezes; i++) {
-      // Tab anda na ordem dos itens; na grade, a seta para baixo pularia uma coluna.
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
     }
   }
 
-  for (final (nome, descidas, letra) in [('entrada', 0, 1.0), ('atualizacoes', 7, 1.0), ('letra_200', 4, 2.0)]) {
-    testWidgets('Ajustes da TV: $nome', (tester) async {
-      await montar(tester, const HeisucaTvSettingsScreen(), letra: letra);
-      await descer(tester, descidas);
-      await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/tv_ajustes_$nome.png'));
-    }, skip: !heisucaSnapshotEnabled);
+  for (final (nomeDoTema, modo) in [('glicinia', settings.ThemeMode.oled), ('oled', settings.ThemeMode.sumi)]) {
+    for (final (nome, descidas, letra) in [
+      ('entrada', 0, 1.0),
+      ('legenda', 1, 1.0),
+      ('sair', 9, 1.0),
+      ('letra_200', 3, 2.0),
+    ]) {
+      testWidgets('Ajustes da TV ($nomeDoTema): $nome', (tester) async {
+        await montar(tester, const HeisucaTvSettingsScreen(), letra: letra, modo: modo);
+        await descer(tester, descidas);
+        await expectLater(find.byType(MaterialApp), matchesGoldenFile('out/tv_ajustes_${nomeDoTema}_$nome.png'));
+      }, skip: !heisucaSnapshotEnabled);
+    }
   }
 
   testWidgets('Atualizações na TV', (tester) async {

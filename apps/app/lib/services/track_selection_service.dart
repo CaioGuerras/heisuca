@@ -785,6 +785,15 @@ class TrackSelectionService {
     return null;
   }
 
+  /// A legenda em português pedida nos Ajustes da TV: a completa ou a forçada, com preferência pela marcada como
+  /// padrão no arquivo.
+  SubtitleTrack? _legendaEmPortugues(List<SubtitleTrack> availableTracks, {required bool forcada}) {
+    final faixas = availableTracks.where(
+      (faixa) => faixa.effectiveForced == forcada && languageMatches(faixa.language, 'por'),
+    );
+    return faixas.where((faixa) => faixa.isDefault).firstOrNull ?? faixas.firstOrNull;
+  }
+
   /// Idioma de legenda que a seleção automática usa como referência: o do perfil no servidor, depois o
   /// do app e, sem nenhum, português (público do Heisuca).
   String _autoSubtitleLanguage() {
@@ -1131,6 +1140,27 @@ class TrackSelectionService {
           }
         }
         appLogger.d('Subtitle intent declined: $intent');
+    }
+
+    // Heisuca: "Legenda padrão" dos Ajustes da TV vem depois da escolha da pessoa e antes da do servidor.
+    final legendaDaTv = SettingsService.instanceOrNull?.read(SettingsService.heisucaTvLegenda);
+    if (legendaDaTv != null && legendaDaTv != LegendaDaTv.automatica) {
+      final soForcadas = legendaDaTv == LegendaDaTv.soForcadas;
+      final faixa = _legendaEmPortugues(availableTracks, forcada: soForcadas);
+      if (faixa != null) return TrackSelectionResult(faixa, TrackSelectionPriority.profile);
+      // O arquivo anuncia a faixa e o player ainda não a entregou: esperar, como nas regras acima.
+      final anunciada = plexMediaInfo?.subtitleTracks
+          .where(
+            (linha) =>
+                linha.effectiveForced == soForcadas && languageMatches(linha.languageCode ?? linha.language, 'por'),
+          )
+          .firstOrNull;
+      if (waitForPendingSource &&
+          anunciada != null &&
+          !_hasCompleteDirectSourceCatalogFor(anunciada, availableTracks)) {
+        return null;
+      }
+      if (soForcadas) return TrackSelectionResult(SubtitleTrack.off, TrackSelectionPriority.profile);
     }
 
     // Priority 2: Trust the server's selected track. Plex computes this from

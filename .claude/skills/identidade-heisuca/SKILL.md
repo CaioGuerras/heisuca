@@ -111,6 +111,7 @@ Da Unslop (crédito abaixo), antes de entregar:
    acervo no centro.
 4. **Contagem:** um acento, um conjunto de ícones, uma família de título, uma de texto, um momento de movimento.
 5. **Pesos:** 400 e 500 no texto; 600 raro; 700 só no título de destaque (`displayCinematic`).
+6. **Sem ponto de exclamação** no texto da tela: aviso, botão e título dizem o fato (ex.: "Chave Pix copiada").
 
 > Parte deste teste vem de "unslop" por Damir Sokolovsky (@heydamir), CC BY 4.0. Part of unslop by Damir Sokolovsky
 > (@heydamir), CC BY 4.0. Texto adaptado e traduzido; ver FONTE.md.

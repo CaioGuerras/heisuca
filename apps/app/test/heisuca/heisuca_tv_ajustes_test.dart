@@ -8,7 +8,7 @@ import 'package:provider/provider.dart';
 
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/cgflix/requests/cgflix_secure_store.dart';
-import 'package:heisuca/design/forma.dart';
+import 'package:heisuca/design/tema.dart';
 import 'package:heisuca/heisuca/theme/heisuca_base.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_area_segura.dart';
 import 'package:heisuca/heisuca/tv/heisuca_tv_settings_screen.dart';
@@ -98,13 +98,14 @@ void main() {
   }
 
   const itens = [
-    'Perfil',
-    'Tema',
     'Áudio padrão',
     'Legenda padrão',
     'Tamanho da legenda',
     'Ainda está aí?',
+    'Perfil',
+    'Tema',
     'Desempenho na tela',
+    'Enviar diagnóstico',
     'Atualizações',
     'Sobre',
     'Sair',
@@ -141,81 +142,161 @@ void main() {
     }
   }
 
-  /// Próximo item na ordem da lista (Tab). Na grade, a seta para baixo anda só na coluna.
+  /// Próximo item na ordem da lista.
   Future<void> proximo(WidgetTester tester, [int vezes = 1]) async {
     for (var i = 0; i < vezes; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
     }
   }
 
-  testWidgets('Ajustes 960×540, letra 100 %: grade de duas colunas; as setas seguem a geometria', (tester) async {
-    await montar(tester, const HeisucaTvSettingsScreen());
-    expect(find.byType(HeisucaLogo), findsOneWidget);
-    Rect caixa(String nome) => tester.getRect(find.byKey(ValueKey('tv-ajuste-$nome')));
-    expect(caixa('Tema').top, closeTo(caixa('Perfil').top, 0.01), reason: 'Perfil e Tema na mesma fileira');
-    expect(caixa('Tema').left, greaterThan(caixa('Perfil').right), reason: 'Tema à direita do Perfil');
-    expect(caixa('Sair').top, closeTo(caixa('Sobre').top, 0.01), reason: 'Sobre e Sair na última fileira');
-    expect(nomeComFoco(), 'Perfil');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pumpAndSettle();
-    expect(nomeComFoco(), 'Tema');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-    await tester.pumpAndSettle();
-    expect(nomeComFoco(), 'Legenda padrão');
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
-    await tester.pumpAndSettle();
-    expect(nomeComFoco(), 'Áudio padrão');
-    for (var i = 0; i < 4; i++) {
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+  Finder linhaDe(String nome) => find.byKey(ValueKey('tv-ajuste-$nome'));
+  Rect caixaDe(WidgetTester tester, String nome) => tester.getRect(linhaDe(nome));
+
+  Future<void> tecla(WidgetTester tester, LogicalKeyboardKey tecla, [int vezes = 1]) async {
+    for (var i = 0; i < vezes; i++) {
+      await tester.sendKeyEvent(tecla);
       await tester.pumpAndSettle();
     }
-    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
-    await tester.pumpAndSettle();
-    expect(nomeComFoco(), 'Sair', reason: 'Sair alcançável só com as setas');
-    expect(tester.takeException(), isNull);
-  });
+  }
 
-  testWidgets('Ajustes 960×540, letra 200 %: volta à coluna única', (tester) async {
-    await montar(tester, const HeisucaTvSettingsScreen(), letra: 2);
-    final perfil = tester.getRect(find.byKey(const ValueKey('tv-ajuste-Perfil')));
-    final tema = tester.getRect(find.byKey(const ValueKey('tv-ajuste-Tema')));
-    expect(tema.top, greaterThan(perfil.bottom), reason: 'com letra grande, um item por fileira');
-    expect(tema.left, closeTo(perfil.left, 0.01));
-  });
+  Finder naLinha(String nome, String texto) => find.descendant(of: linhaDe(nome), matching: find.text(texto));
 
-  testWidgets('Ajustes 960×540, letra 100 %: os dez itens cabem sem rolar e fora do degradê', (tester) async {
+  /// Cor de fundo pintada pela linha.
+  Color? fundoDe(WidgetTester tester, String nome) {
+    final caixa = tester.widget<AnimatedContainer>(
+      find.descendant(of: linhaDe(nome), matching: find.byType(AnimatedContainer)).first,
+    );
+    return (caixa.decoration! as ShapeDecoration).color;
+  }
+
+  settings.SettingsService ajustes() => settings.SettingsService.instanceOrNull!;
+
+  testWidgets('Ajustes: uma coluna no meio da tela, em dois grupos, sem logotipo', (tester) async {
     await montar(tester, const HeisucaTvSettingsScreen());
-    final lista = tester.getRect(find.byType(HeisucaTvBordasSuaves));
-    const borda = (HeisucaBase.espaco8 + Forma.anelDeFoco) * 0.5;
-    for (final nome in itens) {
-      final item = find.byKey(ValueKey('tv-ajuste-$nome'));
-      expect(item, findsOneWidget, reason: '$nome já deve estar montado na primeira entrada');
-      final caixa = tester.getRect(item);
-      expect(caixa.top, greaterThanOrEqualTo(lista.top + borda - 0.01), reason: nome);
-      expect(caixa.bottom, lessThanOrEqualTo(lista.bottom - borda + 0.01), reason: nome);
+    expect(find.byType(HeisucaLogo), findsNothing);
+    // 1120 px no meio de 1920, com linhas de 76 px: em 960×540, metade.
+    final audio = caixaDe(tester, 'Áudio padrão');
+    expect(audio.left, closeTo(200, 0.01));
+    expect(audio.width, closeTo(560, 0.01));
+    expect(audio.height, closeTo(38, 0.01));
+    var anterior = audio;
+    for (final nome in [
+      'Legenda padrão',
+      'Tamanho da legenda',
+      'Ainda está aí?',
+      'Perfil',
+      'Tema',
+      'Desempenho na tela',
+    ]) {
+      final caixa = caixaDe(tester, nome);
+      expect(caixa.left, closeTo(audio.left, 0.01), reason: nome);
+      expect(caixa.width, closeTo(audio.width, 0.01), reason: nome);
+      expect(caixa.height, closeTo(audio.height, 0.01), reason: nome);
+      expect(caixa.top, greaterThanOrEqualTo(anterior.bottom - 0.01), reason: '$nome vem depois');
+      anterior = caixa;
     }
-    final rolagem = tester.state<ScrollableState>(find.byType(Scrollable).first);
-    expect(rolagem.position.maxScrollExtent, 0);
+    final reproducao = tester.getRect(find.text('Reprodução'));
+    final aplicativo = tester.getRect(find.text('Aplicativo'));
+    expect(reproducao.bottom, lessThanOrEqualTo(audio.top));
+    expect(aplicativo.top, greaterThan(caixaDe(tester, 'Ainda está aí?').bottom));
+    expect(aplicativo.bottom, lessThanOrEqualTo(caixaDe(tester, 'Perfil').top));
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ajustes: a linha com foco fica branca e só ela explica a opção', (tester) async {
+    await montar(tester, const HeisucaTvSettingsScreen());
+    final tema = TemaHeisuca.glicinia;
+    expect(nomeComFoco(), 'Áudio padrão');
+    expect(fundoDe(tester, 'Áudio padrão'), tema.botaoFundo);
+    expect(fundoDe(tester, 'Legenda padrão')!.a, 0);
+    const dicaDoAudio = 'Segue as preferências da sua conta no servidor';
+    expect(naLinha('Áudio padrão', dicaDoAudio), findsOneWidget);
+    expect(tester.widget<Text>(naLinha('Áudio padrão', 'Áudio padrão')).style!.color, tema.botaoTexto);
+    await tecla(tester, LogicalKeyboardKey.arrowDown);
+    expect(nomeComFoco(), 'Legenda padrão');
+    expect(fundoDe(tester, 'Áudio padrão')!.a, 0);
+    expect(naLinha('Áudio padrão', dicaDoAudio), findsNothing);
+    expect(fundoDe(tester, 'Legenda padrão'), tema.botaoFundo);
+  });
+
+  testWidgets('Ajustes: esquerda e direita trocam o valor, OK avança, e o foco não sai da linha', (tester) async {
+    await montar(tester, const HeisucaTvSettingsScreen());
+    await tecla(tester, LogicalKeyboardKey.arrowDown, 2);
+    expect(nomeComFoco(), 'Tamanho da legenda');
+    int tamanho() => ajustes().read(settings.SettingsService.subtitleFontSize);
+    expect(tamanho(), 38);
+    final direita = tester.getRect(naLinha('Tamanho da legenda', 'Normal (38)')).right;
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    expect(tamanho(), 48);
+    expect(tester.getRect(naLinha('Tamanho da legenda', 'Grande (48)')).right, closeTo(direita, 0.01));
+    await tecla(tester, LogicalKeyboardKey.arrowLeft, 2);
+    expect(tamanho(), 28);
+    await tecla(tester, LogicalKeyboardKey.arrowLeft);
+    expect(tamanho(), 48, reason: 'dá a volta');
+    await tecla(tester, LogicalKeyboardKey.enter);
+    expect(tamanho(), 28, reason: 'OK avança');
+    expect(nomeComFoco(), 'Tamanho da legenda');
+    // Numa linha que abre outra tela, a seta para o lado não faz nada.
+    await tecla(tester, LogicalKeyboardKey.arrowDown, 2);
+    expect(nomeComFoco(), 'Perfil');
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    await tecla(tester, LogicalKeyboardKey.arrowLeft);
+    expect(nomeComFoco(), 'Perfil');
+    expect(find.byType(HeisucaTvSettingsScreen), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Ajustes: o valor não anda quando a linha ganha foco', (tester) async {
+    await montar(tester, const HeisucaTvSettingsScreen());
+    final semFoco = tester.getRect(naLinha('Legenda padrão', 'Automática'));
+    await tecla(tester, LogicalKeyboardKey.arrowDown);
+    expect(nomeComFoco(), 'Legenda padrão');
+    final comFoco = tester.getRect(naLinha('Legenda padrão', 'Automática'));
+    expect(comFoco.right, closeTo(semFoco.right, 0.01));
+    expect(comFoco.left, closeTo(semFoco.left, 0.01));
+  });
+
+  testWidgets('Ajustes: a legenda tem as três escolhas da Samsung e grava cada uma', (tester) async {
+    await montar(tester, const HeisucaTvSettingsScreen());
+    await tecla(tester, LogicalKeyboardKey.arrowDown);
+    settings.LegendaDaTv valor() => ajustes().read(settings.SettingsService.heisucaTvLegenda);
+    expect(naLinha('Legenda padrão', 'Automática'), findsOneWidget);
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    expect(valor(), settings.LegendaDaTv.portugues);
+    expect(naLinha('Legenda padrão', 'Sempre em português'), findsOneWidget);
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    expect(valor(), settings.LegendaDaTv.soForcadas);
+    expect(naLinha('Legenda padrão', 'Só as forçadas'), findsOneWidget);
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    expect(valor(), settings.LegendaDaTv.automatica);
+  });
+
+  testWidgets('Ajustes: esquerda e direita também trocam o tema', (tester) async {
+    await montar(tester, const HeisucaTvSettingsScreen());
+    await tecla(tester, LogicalKeyboardKey.arrowDown, 5);
+    expect(nomeComFoco(), 'Tema');
+    expect(naLinha('Tema', 'Glicínia'), findsOneWidget);
+    await tecla(tester, LogicalKeyboardKey.arrowRight);
+    expect(naLinha('Tema', 'OLED'), findsOneWidget);
+    expect(ajustes().read(settings.SettingsService.themeMode), settings.ThemeMode.sumi);
+    await tecla(tester, LogicalKeyboardKey.arrowLeft);
+    expect(naLinha('Tema', 'Glicínia'), findsOneWidget);
   });
 
   for (final letra in [1.0, 2.0]) {
-    testWidgets('Ajustes 960×540, letra $letra: Perfil focado conserva a largura das demais linhas', (tester) async {
+    testWidgets('Ajustes 960×540, letra $letra: o foco não muda o tamanho das linhas', (tester) async {
       await montar(tester, const HeisucaTvSettingsScreen(), letra: letra);
-      final perfil = tester.getRect(find.byKey(const ValueKey('tv-ajuste-Perfil')));
-      final tema = tester.getRect(find.byKey(const ValueKey('tv-ajuste-Tema')));
-      expect(perfil.width, closeTo(tema.width, 0.01), reason: 'o foco só muda a pintura dentro da coluna');
-      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
-      await tester.pumpAndSettle();
-      expect(
-        tester.getRect(find.byKey(const ValueKey('tv-ajuste-Tema'))).width,
-        closeTo(perfil.width, 0.01),
-        reason: 'o D-pad não muda a largura da linha',
-      );
+      final audio = caixaDe(tester, 'Áudio padrão').size;
+      final legenda = caixaDe(tester, 'Legenda padrão').size;
+      expect(audio.width, closeTo(legenda.width, 0.01));
+      await tecla(tester, LogicalKeyboardKey.arrowDown);
+      expect(nomeComFoco(), 'Legenda padrão');
+      expect(caixaDe(tester, 'Áudio padrão').size, audio);
+      expect(caixaDe(tester, 'Legenda padrão').size, legenda);
     });
 
-    testWidgets('Ajustes 960×540, letra $letra: Sair com foco e anel fica acima de todo o degradê', (tester) async {
+    testWidgets('Ajustes 960×540, letra $letra: Sair com foco fica acima de todo o degradê', (tester) async {
       await montar(tester, const HeisucaTvSettingsScreen(), letra: letra);
       await proximo(tester, itens.length - 1);
       expect(nomeComFoco(), 'Sair');
@@ -224,9 +305,9 @@ void main() {
       const escalaDaTelaDeReferencia = 0.5;
       final fimLegivel = lista.bottom - HeisucaBase.espaco8 * escalaDaTelaDeReferencia;
       expect(
-        linha.bottom + Forma.anelDeFoco * escalaDaTelaDeReferencia,
+        linha.bottom,
         lessThanOrEqualTo(fimLegivel + 0.01),
-        reason: 'nenhuma parte do último botão, inclusive seu anel, pode entrar no degradê',
+        reason: 'nenhuma parte da última linha pode entrar no degradê',
       );
       expect(tester.takeException(), isNull);
     });
@@ -236,23 +317,17 @@ void main() {
     await montar(tester, const HeisucaTvSettingsScreen());
 
     // 1ª entrada: o foco já está no 1º item, e ele cabe inteiro.
-    expect(nomeComFoco(), 'Perfil');
+    expect(nomeComFoco(), 'Áudio padrão');
     dentroDaAreaSegura(tester, '1ª entrada');
 
-    // A distância entre duas linhas sem foco não depende de onde está o foco (Tema e Legenda padrão
-    // cercam Áudio padrão): antes, a borda de foco mais grossa empurrava as linhas de baixo.
-    double vao() => tester.getRect(find.text('Legenda padrão')).top - tester.getRect(find.text('Tema')).top;
-    final vaoComFocoNoPerfil = vao();
-    await proximo(tester, 2);
-    expect(nomeComFoco(), 'Áudio padrão');
-    expect(vao(), vaoComFocoNoPerfil, reason: 'a linha com foco mudou o espaçamento das outras');
-    dentroDaAreaSegura(tester, 'foco em Áudio padrão');
-
-    // Escolher uma opção (Áudio padrão) não muda nada no desenho.
+    // Andar e escolher não mexem no desenho das outras linhas: antes, a borda de foco mais grossa empurrava as de baixo.
     final antes = visiveis(tester);
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pumpAndSettle();
+    await tecla(tester, LogicalKeyboardKey.arrowDown);
+    expect(nomeComFoco(), 'Legenda padrão');
+    expect(visiveis(tester), antes, reason: 'a linha com foco mudou o espaçamento das outras');
+    await tecla(tester, LogicalKeyboardKey.enter);
     expect(visiveis(tester), antes, reason: 'escolher uma opção mexeu no espaçamento');
+    await tecla(tester, LogicalKeyboardKey.arrowUp);
 
     // Descendo até o fim, cada item com foco aparece inteiro, dentro da margem segura (Atualizações inclusive).
     final vistos = <String>{};

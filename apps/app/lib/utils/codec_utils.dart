@@ -74,8 +74,23 @@ class CodecUtils {
   /// Formats a subtitle codec name to a user-friendly display format.
   ///
   /// Converts internal codec names like 'SUBRIP' to friendly names like 'SRT'.
+  /// Also accepts the MIME types ExoPlayer reports in `Format.sampleMimeType`
+  /// ('application/x-subrip', 'text/x-ssa').
   static String formatSubtitleCodec(String codec) {
     final upper = codec.toUpperCase();
+    final slash = upper.indexOf('/');
+    if (slash >= 0) {
+      return switch (upper.substring(slash + 1)) {
+        'VTT' || 'X-MP4-VTT' => 'VTT',
+        'X-SSA' => 'ASS',
+        'VOBSUB' => 'DVD',
+        'DVBSUBS' => 'DVB',
+        'X-QUICKTIME-TX3G' => 'MOV',
+        'TTML+XML' => 'TTML',
+        'CEA-608' || 'X-MP4-CEA-608' || 'CEA-708' => 'CC',
+        final rest => formatSubtitleCodec(rest.startsWith('X-') ? rest.substring(2) : rest),
+      };
+    }
     return switch (upper) {
       'SUBRIP' => 'SRT',
       'DVD_SUBTITLE' => 'DVD',

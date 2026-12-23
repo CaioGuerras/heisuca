@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../heisuca/tv/heisuca_tv_painel.dart';
+
 /// Left-aligned label above a sheet selection column.
 ///
 /// The [Align] has no `heightFactor`, so it only shrink-wraps while it sits on
@@ -12,15 +14,18 @@ class SheetColumnHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tv = PainelDoPlayerTv.em(context);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      padding: tv
+          ? const EdgeInsets.fromLTRB(PainelDoPlayerTv.margem + PainelDoPlayerTv.recuo, 6, 16, 10)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       child: Align(
         alignment: .centerLeft,
         child: Text(
           label,
-          style: Theme.of(
-            context,
-          ).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
+          style: tv
+              ? PainelDoPlayerTv.coluna(context)
+              : Theme.of(context).textTheme.titleSmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
         ),
       ),
     );

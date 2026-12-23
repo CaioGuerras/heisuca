@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../design/componentes/botao.dart';
 import '../../design/forma.dart';
@@ -15,7 +16,8 @@ import 'heisuca_tv_segurar.dart';
 
 /// Peças da TV usadas pelo Início e pela ficha do título: o mesmo botão, o mesmo cartão e a mesma escala de texto.
 ///
-/// Tudo sai dos tokens da V2 (`lib/design/`): foco = anel + escala, sem onda nem cor escrita à mão. O tema é o
+/// Tudo sai dos tokens da V2 (`lib/design/`), sem onda nem cor escrita à mão. Foco: imagem ganha anel e escala;
+/// texto (botão, tecla, linha) inverte e não se mexe. O tema é o
 /// escuro da TV, que quem monta a tela aplica (`TrilhoDaTv.escuroDaTv`).
 
 /// Texto da TV: cada papel do [Tipo] do celular, visto a 3 m, na tela de referência de 1920.
@@ -53,10 +55,21 @@ double medirLinhaTv(BuildContext context, TextStyle estilo) {
   return altura;
 }
 
-/// Botão em pílula da TV: neutro, o principal em destaque; foco = anel + escala.
+/// Fundo de botão sem foco: um véu claro sobre a arte. O branco cheio pertence só a quem está em foco.
+Color fundoDeBotaoTv(TemaHeisuca tema, {required bool foco, bool discreto = false}) =>
+    foco ? tema.botaoFundo : tema.texto.withValues(alpha: discreto ? 0.08 : 0.16);
+
+/// Letra dos botões da TV, com ou sem ícone.
+TextStyle letraDeBotaoTv(TemaHeisuca tema, {required bool foco}) => Tipo.pequeno(
+  tema,
+).copyWith(fontSize: 24, height: 32 / 24, fontWeight: FontWeight.w600, color: foco ? tema.botaoTexto : tema.texto);
+
+/// Botão em pílula da TV, no desenho do app da Samsung: em foco inverte (fundo branco, letra escura), sem crescer
+/// e sem anel. Assim há um só branco na tela e o botão não sai da margem nem encosta no vizinho.
 ///
-/// [selecionado] marca um estado ligado ("Já vi", "Minha lista", a temporada aberta) com o ícone cheio no acento.
-/// [compacto] serve para fileiras de escolha (temporadas): mais baixo e sem largura mínima.
+/// [principal] tem o ícone cheio. [selecionado] marca um estado ligado ("Já vi", "Minha lista", a temporada
+/// aberta) com o ícone cheio no acento.
+/// [compacto] serve para fileiras de escolha (temporadas): mais baixo, e o fundo só acende no escolhido.
 class BotaoTv extends StatefulWidget {
   const BotaoTv({
     super.key,
@@ -88,10 +101,8 @@ class BotaoTv extends StatefulWidget {
 
   /// Altura do botão [compacto] (sem ícone maior que a letra), para quem monta uma fileira de pílulas que rola:
   /// o mínimo de toque ou a linha do texto com a letra do aparelho, o que for maior.
-  static double alturaCompacta(BuildContext context, TemaHeisuca tema) => max(
-    _alturaMinimaCompacta,
-    medirLinhaTv(context, tvTexto(Tipo.pequeno(tema)).copyWith(fontWeight: FontWeight.w600)),
-  );
+  static double alturaCompacta(BuildContext context, TemaHeisuca tema) =>
+      max(_alturaMinimaCompacta, medirLinhaTv(context, letraDeBotaoTv(tema, foco: false)));
 
   static const double _alturaMinimaCompacta = Forma.toqueMinimo + Forma.espaco2;
 
@@ -105,10 +116,10 @@ class _BotaoTvState extends State<BotaoTv> {
   @override
   Widget build(BuildContext context) {
     final tema = TemaHeisuca.de(context);
-    final tinta = widget.principal ? tema.botaoTexto : tema.texto;
+    final letra = letraDeBotaoTv(tema, foco: _foco);
     final icone = widget.icone;
-    // Tizen 0.4.7: pílula 19, botão principal 22.
-    final estilo = widget.compacto ? tvTexto(Tipo.pequeno(tema)) : tvTexto(Tipo.texto(tema));
+    // O triângulo do play ocupa menos da metade do quadro do ícone: maior, e com a folga descontada da margem.
+    final play = icone == Symbols.play_arrow_rounded && !widget.compacto;
     final ativo = widget.aoTocar != null;
     return Semantics(
       button: true,
@@ -120,10 +131,12 @@ class _BotaoTvState extends State<BotaoTv> {
       child: FocusableActionDetector(
         focusNode: widget.focusNode,
         autofocus: widget.autofocus,
+        // O foco de verdade, e não o realce: antes da primeira tecla o Android está em modo de toque, e o botão
+        // que nasce com o foco ficaria apagado.
         onFocusChange: (focado) {
+          setState(() => _foco = focado);
           if (focado) widget.aoFocar?.call();
         },
-        onShowFocusHighlight: (v) => setState(() => _foco = v),
         actions: {
           ActivateIntent: CallbackAction<ActivateIntent>(
             onInvoke: (_) {
@@ -135,54 +148,196 @@ class _BotaoTvState extends State<BotaoTv> {
         child: ExcludeSemantics(
           child: GestureDetector(
             onTap: widget.aoTocar,
-            child: AnimatedScale(
-              scale: _foco ? HeisucaBase.focoEscalaTv : 1,
+            child: AnimatedContainer(
               duration: Movimento.tempo(context, Movimento.toque),
               curve: Movimento.entra,
-              child: AnimatedContainer(
-                duration: Movimento.tempo(context, Movimento.toque),
-                curve: Movimento.entra,
-                constraints: widget.compacto
-                    ? const BoxConstraints(minHeight: BotaoTv._alturaMinimaCompacta)
-                    : const BoxConstraints(minHeight: 64, minWidth: 200),
-                padding: EdgeInsets.symmetric(horizontal: widget.compacto ? Forma.espaco6 : HeisucaBase.espaco8),
-                decoration: ShapeDecoration(
-                  shape: Forma.pilula(
-                    lado: _foco ? BorderSide(color: tema.foco, width: Forma.anelDeFoco) : BorderSide.none,
-                  ),
-                  color: widget.principal ? tema.botaoFundo : tema.superficie2,
+              constraints: BoxConstraints(minHeight: widget.compacto ? BotaoTv._alturaMinimaCompacta : 60),
+              padding: widget.compacto
+                  ? const EdgeInsets.symmetric(horizontal: Forma.espaco6)
+                  : EdgeInsets.only(left: play ? 18 : 28, right: 28),
+              decoration: ShapeDecoration(
+                shape: Forma.pilula(),
+                color: fundoDeBotaoTv(
+                  tema,
+                  foco: _foco,
+                  discreto: widget.compacto && !widget.selecionado && !widget.principal,
                 ),
-                child: AnimatedOpacity(
-                  opacity: ativo ? 1 : 0.5,
-                  duration: Movimento.tempo(context, Movimento.troca),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      if (icone != null) ...[
-                        Icon(
-                          icone,
-                          size: widget.compacto ? 28 : 36,
-                          fill: widget.selecionado ? 1 : 0,
-                          color: widget.selecionado && !widget.principal ? tema.acento : tinta,
-                        ),
-                        const SizedBox(width: Forma.espaco3),
-                      ],
-                      Text(
-                        widget.rotulo,
-                        style: estilo.copyWith(
-                          color: tinta,
-                          fontWeight: widget.selecionado || !widget.compacto ? FontWeight.w600 : FontWeight.w500,
-                        ),
+              ),
+              child: AnimatedOpacity(
+                opacity: ativo ? 1 : 0.5,
+                duration: Movimento.tempo(context, Movimento.troca),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icone != null) ...[
+                      Icon(
+                        icone,
+                        size: play ? 36 : 28,
+                        fill: widget.selecionado || widget.principal ? 1 : 0,
+                        color: widget.selecionado && !_foco ? tema.acento : letra.color,
                       ),
+                      SizedBox(width: play ? 6 : Forma.espaco3),
                     ],
-                  ),
+                    Text(widget.rotulo, style: letra),
+                  ],
                 ),
               ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Botão só de ícone, ao lado do principal. Em foco fica branco e mostra o nome embaixo, sem empurrar ninguém.
+class BotaoRedondoTv extends StatefulWidget {
+  const BotaoRedondoTv({
+    super.key,
+    required this.rotulo,
+    required this.icone,
+    this.aoTocar,
+    this.focusNode,
+    this.aoFocar,
+    this.selecionado = false,
+  });
+
+  final String rotulo;
+  final IconData icone;
+  final VoidCallback? aoTocar;
+  final FocusNode? focusNode;
+  final VoidCallback? aoFocar;
+
+  /// Estado ligado (na lista, já visto): ícone cheio no acento.
+  final bool selecionado;
+
+  static const double lado = 60;
+
+  /// Do alto do botão até o nome, e a altura de uma linha dele: quem monta a tela reserva este espaço.
+  static const double _ateONome = 72;
+
+  @override
+  State<BotaoRedondoTv> createState() => _BotaoRedondoTvState();
+}
+
+class _BotaoRedondoTvState extends State<BotaoRedondoTv> {
+  bool _foco = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = TemaHeisuca.de(context);
+    final letra = letraDeBotaoTv(tema, foco: _foco);
+    final ativo = widget.aoTocar != null;
+    return Semantics(
+      container: true,
+      button: true,
+      enabled: ativo,
+      selected: widget.selecionado,
+      label: widget.rotulo,
+      onTap: widget.aoTocar,
+      child: FocusableActionDetector(
+        focusNode: widget.focusNode,
+        onFocusChange: (focado) {
+          setState(() => _foco = focado);
+          if (focado) widget.aoFocar?.call();
+        },
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              widget.aoTocar?.call();
+              return null;
+            },
+          ),
+        },
+        child: ExcludeSemantics(
+          child: GestureDetector(
+            onTap: widget.aoTocar,
+            child: SizedBox.square(
+              dimension: BotaoRedondoTv.lado,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(
+                    child: AnimatedContainer(
+                      duration: Movimento.tempo(context, Movimento.toque),
+                      curve: Movimento.entra,
+                      decoration: ShapeDecoration(
+                        shape: const CircleBorder(),
+                        color: fundoDeBotaoTv(tema, foco: _foco),
+                      ),
+                      child: Icon(
+                        widget.icone,
+                        size: 28,
+                        fill: widget.selecionado ? 1 : 0,
+                        color: widget.selecionado && !_foco ? tema.acento : letra.color,
+                      ),
+                    ),
+                  ),
+                  if (_foco)
+                    Positioned(
+                      top: BotaoRedondoTv._ateONome,
+                      left: -200,
+                      right: -200,
+                      child: Center(
+                        child: Text(widget.rotulo, maxLines: 1, style: letra.copyWith(color: tema.texto)),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Uma linha de dados da obra (ano, duração, idade, gêneros), com a idade na caixinha.
+class LinhaDeDadosTv extends StatelessWidget {
+  const LinhaDeDadosTv({super.key, this.antes = const [], this.idade, this.depois = const [], required this.estilo});
+
+  final List<String?> antes;
+  final String? idade;
+  final List<String?> depois;
+  final TextStyle estilo;
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = TemaHeisuca.de(context);
+    final partes = <InlineSpan>[
+      for (final texto in antes)
+        if (texto != null && texto.isNotEmpty) TextSpan(text: texto),
+      if (idade case final idade? when idade.isNotEmpty)
+        WidgetSpan(
+          alignment: PlaceholderAlignment.middle,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            decoration: BoxDecoration(
+              border: Border.all(color: tema.texto.withValues(alpha: 0.3)),
+              borderRadius: BorderRadius.circular(Forma.raioPequeno),
+            ),
+            // O Text de fora já escala a caixinha inteira com a letra do aparelho.
+            child: Text(
+              // O prefixo do país não diz nada a quem escolhe o que ver: "BR-14" vira "14".
+              idade.replaceFirst(RegExp('^BR-'), ''),
+              textScaler: TextScaler.noScaling,
+              style: estilo.copyWith(fontWeight: FontWeight.w500, height: 1.2),
+            ),
+          ),
+        ),
+      for (final texto in depois)
+        if (texto != null && texto.isNotEmpty) TextSpan(text: texto),
+    ];
+    return Text.rich(
+      TextSpan(
+        children: [
+          for (final (i, parte) in partes.indexed) ...[if (i > 0) const TextSpan(text: ' · '), parte],
+        ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: estilo,
     );
   }
 }

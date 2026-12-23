@@ -11,6 +11,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../heisuca/tv/heisuca_tv_area_segura.dart';
 import '../services/settings_service.dart';
 import '../widgets/app_icon.dart';
 import 'cgflix_palette.dart';
@@ -385,48 +386,53 @@ class CgflixDicasScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Dicas do Heisuca')),
-      body: SafeArea(
-        top: false,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
-          children: [
-            for (final dica in CgflixDica.values)
-              ListTile(
-                key: ValueKey('cgflix-dicas-${dica.name}'),
-                minTileHeight: 56,
-                leading: AppIcon(dica.icone, fill: 0, size: 24),
-                title: Text(dica.titulo),
-                subtitle: Text(dica.resumo),
-                trailing: const AppIcon(Symbols.help_rounded, fill: 0),
-                onTap: () => showCgflixDica(context, dica),
-              ),
-            const Divider(height: 24),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: OutlinedButton.icon(
-                key: const ValueKey('cgflix-dicas-rever-player'),
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                icon: const AppIcon(Symbols.replay_rounded, fill: 0),
-                label: const Text('Ver de novo a dica dos gestos'),
-                onPressed: () async {
-                  await cgflixReverDicaPlayer();
-                  if (!context.mounted) return;
-                  ScaffoldMessenger.maybeOf(
-                    context,
-                  )?.showSnackBar(const SnackBar(content: Text('Pronto. A dica aparece no próximo vídeo.')));
-                },
-              ),
+    return ColoredBox(
+      color: theme.scaffoldBackgroundColor,
+      child: HeisucaMargemSeNaTv(
+        child: Scaffold(
+          appBar: AppBar(title: const Text('Dicas do Heisuca')),
+          body: SafeArea(
+            top: false,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(0, 8, 0, 24),
+              children: [
+                for (final dica in CgflixDica.values)
+                  ListTile(
+                    key: ValueKey('cgflix-dicas-${dica.name}'),
+                    minTileHeight: 56,
+                    leading: AppIcon(dica.icone, fill: 0, size: 24),
+                    title: Text(dica.titulo),
+                    subtitle: Text(dica.resumo),
+                    trailing: const AppIcon(Symbols.help_rounded, fill: 0),
+                    onTap: () => showCgflixDica(context, dica),
+                  ),
+                const Divider(height: 24),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: OutlinedButton.icon(
+                    key: const ValueKey('cgflix-dicas-rever-player'),
+                    style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+                    icon: const AppIcon(Symbols.replay_rounded, fill: 0),
+                    label: const Text('Ver de novo a dica dos gestos'),
+                    onPressed: () async {
+                      await cgflixReverDicaPlayer();
+                      if (!context.mounted) return;
+                      ScaffoldMessenger.maybeOf(
+                        context,
+                      )?.showSnackBar(const SnackBar(content: Text('Pronto. A dica aparece no próximo vídeo.')));
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Text(
+                    'A dica dos gestos aparece uma vez, na primeira vez que você abre um vídeo.',
+                    style: theme.textTheme.bodySmall?.copyWith(color: context.cgflix.textMuted),
+                  ),
+                ),
+              ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(
-                'A dica dos gestos aparece uma vez, na primeira vez que você abre um vídeo.',
-                style: theme.textTheme.bodySmall?.copyWith(color: context.cgflix.textMuted),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );

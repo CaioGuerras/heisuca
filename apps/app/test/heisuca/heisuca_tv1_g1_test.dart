@@ -396,8 +396,9 @@ void main() {
       expect(find.text('Sousou no Frieren'), findsOneWidget);
       expect(find.text('Temporada 1'), findsOneWidget);
       expect(find.text('Temporada 2'), findsOneWidget);
-      expect(find.text('Favoritar'), findsOneWidget);
-      expect(find.text('Já vi'), findsOneWidget);
+      // O nome do botão redondo só aparece com ele em foco; o leitor de tela ouve sempre.
+      expect(find.bySemanticsLabel('Favoritar'), findsOneWidget);
+      expect(find.bySemanticsLabel('Já vi'), findsOneWidget);
       // Sem arte, o cartão repete o título no centro: o rótulo aparece na arte e embaixo dela.
       expect(find.textContaining('O Fim da Jornada'), findsWidgets);
       // Os textos inventados da ficha antiga não voltam.
@@ -479,7 +480,7 @@ void main() {
       expect(confirmationShown, true);
     });
 
-    testWidgets('G1.5 Ajustes na TV: nove itens, incluindo tema e desempenho; Sair acessível pelo D-pad', (
+    testWidgets('G1.5 Ajustes na TV: dez itens, incluindo tema, desempenho e diagnóstico; Sair acessível pelo D-pad', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1920, 1080));
@@ -494,8 +495,9 @@ void main() {
       expect(find.text('Tamanho da legenda'), findsOneWidget);
       expect(find.text('Ainda está aí?'), findsOneWidget);
       expect(find.text('Desempenho na tela'), findsOneWidget);
+      expect(find.text('Enviar diagnóstico'), findsOneWidget);
       expect(find.text('Tema'), findsOneWidget);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 9; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
       }

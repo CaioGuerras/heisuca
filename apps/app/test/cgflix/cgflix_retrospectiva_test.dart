@@ -99,7 +99,7 @@ void main() {
     expect(CgflixRetroTexto.data('2026-07-12'), '12/07');
   });
 
-  for (final variante in CgflixThemeVariant.values) {
+  for (final variante in CgflixThemeVariant.doCelular) {
     final nome = variante.name;
 
     testWidgets('$nome: retrospectiva com dados', (tester) async {

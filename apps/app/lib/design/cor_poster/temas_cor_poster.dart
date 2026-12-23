@@ -1,9 +1,11 @@
+import '../../heisuca/theme/temas/tema_glicinia.dart';
 import '../../heisuca/theme/temas/tema_hisui.dart';
+import '../../heisuca/theme/temas/tema_oled.dart';
 import '../../heisuca/theme/temas/tema_shikkoku.dart';
 import '../../heisuca/theme/temas/tema_sumi.dart';
 import 'paleta_poster.dart';
 
-/// Os três temas do Heisuca, lidos dos tokens gerados (nenhum hex à mão aqui).
+/// Os temas do Heisuca, lidos dos tokens gerados (nenhum hex à mão aqui).
 abstract final class TemasCorPoster {
   static final shikkoku = PapelDoTema(
     nome: 'shikkoku',
@@ -32,8 +34,30 @@ abstract final class TemasCorPoster {
     acento: TemaSumi.temaCorAcento.toARGB32(),
   );
 
+  static final glicinia = PapelDoTema(
+    nome: 'glicinia',
+    tinta: TintaDoTema.escura,
+    fundo: TemaGlicinia.temaCorFundo.toARGB32(),
+    texto: TemaGlicinia.temaCorTexto.toARGB32(),
+    texto2: TemaGlicinia.temaCorTexto2.toARGB32(),
+    acento: TemaGlicinia.temaCorAcento.toARGB32(),
+  );
+
+  static final oled = PapelDoTema(
+    nome: 'oled',
+    tinta: TintaDoTema.oled,
+    fundo: TemaOled.temaCorFundo.toARGB32(),
+    texto: TemaOled.temaCorTexto.toARGB32(),
+    texto2: TemaOled.temaCorTexto2.toARGB32(),
+    acento: TemaOled.temaCorAcento.toARGB32(),
+  );
+
   static final todos = <PapelDoTema>[shikkoku, hisui, sumi];
 
+  /// Os dois temas da TV.
+  static final daTv = <PapelDoTema>[glicinia, oled];
+
   /// O papel do tema pelo nome (`TemaHeisuca.nome`). Nome desconhecido cai no Shikkoku.
-  static PapelDoTema de(String nome) => todos.firstWhere((p) => p.nome == nome, orElse: () => shikkoku);
+  static PapelDoTema de(String nome) =>
+      [...todos, ...daTv].firstWhere((p) => p.nome == nome, orElse: () => shikkoku);
 }

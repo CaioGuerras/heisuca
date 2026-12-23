@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 
 import '../../cgflix/home/cgflix_actions.dart';
@@ -13,26 +14,32 @@ import '../../design/forma.dart';
 import '../../design/movimento.dart';
 import '../../design/tema.dart';
 import '../../design/tipo.dart';
-import '../../features/inicio/ligacao.dart' show juntar, notaDe, progressoDe, restam;
 import '../../features/navegacao_tv/trilho_da_tv.dart';
+import '../../media/media_backend.dart';
 import '../../media/media_item.dart';
+import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../mixins/refreshable.dart';
 import '../../mixins/tab_visibility_aware.dart';
 import '../../providers/discover_provider.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../services/fluidez_da_tela.dart';
 import '../../services/jellyfin_client.dart';
 import '../../services/plex_client.dart';
+import '../../utils/duracao_da_obra.dart';
 import '../../utils/media_image_helper.dart';
 import '../../utils/video_player_navigation.dart';
 import '../../widgets/optimized_media_image.dart';
+import '../heisuca_logo.dart';
 import '../heisuca_plex_home_repository.dart';
+import '../heisuca_state_store.dart';
 import '../heisuca_title_logo.dart';
 import '../kids/heisuca_kids_flow.dart';
 import '../theme/heisuca_base.dart';
 import 'heisuca_tv_area_segura.dart';
 import 'heisuca_tv_canvas.dart';
 import 'heisuca_tv_header.dart';
+import 'heisuca_tv_inicio_fileiras.dart';
 import 'heisuca_tv_menu.dart';
 import 'heisuca_tv_pecas.dart';
 import 'heisuca_tv_playback_warmup.dart';
@@ -44,12 +51,16 @@ import 'heisuca_tv_title_screen.dart';
 /// troca a arte de fundo a cada cartão e engasga.
 const Duration _focoParado = Duration(milliseconds: 120);
 
-/// Início do Heisuca na TV, no desenho do app de Windows: arte do título em tela cheia, logo, dados reais do acervo,
-/// [Assistir] e [Detalhes], "Continuar assistindo" na primeira tela e as fileiras ao descer.
+/// Onde o foco está: nos botões do alto, em "Continuar assistindo" ou nas fileiras do acervo.
+enum _Zona { botoes, continuar, acervo }
+
+/// Início do Heisuca na TV, no mesmo desenho do app da Samsung: em cima, a obra em foco (logo, dados e sinopse);
+/// embaixo, uma fileira inteira já à vista e a próxima despontando.
 ///
 /// - Os dados vêm do mesmo repositório do Início do celular (cache primeiro, rede depois); nada é inventado na tela.
-/// - A arte de fundo segue o cartão em foco; ao descer para as fileiras, um véu escurece o fundo.
-/// - ← na borda esquerda abre o menu; o avatar também.
+/// - A arte de fundo e o texto do alto seguem o cartão em foco.
+/// - Com o foco nas fileiras, os botões dão lugar à dica do controle.
+/// - ← no primeiro cartão ou no primeiro botão abre o menu; o avatar também.
 /// - Tudo dentro da margem segura da TV (5 % de cada lado).
 class HeisucaTvHomeScreen extends StatefulWidget {
   const HeisucaTvHomeScreen({
@@ -73,16 +84,17 @@ class HeisucaTvHomeScreen extends StatefulWidget {
 class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
     with WidgetsBindingObserver, Refreshable, FullRefreshable, FocusableTab, TabVisibilityAware {
   final FocusNode heroPlayFocusNode = FocusNode(debugLabel: 'heisuca-tv-hero-play');
+  final FocusNode heroListaFocusNode = FocusNode(debugLabel: 'heisuca-tv-hero-lista');
   final FocusNode heroDetailsFocusNode = FocusNode(debugLabel: 'heisuca-tv-hero-details');
   final FocusNode avatarFocusNode = FocusNode(debugLabel: 'heisuca-tv-avatar');
 
   final _rolagem = ScrollController();
 
-  /// Item cuja arte está no fundo; `null` = o destaque.
+  /// Obra mostrada no alto e no fundo; `null` = o destaque.
   final _itemEmFoco = ValueNotifier<MediaItem?>(null);
 
-  /// A tela desceu para as fileiras: o fundo ganha o véu.
-  final _rolado = ValueNotifier<bool>(false);
+  final _fileiras = FileirasDoInicio();
+  final _zona = ValueNotifier<_Zona>(_Zona.botoes);
 
   DiscoverProvider? _discover;
   MultiServerProvider? _servidores;
@@ -96,14 +108,24 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
 
   bool get _fixo => widget.heroItem != null;
 
-  /// O foco está no topo da tela (Assistir, Detalhes ou avatar): o voltar da tela principal sai do app daqui.
-  bool get isAtHeroDestaque => heroPlayFocusNode.hasFocus || heroDetailsFocusNode.hasFocus || avatarFocusNode.hasFocus;
+  List<FocusNode> get _nosDoTopo => [heroPlayFocusNode, heroListaFocusNode, heroDetailsFocusNode, avatarFocusNode];
+
+  /// O foco está no topo da tela: o voltar da tela principal sai do app daqui.
+  bool get isAtHeroDestaque => _nosDoTopo.any((no) => no.hasFocus);
+
+  /// Quem tem algo pela metade abre o app em cima dele; sem isso, vale o destaque do acervo.
+  MediaItem? get _destaqueInicial => _fixo ? widget.heroItem : (_continuar.firstOrNull ?? _destaque);
+
+  MediaItem? get _itemAtual => _itemEmFoco.value ?? _destaqueInicial;
 
   @override
   void initState() {
     super.initState();
+    FluidezDaTela.instance.ligar();
     WidgetsBinding.instance.addObserver(this);
-    _rolagem.addListener(_rolou);
+    for (final no in _nosDoTopo) {
+      no.addListener(_focouNoTopo);
+    }
     _destaque = widget.heroItem;
     if (_fixo) return;
     _discover = context.read<DiscoverProvider?>();
@@ -129,25 +151,26 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
     _assinaturaDoDestaque?.cancel();
     _repositorio?.dispose();
     _esperaDoFoco?.cancel();
-    _rolagem
-      ..removeListener(_rolou)
-      ..dispose();
+    _rolagem.dispose();
     _itemEmFoco.dispose();
-    _rolado.dispose();
-    heroPlayFocusNode.dispose();
-    heroDetailsFocusNode.dispose();
-    avatarFocusNode.dispose();
+    _zona.dispose();
+    for (final no in _nosDoTopo) {
+      no.dispose();
+    }
     super.dispose();
   }
 
   void _mudou() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    // Voltou do player: a obra mostrada ganha o progresso novo.
+    final chave = _itemEmFoco.value?.globalKey;
+    final novo = chave == null ? null : _continuar.where((item) => item.globalKey == chave).firstOrNull;
+    if (novo != null) _itemEmFoco.value = novo;
+    setState(() {});
   }
 
-  void _rolou() {
-    if (!_rolagem.hasClients) return;
-    // Passou do meio da primeira tela: as fileiras estão à vista.
-    _rolado.value = _rolagem.offset > 200;
+  void _focouNoTopo() {
+    if (isAtHeroDestaque) _zona.value = _Zona.botoes;
   }
 
   /// Mesma escolha de fonte do Início do celular (`LigacaoDoInicio`): o servidor de navegação abre o repositório;
@@ -227,8 +250,7 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
   @override
   void focusActiveTabIfReady() {
     if (!mounted) return;
-    final dentro = [heroPlayFocusNode, heroDetailsFocusNode, avatarFocusNode];
-    if (dentro.any((no) => no.hasFocus)) return;
+    if (isAtHeroDestaque) return;
     final primario = FocusManager.instance.primaryFocus?.context;
     if (primario != null && primario.findAncestorStateOfType<HeisucaTvHomeScreenState>() == this) return;
     heroPlayFocusNode.requestFocus();
@@ -243,6 +265,7 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
 
   /// Volta ao topo e devolve o foco ao [Assistir] (voltar do controle, item "Início" do menu).
   void scrollToDestaqueAndFocus() {
+    _esperaDoFoco?.cancel();
     _subirAoTopo();
     _itemEmFoco.value = null;
     heroPlayFocusNode.requestFocus();
@@ -262,12 +285,54 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
     unawaited(HeisucaTvMenu.show(context, onSelectDestination: (destino) => widget.onSelectDestination?.call(destino)));
   }
 
-  /// ← na borda esquerda: se não há nada à esquerda do foco, abre o menu (como no app de Windows).
+  /// O caminho do controle: botões em cima, uma fileira por vez embaixo, cada uma na coluna em que a pessoa parou.
   KeyEventResult _teclou(FocusNode _, KeyEvent evento) {
-    if (evento is! KeyDownEvent || evento.logicalKey != LogicalKeyboardKey.arrowLeft) return KeyEventResult.ignored;
-    final foco = FocusManager.instance.primaryFocus;
-    if (foco == null) return KeyEventResult.ignored;
-    if (!foco.focusInDirection(TraversalDirection.left)) _abrirMenu();
+    if (evento is KeyUpEvent) return KeyEventResult.ignored;
+    final tecla = evento.logicalKey;
+    final primeira = evento is KeyDownEvent;
+    final fileira = _fileiras.comFoco;
+    if (tecla == LogicalKeyboardKey.mediaPlayPause || tecla == LogicalKeyboardKey.mediaPlay) {
+      final item = fileira?.itemEmFoco ?? _itemAtual;
+      if (!primeira || item == null) return KeyEventResult.ignored;
+      unawaited(_assistir(item));
+      return KeyEventResult.handled;
+    }
+    final esquerda = tecla == LogicalKeyboardKey.arrowLeft;
+    final direita = tecla == LogicalKeyboardKey.arrowRight;
+    final cima = tecla == LogicalKeyboardKey.arrowUp;
+    final baixo = tecla == LogicalKeyboardKey.arrowDown;
+    if (!esquerda && !direita && !cima && !baixo) return KeyEventResult.ignored;
+
+    if (fileira != null) {
+      if (direita) fileira.mover(1);
+      // Segurar ← para no primeiro cartão; o menu só abre num toque novo.
+      if (esquerda && !fileira.mover(-1) && primeira) _abrirMenu();
+      if (baixo) _fileiras.vizinha(fileira, 1)?.focar();
+      if (cima) {
+        final acima = _fileiras.vizinha(fileira, -1);
+        acima == null ? _subirAosBotoes(fileira.itemEmFoco) : acima.focar();
+      }
+      return KeyEventResult.handled;
+    }
+
+    if (avatarFocusNode.hasFocus) {
+      if (esquerda && primeira) _abrirMenu();
+      if (baixo) heroPlayFocusNode.requestFocus();
+      return KeyEventResult.handled;
+    }
+
+    final botoes = [
+      heroPlayFocusNode,
+      heroListaFocusNode,
+      heroDetailsFocusNode,
+    ].where((no) => no.context?.mounted ?? false).toList();
+    final i = botoes.indexWhere((no) => no.hasFocus);
+    if (i < 0) return KeyEventResult.ignored;
+    if (direita && i + 1 < botoes.length) botoes[i + 1].requestFocus();
+    if (esquerda && i > 0) botoes[i - 1].requestFocus();
+    if (esquerda && i == 0 && primeira) _abrirMenu();
+    if (cima) avatarFocusNode.requestFocus();
+    if (baixo) _fileiras.emOrdem.firstOrNull?.focar();
     return KeyEventResult.handled;
   }
 
@@ -285,16 +350,19 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
     unawaited(HeisucaTvTitleScreen.show(context, item));
   }
 
-  /// Foco num cartão da primeira tela (Continuar): a arte do fundo segue o cartão.
-  void _focouNoTopo(MediaItem? item) {
-    _subirAoTopo();
-    _esperaDoFoco?.cancel();
-    if (item == null) {
-      _itemEmFoco.value = null;
-      return;
-    }
+  /// Foco num cartão: a obra do alto e a arte do fundo seguem o cartão, depois de ele parar.
+  void _focouItem(MediaItem item, _Zona zona) {
+    _zona.value = zona;
     HeisucaTvPlaybackWarmup.onCardFocused(context, item);
+    _esperaDoFoco?.cancel();
     _esperaDoFoco = Timer(_focoParado, () => _itemEmFoco.value = item);
+  }
+
+  /// ↑ da primeira fileira: os botões passam a valer para o cartão de onde a pessoa saiu.
+  void _subirAosBotoes(MediaItem? item) {
+    _esperaDoFoco?.cancel();
+    if (item != null) _itemEmFoco.value = item;
+    heroPlayFocusNode.requestFocus();
   }
 
   // ── Tela ─────────────────────────────────────────────────────────────────────────────────
@@ -320,8 +388,8 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                _Fundo(itemEmFoco: _itemEmFoco, destaque: _destaque, rolado: _rolado),
-                Builder(builder: (context) => _conteudo(context, tema, kids)),
+                _Fundo(itemEmFoco: _itemEmFoco, destaque: _destaqueInicial),
+                LayoutBuilder(builder: (context, limites) => _conteudo(context, limites, tema, kids)),
               ],
             ),
           ),
@@ -330,69 +398,153 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
     );
   }
 
-  Widget _conteudo(BuildContext context, TemaHeisuca tema, bool kids) {
-    final tela = MediaQuery.sizeOf(context);
-    final margem = HeisucaTvAreaSegura.margem(tela);
-    final destaque = _destaque;
+  Widget _conteudo(BuildContext context, BoxConstraints limites, TemaHeisuca tema, bool kids) {
+    final margem = HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context));
     final repositorio = _fixo ? null : _repositorio;
     final continuar = _continuar;
-    return CustomScrollView(
-      controller: _rolagem,
-      slivers: [
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: max(tela.height, 900),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+    // Tela mais baixa que 16:9: quem encolhe é o bloco da obra, nunca a fileira.
+    final sobra = min(0.0, limites.maxHeight - 1080);
+    final topoDasFileiras = 608 + sobra;
+    return Stack(
+      children: [
+        Positioned(
+          left: margem.left,
+          top: 56,
+          width: 720,
+          height: 414 + sobra,
+          child: ValueListenableBuilder<MediaItem?>(
+            valueListenable: _itemEmFoco,
+            builder: (context, emFoco, _) {
+              final item = emFoco ?? _destaqueInicial;
+              return AnimatedSwitcher(
+                duration: Movimento.tempo(context, Movimento.toque),
+                layoutBuilder: (atual, anteriores) => Stack(fit: StackFit.expand, children: [...anteriores, ?atual]),
+                child: item == null
+                    ? const SizedBox.expand(key: ValueKey('sem-obra'))
+                    : _Informacao(key: ValueKey('obra:${item.globalKey}'), item: item, tema: tema),
+              );
+            },
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          top: 0,
+          child: HeisucaTvHeader(
+            showLogo: false,
+            padding: EdgeInsets.only(left: margem.left, top: margem.top),
+            focusNode: avatarFocusNode,
+            onOpenMenu: _abrirMenu,
+          ),
+        ),
+        Positioned(
+          right: margem.right,
+          top: 56,
+          child: _Marca(key: const Key('heisuca-tv-marca'), tema: tema),
+        ),
+        Positioned(
+          left: margem.left,
+          right: margem.right,
+          top: 490 + sobra,
+          height: 60,
+          child: ValueListenableBuilder<_Zona>(
+            valueListenable: _zona,
+            builder: (context, zona, botoes) => Stack(
+              fit: StackFit.expand,
               children: [
-                HeisucaTvHeader(
-                  padding: EdgeInsets.only(left: margem.left, top: margem.top),
-                  focusNode: avatarFocusNode,
-                  onOpenMenu: _abrirMenu,
+                if (zona != _Zona.botoes) _Dica(continuar: zona == _Zona.continuar, tema: tema),
+                AnimatedOpacity(
+                  opacity: zona == _Zona.botoes ? 1 : 0,
+                  duration: Movimento.tempo(context, Movimento.toque),
+                  child: botoes,
                 ),
-                const Spacer(),
-                Padding(
-                  padding: EdgeInsets.only(left: margem.left, right: margem.right),
-                  child: destaque == null
-                      ? const SizedBox(height: 360)
-                      : _Destaque(
-                          item: destaque,
-                          tema: tema,
-                          assistir: heroPlayFocusNode,
-                          detalhes: heroDetailsFocusNode,
-                          aoAssistir: () => unawaited(_assistir(destaque)),
-                          aoDetalhes: () => _abrirFicha(destaque),
-                          aoFocar: () {
-                            _focouNoTopo(null);
-                            HeisucaTvPlaybackWarmup.onCardFocused(context, destaque);
-                          },
-                        ),
-                ),
-                const SizedBox(height: HeisucaBase.espaco8),
-                _Continuar(
-                  key: const Key('heisuca-tv-continue-row'),
-                  itens: continuar,
-                  tema: tema,
-                  margem: margem.left,
-                  aoAssistir: (item) => unawaited(_assistir(item)),
-                  aoFocar: _focouNoTopo,
-                ),
-                SizedBox(height: margem.bottom),
               ],
+            ),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_itemEmFoco, HeisucaStateStore.instance]),
+              builder: (context, _) => _botoes(_itemAtual, tema),
             ),
           ),
         ),
-        if (repositorio != null)
-          SliverToBoxAdapter(
-            child: _Fileiras(
-              key: ValueKey('fileiras:${repositorio.client.serverId.value}:$_geracao:$kids'),
-              repositorio: repositorio,
-              kids: kids,
-              aoAbrir: _abrirFicha,
-              aoFocar: (item) => _itemEmFoco.value = item,
+        Positioned(
+          left: 0,
+          right: 0,
+          top: topoDasFileiras,
+          bottom: 0,
+          child: ClipRect(
+            child: SingleChildScrollView(
+              controller: _rolagem,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (continuar.isNotEmpty)
+                    HeisucaTvMediaRow(
+                      key: const Key('heisuca-tv-continue-row'),
+                      title: 'Continuar assistindo',
+                      items: continuar,
+                      registro: _fileiras,
+                      onItemTap: (item) => unawaited(_assistir(item)),
+                      onItemHold: _abrirFicha,
+                      aoFocarItem: (item) => _focouItem(item, _Zona.continuar),
+                    ),
+                  if (repositorio != null)
+                    _Fileiras(
+                      key: ValueKey('fileiras:${repositorio.client.serverId.value}:$_geracao:$kids'),
+                      repositorio: repositorio,
+                      kids: kids,
+                      registro: _fileiras,
+                      aoAbrir: _abrirFicha,
+                      aoAssistir: (item) => unawaited(_assistir(item)),
+                      aoFocar: (item) => _focouItem(item, _Zona.acervo),
+                    ),
+                  // A última fileira também para no topo da janela.
+                  SizedBox(
+                    height: max(0, limites.maxHeight - topoDasFileiras - HeisucaTvMediaRow.altura(context, tema)),
+                  ),
+                ],
+              ),
             ),
           ),
-        SliverToBoxAdapter(child: SizedBox(height: margem.bottom)),
+        ),
+      ],
+    );
+  }
+
+  Widget _botoes(MediaItem? item, TemaHeisuca tema) {
+    final plex = item?.backend == MediaBackend.plex;
+    // A lista do Plex só aceita filme e série; no Jellyfin, todo título pode ser favorito.
+    final temLista = item != null && (!plex || item.kind == MediaKind.movie || item.kind == MediaKind.show);
+    final naLista = item != null && HeisucaStateStore.instance.isFavorite(item);
+    return Row(
+      children: [
+        BotaoTv(
+          key: const Key('heisuca-tv-hero-play'),
+          rotulo: (item?.viewOffsetMs ?? 0) > 0 ? 'Continuar' : 'Assistir',
+          icone: Symbols.play_arrow_rounded,
+          principal: true,
+          autofocus: true,
+          focusNode: heroPlayFocusNode,
+          aoTocar: item == null ? null : () => unawaited(_assistir(item)),
+        ),
+        if (temLista) ...[
+          const SizedBox(width: 14),
+          BotaoRedondoTv(
+            key: const Key('heisuca-tv-hero-lista'),
+            rotulo: plex ? (naLista ? 'Na minha lista' : 'Minha lista') : (naLista ? 'Favorito' : 'Favoritar'),
+            icone: plex ? Symbols.bookmark_rounded : Symbols.favorite_rounded,
+            selecionado: naLista,
+            focusNode: heroListaFocusNode,
+            aoTocar: () => unawaited(HeisucaStateStore.instance.toggleFavorite(context, item)),
+          ),
+        ],
+        const SizedBox(width: 14),
+        BotaoRedondoTv(
+          key: const Key('heisuca-tv-hero-details'),
+          rotulo: 'Detalhes',
+          icone: Symbols.info_rounded,
+          focusNode: heroDetailsFocusNode,
+          aoTocar: item == null ? null : () => _abrirFicha(item),
+        ),
       ],
     );
   }
@@ -400,11 +552,10 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
 
 /// Arte de fundo em tela cheia: a do cartão em foco ou a do destaque, com degradê para o texto ficar legível.
 class _Fundo extends StatelessWidget {
-  const _Fundo({required this.itemEmFoco, required this.destaque, required this.rolado});
+  const _Fundo({required this.itemEmFoco, required this.destaque});
 
   final ValueListenable<MediaItem?> itemEmFoco;
   final MediaItem? destaque;
-  final ValueListenable<bool> rolado;
 
   @override
   Widget build(BuildContext context) {
@@ -426,8 +577,7 @@ class _Fundo extends StatelessWidget {
               switchOutCurve: Movimento.sai,
               // O Stack padrão do AnimatedSwitcher é solto: a arte carregada ficava no tamanho da imagem, num
               // retângulo no meio da tela. Expandido, ela sangra até as bordas, como na ficha do título.
-              layoutBuilder: (atual, anteriores) =>
-                  Stack(fit: StackFit.expand, children: [...anteriores, if (atual != null) atual]),
+              layoutBuilder: (atual, anteriores) => Stack(fit: StackFit.expand, children: [...anteriores, ?atual]),
               child: item == null || caminho == null
                   ? const SizedBox.expand(key: ValueKey('sem-arte'))
                   : OptimizedMediaImage(
@@ -441,35 +591,26 @@ class _Fundo extends StatelessWidget {
             );
           },
         ),
-        // Esquerda: o texto do destaque fica sobre o fundo, não sobre a arte.
+        // Esquerda: o texto da obra fica sobre o fundo, não sobre a arte.
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.centerLeft,
               end: Alignment.centerRight,
-              colors: [fundo.withValues(alpha: 0.92), fundo.withValues(alpha: 0.55), fundo.withValues(alpha: 0)],
-              stops: const [0, 0.42, 0.75],
+              colors: [fundo.withValues(alpha: 0.88), fundo.withValues(alpha: 0.55), fundo.withValues(alpha: 0)],
+              stops: const [0, 0.32, 0.58],
             ),
           ),
         ),
-        // Embaixo: a fileira "Continuar" fica sobre o fundo.
+        // Embaixo: as fileiras ficam sobre o fundo.
         DecoratedBox(
           decoration: BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [fundo.withValues(alpha: 0), fundo.withValues(alpha: 0.7), fundo],
-              stops: const [0.35, 0.7, 1],
+              begin: Alignment.bottomCenter,
+              end: Alignment.topCenter,
+              colors: [fundo.withValues(alpha: 0.96), fundo.withValues(alpha: 0.35), fundo.withValues(alpha: 0)],
+              stops: const [0.26, 0.5, 0.68],
             ),
-          ),
-        ),
-        ValueListenableBuilder<bool>(
-          valueListenable: rolado,
-          builder: (context, desceu, _) => AnimatedOpacity(
-            opacity: desceu ? 1 : 0,
-            duration: Movimento.tempo(context, Movimento.troca),
-            curve: Movimento.padrao,
-            child: ColoredBox(color: fundo.withValues(alpha: 0.72)),
           ),
         ),
       ],
@@ -477,159 +618,120 @@ class _Fundo extends StatelessWidget {
   }
 }
 
-/// Bloco do destaque: logo (ou título), dados reais, sinopse e os botões.
-class _Destaque extends StatelessWidget {
-  const _Destaque({
-    required this.item,
-    required this.tema,
-    required this.assistir,
-    required this.detalhes,
-    required this.aoAssistir,
-    required this.aoDetalhes,
-    required this.aoFocar,
-  });
+/// Selo e nome no alto à direita, como no app da Samsung.
+class _Marca extends StatelessWidget {
+  const _Marca({super.key, required this.tema});
+
+  final TemaHeisuca tema;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      const HeisucaLogo(height: 36, apenasSelo: true),
+      const SizedBox(width: 14),
+      ExcludeSemantics(
+        child: Text(
+          'HEISUCA',
+          textScaler: TextScaler.noScaling,
+          style: Tipo.titulo(tema).copyWith(
+            fontFamily: HeisucaBase.fonteLogotipo,
+            fontSize: 26,
+            height: 36 / 26,
+            fontWeight: FontWeight.w300,
+            fontVariations: const [FontVariation.weight(300)],
+            letterSpacing: 26 * 0.3,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+/// A obra em foco: logo (ou nome), ano, duração, classificação e gêneros, e duas linhas de sinopse.
+class _Informacao extends StatelessWidget {
+  const _Informacao({super.key, required this.item, required this.tema});
 
   final MediaItem item;
   final TemaHeisuca tema;
-  final FocusNode assistir;
-  final FocusNode detalhes;
-  final VoidCallback aoAssistir;
-  final VoidCallback aoDetalhes;
-  final VoidCallback aoFocar;
 
   @override
   Widget build(BuildContext context) {
-    final dados = juntar([_tvMetadata(item), notaDe(item.rating), ...?item.genres?.take(2)]);
-    final sinopse = item.summary?.trim();
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 1000),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HeisucaTitleLogo(
-            item: item,
-            client: cgflixClientFor(context, item),
-            width: 640,
-            height: 180,
-            fallbackWidth: 900,
-            compactFallback: true,
-            fallbackBuilder: (context) => Text(
-              item.displayTitle,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: tvTexto(Tipo.destaque(tema)),
-            ),
+    final dados = Tipo.pequeno(tema).copyWith(fontSize: 24, height: 34 / 24, color: tema.texto2);
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        HeisucaTitleLogo(
+          item: item,
+          client: cgflixClientFor(context, item),
+          width: 500,
+          height: 140,
+          fallbackWidth: 720,
+          compactFallback: true,
+          fallbackBuilder: (_) => Text(
+            nomeDaObraTv(item),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: Tipo.destaque(tema).copyWith(fontSize: 52, fontWeight: FontWeight.w700, height: 1.12),
           ),
-          if (dados != null) ...[
-            const SizedBox(height: Forma.espaco4),
-            Text(
-              dados,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: tvTexto(Tipo.pequeno(tema)).copyWith(color: tema.texto),
-            ),
-          ],
-          if (sinopse != null && sinopse.isNotEmpty) ...[
-            const SizedBox(height: Forma.espaco3),
-            Text(sinopse, maxLines: 2, overflow: TextOverflow.ellipsis, style: tvTexto(Tipo.texto(tema))),
-          ],
-          const SizedBox(height: Forma.espaco6),
-          Row(
-            children: [
-              BotaoTv(
-                key: const Key('heisuca-tv-hero-play'),
-                focusNode: assistir,
-                autofocus: true,
-                principal: true,
-                icone: Icons.play_arrow_rounded,
-                rotulo: 'Assistir',
-                aoTocar: aoAssistir,
-                aoFocar: aoFocar,
-              ),
-              const SizedBox(width: Forma.espaco4),
-              BotaoTv(
-                key: const Key('heisuca-tv-hero-details'),
-                focusNode: detalhes,
-                icone: Icons.info_outline_rounded,
-                rotulo: 'Detalhes',
-                aoTocar: aoDetalhes,
-                aoFocar: aoFocar,
-              ),
-            ],
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: Forma.espaco6),
+        LinhaDeDadosTv(
+          antes: [item.year?.toString(), if (item.kind != MediaKind.show) duracaoDe(item.durationMs)],
+          idade: item.contentRating,
+          depois: [item.genres?.take(2).join(', ')],
+          estilo: dados,
+        ),
+        const SizedBox(height: 20),
+        // Duas linhas sempre reservadas: trocar de cartão não faz o nome pular.
+        SizedBox(
+          height: max(68, 2 * medirLinhaTv(context, dados)),
+          child: Text(item.summary ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: dados),
+        ),
+        const SizedBox(height: Forma.espaco4),
+      ],
     );
   }
 }
 
-/// "Continuar assistindo": cartões 16:9 com o quanto falta e a barra de progresso. Some sem itens.
-class _Continuar extends StatelessWidget {
-  const _Continuar({
-    super.key,
-    required this.itens,
-    required this.tema,
-    required this.margem,
-    required this.aoAssistir,
-    required this.aoFocar,
-  });
+/// O que o OK faz no cartão em foco; ocupa o lugar dos botões enquanto a pessoa anda pelas fileiras.
+class _Dica extends StatelessWidget {
+  const _Dica({required this.continuar, required this.tema});
 
-  static const double _largura = 384;
-  static const double _altura = 216;
-
-  final List<MediaItem> itens;
+  final bool continuar;
   final TemaHeisuca tema;
-  final double margem;
-  final ValueChanged<MediaItem> aoAssistir;
-  final ValueChanged<MediaItem?> aoFocar;
 
   @override
   Widget build(BuildContext context) {
-    if (itens.isEmpty) return const SizedBox.shrink();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    final texto = Tipo.pequeno(tema).copyWith(fontSize: 24, height: 32 / 24);
+    Widget passo(String antes, String depois) => Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: margem),
-          child: Text('Continuar assistindo', style: tvTexto(Tipo.subtitulo(tema))),
-        ),
-        SizedBox(
-          // A arte, as duas linhas de texto medidas com a letra do aparelho e o respiro do foco em cima e embaixo.
-          height: _altura + CartaoTv.alturaDoTexto(context, tema) + 2 * Forma.espaco4,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            padding: EdgeInsets.symmetric(horizontal: margem, vertical: Forma.espaco4),
-            itemCount: itens.length,
-            separatorBuilder: (context, _) => const SizedBox(width: Forma.espaco6),
-            itemBuilder: (context, i) {
-              final item = itens[i];
-              return CartaoTv(
-                largura: _largura,
-                alturaDaArte: _altura,
-                titulo: item.grandparentTitle ?? item.displayTitle,
-                legenda: juntar([cgflixEpisodeLabel(item), restam(item.durationMs, item.viewOffsetMs)]),
-                progresso: progressoDe(item.durationMs, item.viewOffsetMs),
-                arte: (context, tamanho) => OptimizedMediaImage(
-                  client: cgflixClientFor(context, item),
-                  imagePath: cgflixWidePath(item),
-                  width: tamanho.width,
-                  height: tamanho.height,
-                  imageType: ImageType.thumb,
-                  fit: BoxFit.cover,
-                ),
-                aoTocar: () => aoAssistir(item),
-                // Só avisa quando ganha o foco; ao sair, o próximo cartão (ou o destaque) assume.
-                aoFocar: (focado) {
-                  if (focado) aoFocar(item);
-                },
-              );
-            },
+        if (antes.isNotEmpty) Text('$antes ', style: texto),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: ShapeDecoration(
+            shape: Forma.superelipse(Forma.raioPequeno),
+            color: tema.texto.withValues(alpha: 0.14),
+          ),
+          child: Text(
+            'OK',
+            style: texto.copyWith(color: tema.texto, fontWeight: FontWeight.w600),
           ),
         ),
+        const SizedBox(width: Forma.espaco3),
+        Text(depois, style: texto),
       ],
+    );
+    return ExcludeSemantics(
+      child: Row(
+        children: [
+          passo('', continuar ? 'Assistir' : 'Detalhes'),
+          const SizedBox(width: 40),
+          passo('Segure', continuar ? 'Detalhes' : 'Assistir'),
+        ],
+      ),
     );
   }
 }
@@ -643,20 +745,28 @@ class _Fileiras extends StatelessWidget {
     super.key,
     required this.repositorio,
     required this.kids,
+    required this.registro,
     required this.aoAbrir,
+    required this.aoAssistir,
     required this.aoFocar,
   });
 
   final HeisucaHomeRepository repositorio;
   final bool kids;
+  final FileirasDoInicio registro;
   final ValueChanged<MediaItem> aoAbrir;
+  final ValueChanged<MediaItem> aoAssistir;
   final ValueChanged<MediaItem> aoFocar;
 
   Widget _fileira(String titulo, CgflixRowData dados) {
     if (dados.items.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(top: HeisucaBase.espaco8),
-      child: HeisucaTvMediaRow(title: titulo, items: dados.items, onItemTap: aoAbrir, aoFocarItem: aoFocar),
+    return HeisucaTvMediaRow(
+      title: titulo,
+      items: dados.items,
+      registro: registro,
+      onItemTap: aoAbrir,
+      onItemHold: aoAssistir,
+      aoFocarItem: aoFocar,
     );
   }
 
@@ -721,194 +831,5 @@ class _TrechoState<T> extends State<_Trecho<T>> {
       if (retrato.hasError || !retrato.hasData) return const SizedBox.shrink();
       return widget.pronto(retrato.data as T);
     },
-  );
-}
-
-String _tvMetadata(MediaItem item) {
-  final parts = <String>[
-    if (item.year != null) '${item.year}',
-    if (item.contentRating?.isNotEmpty ?? false) item.contentRating!,
-  ];
-  if ((item.durationMs ?? 0) > 0) {
-    final minutes = item.durationMs! ~/ 60000;
-    parts.add(minutes >= 60 ? '${minutes ~/ 60} h ${(minutes % 60).toString().padLeft(2, '0')}' : '$minutes min');
-  }
-  return parts.join(' · ');
-}
-
-/// Fileira de pôsteres da TV com o painel de informação acima (título, dados e sinopse do cartão em foco).
-class HeisucaTvMediaRow extends StatefulWidget {
-  const HeisucaTvMediaRow({
-    super.key,
-    required this.title,
-    required this.items,
-    required this.onItemTap,
-    this.aoFocarItem,
-  });
-  final String title;
-  final List<MediaItem> items;
-  final ValueChanged<MediaItem> onItemTap;
-
-  /// Cartão que ficou em foco (depois da espera de [_focoParado]): a tela usa para trocar a arte do fundo.
-  final ValueChanged<MediaItem>? aoFocarItem;
-
-  @override
-  State<HeisucaTvMediaRow> createState() => _TvMediaRowState();
-}
-
-class _TvMediaRowState extends State<HeisucaTvMediaRow> {
-  final _focusedItem = ValueNotifier<MediaItem?>(null);
-  Timer? _debounce;
-  MediaItem? _pendingItem;
-
-  void _focus(MediaItem item, bool focused) {
-    if (focused) {
-      _alinhar();
-      HeisucaTvPlaybackWarmup.onCardFocused(context, item);
-    }
-    if (!focused && _pendingItem?.id != item.id) return;
-    _debounce?.cancel();
-    _pendingItem = focused ? item : null;
-    if (focused) {
-      _debounce = Timer(_focoParado, () {
-        _focusedItem.value = item;
-        widget.aoFocarItem?.call(item);
-      });
-    }
-  }
-
-  /// Leva a fileira inteira (título, painel e pôsteres) para perto do topo, como no app de Windows.
-  void _alinhar() {
-    final caixa = context.findRenderObject();
-    final vertical = Scrollable.maybeOf(context, axis: Axis.vertical);
-    if (caixa == null || vertical == null) return;
-    unawaited(
-      vertical.position.ensureVisible(
-        caixa,
-        alignment: 0.08,
-        duration: Movimento.tempo(context, Movimento.tela),
-        curve: Movimento.entra,
-      ),
-    );
-  }
-
-  @override
-  void didUpdateWidget(covariant HeisucaTvMediaRow oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.items != widget.items) {
-      _debounce?.cancel();
-      _focusedItem.value = widget.items.where((item) => item.id == _focusedItem.value?.id).firstOrNull;
-    }
-  }
-
-  @override
-  void dispose() {
-    _debounce?.cancel();
-    _focusedItem.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = TrilhoDaTv.escuroDaTv(TemaHeisuca.de(context));
-    final margem = HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context)).left;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: margem),
-          child: Text(widget.title, style: tvTexto(Tipo.subtitulo(tema))),
-        ),
-        SizedBox(
-          key: const ValueKey('tv-row-info'),
-          height: 192,
-          child: Padding(
-            padding: EdgeInsets.symmetric(horizontal: margem, vertical: Forma.espaco2),
-            child: ValueListenableBuilder<MediaItem?>(
-              valueListenable: _focusedItem,
-              builder: (context, item, child) => Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    item?.displayTitle ?? '',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tvTexto(Tipo.texto(tema)).copyWith(fontWeight: FontWeight.w600),
-                  ),
-                  Text(
-                    item == null ? '' : _tvMetadata(item),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: tvTexto(Tipo.pequeno(tema)).copyWith(color: tema.acento),
-                  ),
-                  const SizedBox(height: Forma.espaco1),
-                  Expanded(
-                    child: Text(
-                      item?.summary ?? '',
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      style: tvTexto(Tipo.pequeno(tema)).copyWith(color: tema.texto),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        SizedBox(
-          height: _TvPosterCard.altura(context, tema) + 2 * Forma.espaco3,
-          child: ListView.separated(
-            padding: EdgeInsets.symmetric(horizontal: margem, vertical: Forma.espaco3),
-            scrollDirection: Axis.horizontal,
-            itemCount: widget.items.length,
-            separatorBuilder: (context, index) => const SizedBox(width: Forma.espaco6),
-            itemBuilder: (context, index) {
-              final item = widget.items[index];
-              return _TvPosterCard(
-                item: item,
-                tema: tema,
-                onTap: () => widget.onItemTap(item),
-                onFocusChange: (focused) => _focus(item, focused),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// Pôster das fileiras do Início: o [CartaoTv] com a arte do título e uma linha de nome.
-class _TvPosterCard extends StatelessWidget {
-  const _TvPosterCard({required this.item, required this.tema, required this.onTap, required this.onFocusChange});
-  final MediaItem item;
-  final TemaHeisuca tema;
-  final VoidCallback onTap;
-  final ValueChanged<bool> onFocusChange;
-
-  static const double largura = 180;
-  static const double alturaDoPoster = 270;
-
-  /// Altura do cartão (pôster + respiro + uma linha de título), medida com a letra que a pessoa escolheu:
-  /// a fileira reserva exatamente isso, sem número mágico que estoura quando a letra cresce.
-  static double altura(BuildContext context, TemaHeisuca tema) =>
-      alturaDoPoster + CartaoTv.alturaDoTexto(context, tema, comLegenda: false);
-
-  @override
-  Widget build(BuildContext context) => CartaoTv(
-    largura: largura,
-    alturaDaArte: alturaDoPoster,
-    titulo: item.displayTitle,
-    arte: (context, tamanho) => OptimizedMediaImage(
-      client: cgflixClientFor(context, item),
-      imagePath: cgflixPosterPath(item) ?? item.artPath,
-      width: tamanho.width,
-      height: tamanho.height,
-      imageType: ImageType.poster,
-      fit: BoxFit.cover,
-    ),
-    aoTocar: onTap,
-    aoFocar: onFocusChange,
   );
 }

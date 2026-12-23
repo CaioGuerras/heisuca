@@ -37,7 +37,10 @@ import 'video_control_button.dart';
 import 'helpers/track_filter_helper.dart';
 import '../../design/forma.dart';
 import '../../features/player_tv/barra_do_player_tv.dart';
+import '../../features/player_tv/identidade_do_player_tv.dart';
+import '../../features/player_tv/relogio_do_player_tv.dart';
 import '../../features/player_tv/rotulos_de_faixa_tv.dart';
+import '../../heisuca/tv/heisuca_tv_area_segura.dart';
 
 /// Desktop-specific video controls layout with top bar and bottom controls
 class DesktopVideoControls extends StatefulWidget {
@@ -702,7 +705,9 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
         _buildTopBar(context),
         FirstFrameGuard(
           hasFirstFrame: widget.hasFirstFrame,
-          placeholder: const Expanded(child: SizedBox.shrink()),
+          placeholder: Expanded(
+            child: PlatformDetector.isTV() ? _buildTvIdentityWhileLoading(context) : const SizedBox.shrink(),
+          ),
           builder: (context) => Expanded(
             child: Column(
               children: [
@@ -721,7 +726,9 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
                 // Content strip (TV/dpad only) — replaces normal controls
                 if (_contentStripVisible && widget.useDpadNavigation)
                   ContentStripPanel(
-                    padding: const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 32),
+                    padding: PlatformDetector.isTV()
+                        ? HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context)).copyWith(top: 32)
+                        : const EdgeInsets.only(left: 8, right: 8, bottom: 8, top: 32),
                     chevron: Symbols.keyboard_arrow_up_rounded,
                     child: ContentStrip(
                       key: _contentStripKey,
@@ -759,7 +766,19 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
     );
   }
 
-  Widget _buildTopBarContent(BuildContext _, double leftPadding) {
+  Widget _buildTopBarContent(BuildContext context, double leftPadding) {
+    // Na TV, quem volta é o controle e o título fica embaixo: em cima só as horas, dentro da margem segura.
+    if (PlatformDetector.isTV()) {
+      return Padding(
+        padding: HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context)).copyWith(bottom: 0),
+        child: Align(
+          alignment: Alignment.topRight,
+          heightFactor: 1,
+          child: RelogioDoPlayerTv(player: widget.player, aoVivo: _isLive),
+        ),
+      );
+    }
+
     final topBar = Padding(
       padding: .only(left: leftPadding, right: 16),
       child: Row(
@@ -1084,45 +1103,89 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
     );
   }
 
+  /// O que está tocando, já no lugar em que fica quando a imagem chega.
+  Widget _buildTvIdentityWhileLoading(BuildContext context) => IgnorePointer(
+    child: ExcludeFocus(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [_buildTvBottomControlsContent(context, hasFrame: false)],
+      ),
+    ),
+  );
+
   Widget _buildTvBottomControlsContent(BuildContext context, {required bool hasFrame}) {
     final canInteract = _canControl && hasFrame;
     return Padding(
-      padding: Forma.margemSeguraTv,
+      padding: HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context)).copyWith(top: 0),
       child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          VideoTimelineBar(
-            player: widget.player,
-            chapters: widget.chapters,
-            chaptersLoaded: widget.chaptersLoaded,
-            showChapterMarkersOnTimeline: widget.showChapterMarkersOnTimeline,
-            onSeek: widget.onSeek,
-            onSeekEnd: widget.onSeekEnd,
-            onScrubStart: widget.onScrubStart,
-            onScrubEnd: widget.onScrubEnd,
-            horizontalLayout: true,
-            focusNode: _timelineFocusNode,
-            onKeyEvent: _handleTimelineKeyEvent,
-            onFocusChange: _onFocusChange,
-            enabled: canInteract,
-            thumbnailDataBuilder: widget.thumbnailDataBuilder,
-            showKeyRepeatThumbnail: _showKeyRepeatThumbnail,
-            previewPosition: _timelineSeek.pendingPosition,
+          IdentidadeDoPlayerTv(
+            item: widget.metadata,
+            aoVivo: _isLive,
+            naPonta: widget.captureBuffer == null || widget.isAtLiveEdge,
           ),
-          const SizedBox(height: Forma.espaco3),
-          PlayPauseStreamBuilder(
-            player: widget.player,
-            builder: (context, isPlaying) => StreamBuilder<TrackSelection>(
-              stream: widget.player.streams.track,
-              initialData: widget.player.state.track,
-              builder: (context, snapshot) =>
-                  _buildTvBar(context, canInteract: canInteract, isPlaying: isPlaying, track: snapshot.data),
-            ),
+          const SizedBox(height: Forma.espaco4),
+          Visibility.maintain(
+            visible: hasFrame,
+            child: _buildTvTimelineAndBar(context, canInteract: canInteract),
           ),
         ],
       ),
     );
   }
+
+  bool get _tvHasTimeline => !_isLive || widget.captureBuffer != null;
+
+  Widget _buildTvTimelineAndBar(BuildContext context, {required bool canInteract}) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      // Ao vivo só há linha do tempo quando o servidor guarda a transmissão para voltar.
+      if (_isLive && widget.captureBuffer != null)
+        LiveTimelineBar(
+          player: widget.player,
+          captureBuffer: widget.captureBuffer!,
+          epochForPosition: widget.liveEpochForPosition!,
+          isAtLiveEdge: widget.isAtLiveEdge,
+          onSeekEnd: widget.onLiveSeek,
+          horizontalLayout: false,
+          focusNode: _timelineFocusNode,
+          onKeyEvent: _handleTimelineKeyEvent,
+          onFocusChange: _onFocusChange,
+          enabled: canInteract,
+        )
+      else if (!_isLive)
+        VideoTimelineBar(
+          player: widget.player,
+          chapters: widget.chapters,
+          chaptersLoaded: widget.chaptersLoaded,
+          showChapterMarkersOnTimeline: widget.showChapterMarkersOnTimeline,
+          onSeek: widget.onSeek,
+          onSeekEnd: widget.onSeekEnd,
+          onScrubStart: widget.onScrubStart,
+          onScrubEnd: widget.onScrubEnd,
+          horizontalLayout: false,
+          focusNode: _timelineFocusNode,
+          onKeyEvent: _handleTimelineKeyEvent,
+          onFocusChange: _onFocusChange,
+          enabled: canInteract,
+          thumbnailDataBuilder: widget.thumbnailDataBuilder,
+          showKeyRepeatThumbnail: _showKeyRepeatThumbnail,
+          previewPosition: _timelineSeek.pendingPosition,
+        ),
+      if (_tvHasTimeline) const SizedBox(height: Forma.espaco3),
+      PlayPauseStreamBuilder(
+        player: widget.player,
+        builder: (context, isPlaying) => StreamBuilder<TrackSelection>(
+          stream: widget.player.streams.track,
+          initialData: widget.player.state.track,
+          builder: (context, snapshot) =>
+              _buildTvBar(context, canInteract: canInteract, isPlaying: isPlaying, track: snapshot.data),
+        ),
+      ),
+    ],
+  );
 
   /// Barra de baixo da TV: transporte (−N s, tocar/pausar, +N s, próximo) e faixas (áudio, legenda, episódios).
   Widget _buildTvBar(
@@ -1144,27 +1207,29 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
 
     final seconds = widget.seekTimeSmall;
     return BarraDoPlayerTv(
-      aoSubir: _timelineFocusNode.requestFocus,
+      aoSubir: _tvHasTimeline ? _timelineFocusNode.requestFocus : null,
       aoMexer: widget.onFocusActivity,
       transporte: [
-        ItemDaBarraTv(
-          foco: _tvRewindFocusNode,
-          rotulo: t.videoControls.seekBackwardButton(seconds: seconds),
-          icone: widget.getReplayIcon(seconds),
-          aoTocar: when(widget.onSeekBackward),
-        ),
+        if (_tvHasTimeline)
+          ItemDaBarraTv(
+            foco: _tvRewindFocusNode,
+            rotulo: t.videoControls.seekBackwardButton(seconds: seconds),
+            icone: widget.getReplayIcon(seconds),
+            aoTocar: when(widget.onSeekBackward),
+          ),
         ItemDaBarraTv(
           foco: _tvPlayFocusNode,
           rotulo: isPlaying ? t.videoControls.pauseButton : t.videoControls.playButton,
           icone: isPlaying ? Symbols.pause_rounded : Symbols.play_arrow_rounded,
           aoTocar: when(widget.onPlayPause),
         ),
-        ItemDaBarraTv(
-          foco: _tvForwardFocusNode,
-          rotulo: t.videoControls.seekForwardButton(seconds: seconds),
-          icone: widget.getForwardIcon(seconds),
-          aoTocar: when(widget.onSeekForward),
-        ),
+        if (_tvHasTimeline)
+          ItemDaBarraTv(
+            foco: _tvForwardFocusNode,
+            rotulo: t.videoControls.seekForwardButton(seconds: seconds),
+            icone: widget.getForwardIcon(seconds),
+            aoTocar: when(widget.onSeekForward),
+          ),
         if (widget.onNext != null)
           ItemDaBarraTv(
             foco: _tvNextFocusNode,
@@ -1190,14 +1255,15 @@ class DesktopVideoControlsState extends State<DesktopVideoControls> {
           textoCompacto: faixaMinimaTv(_tvSubtitleLabel(selection)),
           aoTocar: openTracks,
         ),
-        ItemDaBarraTv(
-          foco: _tvEpisodesFocusNode,
-          rotulo: _tvStripLabel,
-          iconeDaPilula: Symbols.view_list_rounded,
-          texto: _tvStripLabel,
-          textoCompacto: widget.metadata.kind == MediaKind.movie ? 'Cap.' : 'Ep.',
-          aoTocar: _showContentStrip,
-        ),
+        if (!_isLive)
+          ItemDaBarraTv(
+            foco: _tvEpisodesFocusNode,
+            rotulo: _tvStripLabel,
+            iconeDaPilula: Symbols.view_list_rounded,
+            texto: _tvStripLabel,
+            textoCompacto: widget.metadata.kind == MediaKind.movie ? 'Cap.' : 'Ep.',
+            aoTocar: _showContentStrip,
+          ),
       ],
     );
   }

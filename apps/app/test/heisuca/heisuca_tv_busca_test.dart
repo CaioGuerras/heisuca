@@ -74,7 +74,8 @@ void main() {
       });
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Sugestões'), findsOneWidget);
-      expect(find.byType(HeisucaLogo), findsOneWidget);
+      // O logo fica no Início; na Busca ele só repetia a marca num canto (desenho da Samsung).
+      expect(find.byType(HeisucaLogo), findsNothing);
       expect(find.byType(CartaoTv), findsNWidgets(2));
       expect(find.text('Uma viagem para lembrar'), findsWidgets);
       expect(find.text('Histórias da nossa família'), findsWidgets);

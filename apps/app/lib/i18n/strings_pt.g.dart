@@ -330,7 +330,7 @@ class _Translations$settings$pt extends Translations$settings$en {
 	@override String get rememberTrackSelectionsDescription => 'Guardar suas escolhas de áudio e legenda para cada título';
 	@override String get rememberTrackSelectionsBackendRule => 'No Plex, cada escolha fica salva no servidor por arquivo; no Jellyfin, também liga a opção "Lembrar seleções" da sua conta; no Emby não funciona';
 	@override String get followServerTrackSelections => 'Usar o áudio e a legenda do servidor em cada episódio';
-	@override String get followServerTrackSelectionsDescription => 'Ao trocar de episódio, usar o áudio e a legenda escolhidos no servidor em vez de manter a escolha atual';
+	@override String get followServerTrackSelectionsDescription => 'Desligado: manter suas escolhas nos próximos episódios da mesma série. Ligado: usar o áudio e a legenda do servidor';
 	@override String get resumeMusicOnLaunch => 'Lembrar a sessão de música';
 	@override String get resumeMusicOnLaunchDescription => 'Ao abrir o app, retomar a última música de onde parou';
 	@override String get showChapterMarkersOnTimeline => 'Mostrar capítulos na barra de progresso';
@@ -1516,7 +1516,7 @@ class _Translations$liveTv$pt extends Translations$liveTv$en {
 	@override String get unknownError => 'Erro desconhecido';
 	@override String channelNumber({required Object number}) => 'Canal ${number}';
 	@override String get unknownChannel => 'Canal desconhecido';
-	@override String get live => 'AO VIVO';
+	@override String get live => 'Ao vivo';
 	@override String get reloadGuide => 'Recarregar guia';
 	@override String get searchGuide => 'Buscar no guia';
 	@override String get searchHint => 'Buscar canais e programas';
@@ -3214,7 +3214,7 @@ extension on TranslationsPt {
 			'settings.rememberTrackSelectionsDescription' => 'Guardar suas escolhas de áudio e legenda para cada título',
 			'settings.rememberTrackSelectionsBackendRule' => 'No Plex, cada escolha fica salva no servidor por arquivo; no Jellyfin, também liga a opção "Lembrar seleções" da sua conta; no Emby não funciona',
 			'settings.followServerTrackSelections' => 'Usar o áudio e a legenda do servidor em cada episódio',
-			'settings.followServerTrackSelectionsDescription' => 'Ao trocar de episódio, usar o áudio e a legenda escolhidos no servidor em vez de manter a escolha atual',
+			'settings.followServerTrackSelectionsDescription' => 'Desligado: manter suas escolhas nos próximos episódios da mesma série. Ligado: usar o áudio e a legenda do servidor',
 			'settings.resumeMusicOnLaunch' => 'Lembrar a sessão de música',
 			'settings.resumeMusicOnLaunchDescription' => 'Ao abrir o app, retomar a última música de onde parou',
 			'settings.showChapterMarkersOnTimeline' => 'Mostrar capítulos na barra de progresso',
@@ -4358,7 +4358,7 @@ extension on TranslationsPt {
 			'liveTv.unknownError' => 'Erro desconhecido',
 			'liveTv.channelNumber' => ({required Object number}) => 'Canal ${number}',
 			'liveTv.unknownChannel' => 'Canal desconhecido',
-			'liveTv.live' => 'AO VIVO',
+			'liveTv.live' => 'Ao vivo',
 			'liveTv.reloadGuide' => 'Recarregar guia',
 			'liveTv.searchGuide' => 'Buscar no guia',
 			'liveTv.searchHint' => 'Buscar canais e programas',

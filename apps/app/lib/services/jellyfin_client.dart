@@ -263,6 +263,9 @@ mixin _JellyfinClientInternals on MediaServerCacheMixin {
   String get _queueFields => _withDialectRowFields(_baseQueueFields);
 }
 
+/// O que aconteceu com o diagnóstico que a pessoa mandou.
+enum EnvioDoDiagnostico { enviado, naoRecebe, falhou }
+
 /// [MediaServerClient] over a MediaBrowser-family server — Jellyfin or Emby.
 ///
 /// Constructs from a [JellyfinConnection] and a [MediaServerHttpClient] (the
@@ -656,6 +659,33 @@ class JellyfinClient
       appLogger.i('Sessão Jellyfin encerrada no servidor via /Sessions/Logout');
     } catch (e, st) {
       appLogger.w('Falha ao encerrar sessão Jellyfin no servidor', error: e, stackTrace: st);
+    }
+  }
+
+  /// O servidor tem onde guardar o texto do botão "Enviar diagnóstico".
+  bool get recebeDiagnostico => dialect.supportsClientLog;
+
+  /// Entrega [texto] ao servidor da própria pessoa, por `POST /ClientLog/Document`. Só o botão dos Ajustes chama.
+  Future<EnvioDoDiagnostico> enviarDiagnostico(String texto, {Duration prazo = const Duration(seconds: 20)}) async {
+    if (!recebeDiagnostico) return EnvioDoDiagnostico.naoRecebe;
+    try {
+      final resposta = await _http
+          .post(
+            '/ClientLog/Document',
+            headers: const {'content-type': 'text/plain; charset=utf-8'},
+            body: utf8.encode(texto),
+          )
+          .timeout(prazo);
+      throwIfHttpError(resposta);
+      return EnvioDoDiagnostico.enviado;
+    } on MediaServerHttpException catch (e) {
+      // 403: o dono do servidor desligou o recebimento. 404: servidor antigo, sem a rota.
+      if (e.statusCode == 403 || e.statusCode == 404) return EnvioDoDiagnostico.naoRecebe;
+      appLogger.w('O servidor não guardou o diagnóstico', error: e);
+      return EnvioDoDiagnostico.falhou;
+    } catch (e) {
+      appLogger.w('Falha ao enviar o diagnóstico', error: e);
+      return EnvioDoDiagnostico.falhou;
     }
   }
 

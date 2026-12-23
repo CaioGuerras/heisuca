@@ -76,12 +76,11 @@ void main() {
 
   group('TrilhoDaTv', () {
     test('na TV o claro vira o escuro equivalente; o kids mantém o acento', () {
-      expect(TrilhoDaTv.escuroDaTv(TemaHeisuca.hisui), same(TemaHeisuca.shikkoku));
+      expect(TrilhoDaTv.escuroDaTv(TemaHeisuca.hisui), same(TemaHeisuca.glicinia));
       expect(TrilhoDaTv.escuroDaTv(TemaHeisuca.ichigo), same(TemaHeisuca.ichigoNoite));
       expect(TrilhoDaTv.escuroDaTv(TemaHeisuca.sorairo), same(TemaHeisuca.sorairoNoite));
       for (final escuro in [
-        TemaHeisuca.shikkoku,
-        TemaHeisuca.sumi,
+        ...TemaHeisuca.daTv,
         TemaHeisuca.ichigoNoite,
         TemaHeisuca.sorairoNoite,
       ]) {
@@ -89,7 +88,7 @@ void main() {
       }
     });
 
-    for (final tema in [...TemaHeisuca.todos, ...TemaHeisuca.doKids]) {
+    for (final tema in [...TemaHeisuca.daTv, ...TemaHeisuca.todos, ...TemaHeisuca.doKids]) {
       testWidgets('monta no tema ${tema.nome} (${tema.brilho.name}) com texto do tema escuro', (tester) async {
         await _montar(tester, _Trilho().widget(), tema: tema);
         expect(tester.takeException(), isNull);

@@ -45,7 +45,7 @@ class LanguageCodes {
     final parts = code.split('-');
     final langName = getLanguageName(parts.first) ?? parts.first;
     final region = parts.length > 1
-        ? (cgflixPortugueseNames ? cgflixRegionNamesPt[parts[1]] : null) ??
+        ? (cgflixPortugueseNames ? cgflixRegionNamesPt[parts[1].toUpperCase()] : null) ??
               _regionNames[parts[1]] // CGFLIX
         : null;
     return region != null ? '$langName ($region)' : langName;

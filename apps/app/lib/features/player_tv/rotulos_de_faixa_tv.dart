@@ -8,8 +8,9 @@ String idiomaCurtoTv({String? idioma, String? nome}) {
   final valor = cleanTrackMetadataValue(idioma) ?? cleanTrackMetadataValue(nome);
   if (valor == null) return 'Indefinido';
   final codigo = LanguageCodes.getIso6391Code(valor);
-  if (codigo != null)
+  if (codigo != null) {
     return cgflixLanguageNamePt(codigo) ?? LanguageCodes.getLanguageName(codigo) ?? codigo.toUpperCase();
+  }
   final base = valor.split(RegExp(r'\s*[\(\[·]')).first.trim();
   final normalizado = base.toLowerCase();
   for (final entrada in languageEntries.values) {

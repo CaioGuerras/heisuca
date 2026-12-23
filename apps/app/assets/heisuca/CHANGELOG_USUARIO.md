@@ -1,3 +1,48 @@
+## 2.0.56 — O que mudou
+
+### Novo
+- TV: visual novo no Início, na ficha do título, no player e nos Ajustes, igual ao da TV Samsung.
+- TV: a ficha do título mostra o elenco, os dados do arquivo e a escolha de versão.
+- TV: dois temas, Glicínia e OLED.
+- TV: "Enviar diagnóstico", nos Ajustes. Manda ao seu servidor o modelo da TV, a fluidez e os erros do app, só quando você aperta.
+
+### Melhor
+- Player: áudio e legenda aparecem com o nome do idioma em português.
+- TV: áudio, legendas e ajustes do vídeo abrem ao lado, com letra maior, sem escurecer a imagem.
+- TV: o menu ficou no tamanho certo e mostra todos os itens de uma vez.
+
+### Corrigido
+- TV: "Legenda padrão", nos Ajustes, agora vale ao abrir o vídeo: Automática, Português ou Só forçadas.
+- TV: com "Pular abertura" na tela, a seta para baixo volta a mostrar os controles.
+- TV: as telas têm o mesmo tamanho em qualquer TV. Em alguns modelos o app abria grande demais.
+- TV: Dicas, Licenças e Novidades não ficam mais coladas na borda da tela.
+
+## 2.0.55 — O que mudou
+
+### Corrigido
+- Episódios: o áudio e a legenda que você escolheu continuam no próximo episódio.
+
+## 2.0.54 — O que mudou
+
+### Corrigido
+- TV ao vivo: a biblioteca mostra os canais, e um toque no canal já abre a transmissão.
+- TV ao vivo: canal aberto pela tela inicial ou pela busca vai direto para a transmissão.
+
+### Novo
+- TV ao vivo: cada canal mostra o programa que está passando agora.
+- TV ao vivo: botão Guia, com a programação de todos os canais.
+
+## 2.0.53 — O que mudou
+
+### Corrigido
+- TV: a tela inicial da TV mostra o ícone do Heisuca, não mais o antigo.
+
+## 2.0.52 — O que mudou
+
+### Corrigido
+- TV: em TVs Android mais simples o vídeo ficava preto ou só com som. Agora a TV usa o player do próprio Android. Se precisar, dá para voltar ao player antigo em Ajustes → Player de vídeo.
+- Legenda: o app não liga mais sozinho uma legenda forçada em outro idioma (por exemplo, japonês num filme dublado).
+
 ## 2.0.51 — O que mudou
 
 ### Corrigido

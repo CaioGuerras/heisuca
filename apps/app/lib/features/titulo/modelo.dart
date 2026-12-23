@@ -29,6 +29,11 @@ class PaginaDoTitulo {
     this.aoAlternarLista,
     this.visto = false,
     this.aoAlternarVisto,
+    this.linhaCurta,
+    this.restam,
+    this.aoDoInicio,
+    this.versoes = const [],
+    this.fichaTecnica = const [],
   });
 
   final String chave;
@@ -69,6 +74,36 @@ class PaginaDoTitulo {
 
   final bool visto;
   final VoidCallback? aoAlternarVisto;
+
+  /// O arquivo que vai tocar, em uma linha: "4K · HDR · 5.1 · Dublado · Legendado". Só a TV mostra.
+  final String? linhaCurta;
+
+  /// Quanto falta do que está pela metade: "Restam 12 min". Só a TV mostra.
+  final String? restam;
+
+  /// Toca desde o começo. Só existe quando há uma posição salva.
+  final VoidCallback? aoDoInicio;
+
+  /// Os arquivos que a pessoa pode escolher. Vazia quando só há um.
+  final List<VersaoDoTitulo> versoes;
+
+  /// O painel "Detalhes" da TV, uma linha por dado: ("Direção", "Maria Silva").
+  final List<(String, String)> fichaTecnica;
+}
+
+/// Um dos arquivos do mesmo filme ou episódio.
+@immutable
+class VersaoDoTitulo {
+  const VersaoDoTitulo({required this.chave, required this.nome, this.escolhida = false, this.aoEscolher});
+
+  final String chave;
+
+  /// Como a pessoa a reconhece: "1080p HEVC MKV (4,2 Mbps)".
+  final String nome;
+
+  /// A que o botão "Assistir" vai tocar.
+  final bool escolhida;
+  final VoidCallback? aoEscolher;
 }
 
 /// Um episódio na página do título.
@@ -84,6 +119,8 @@ class EpisodioDoTitulo {
     this.atual = false,
     this.aoTocar,
     this.aoSegurar,
+    this.sinopse,
+    this.visto = false,
   });
 
   final String chave;
@@ -101,6 +138,10 @@ class EpisodioDoTitulo {
   final bool atual;
   final VoidCallback? aoTocar;
   final VoidCallback? aoSegurar;
+
+  /// Some junto com o nome quando a pessoa pediu para esconder spoilers.
+  final String? sinopse;
+  final bool visto;
 
   /// O nome como aparece no cartão: "3. O acordo".
   String get rotulo => nome.trim().isEmpty ? 'Episódio $numero' : '$numero. $nome';

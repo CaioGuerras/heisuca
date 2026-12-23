@@ -602,6 +602,25 @@ void main() {
       }
     });
 
+    test('marks the Live TV root so browsers list its channels', () {
+      expect(
+        JellyfinMappers.library({
+          'Id': 'view-tv',
+          'Name': 'TV ao Vivo',
+          'CollectionType': 'livetv',
+        }, serverId: ServerId(_serverId))!.isLiveTv,
+        isTrue,
+      );
+      expect(
+        JellyfinMappers.library({
+          'Id': 'view-movies',
+          'Name': 'Movies',
+          'CollectionType': 'movies',
+        }, serverId: ServerId(_serverId))!.isLiveTv,
+        isFalse,
+      );
+    });
+
     test('Emby dialect stamps the library backend', () {
       final library = JellyfinMappers.library(
         {'Id': 'view-movies', 'Name': 'Movies', 'CollectionType': 'movies'},

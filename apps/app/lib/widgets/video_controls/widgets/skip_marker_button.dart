@@ -1,13 +1,17 @@
 import 'dart:ui' show FontFeature;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
+import 'package:flutter/services.dart' show KeyDownEvent, KeyEvent, LogicalKeyboardKey;
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../../design/movimento.dart';
+import '../../../design/tema.dart';
 import '../../../focus/focusable_wrapper.dart';
+import '../../../heisuca/tv/heisuca_tv_pecas.dart' show fundoDeBotaoTv, letraDeBotaoTv;
 import '../../../i18n/strings.g.dart';
 import '../../../media/media_source_info.dart';
 import '../../../theme/mono_tokens.dart';
+import '../../../utils/platform_detector.dart';
 import '../../app_icon.dart';
 
 class SkipMarkerButton extends StatelessWidget {
@@ -61,19 +65,26 @@ class SkipMarkerButton extends StatelessWidget {
         : baseButtonText;
     final buttonIcon = showNextEpisode ? Symbols.skip_next_rounded : Symbols.fast_forward_rounded;
 
+    if (PlatformDetector.isTV()) {
+      return FocusableWrapper(
+        focusNode: focusNode,
+        onSelect: _activate,
+        // A pílula mostra o foco sozinha: nem anel, nem aumento.
+        delegateFocusBorder: true,
+        disableScale: true,
+        autoScroll: false,
+        onKeyEvent: _aoTeclar,
+        child: _pilulaDaTv(buttonText, buttonIcon, showAutoSkipCountdown ? autoSkipProgress : 0),
+      );
+    }
+
     return FocusableWrapper(
       focusNode: focusNode,
       onSelect: _activate,
       borderRadius: tokens(context).radiusSm,
       useBackgroundFocus: true,
       autoScroll: false,
-      onKeyEvent: (node, event) {
-        if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
-          onFocusDown();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
+      onKeyEvent: _aoTeclar,
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -135,6 +146,73 @@ class SkipMarkerButton extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// O mesmo desenho dos botões da TV, nas medidas do player: véu sem foco, branco com letra escura em foco.
+  Widget _pilulaDaTv(String texto, IconData icone, double andamento) {
+    return ListenableBuilder(
+      listenable: focusNode,
+      builder: (context, _) {
+        final tema = TemaHeisuca.sobreVideo(context);
+        final foco = focusNode.hasFocus;
+        final letra = letraDeBotaoTv(
+          tema,
+          foco: foco,
+        ).copyWith(fontSize: 20, fontFeatures: const [FontFeature.tabularFigures()]);
+        final raio = BorderRadius.circular(25);
+        return Semantics(
+          button: true,
+          child: GestureDetector(
+            onTap: _activate,
+            child: AnimatedContainer(
+              duration: Movimento.tempo(context, Movimento.toque),
+              curve: Movimento.entra,
+              height: 50,
+              decoration: BoxDecoration(
+                color: fundoDeBotaoTv(tema, foco: foco),
+                borderRadius: raio,
+              ),
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  // O tempo que falta para pular sozinho enche a pílula, atrás da letra.
+                  if (andamento > 0)
+                    Positioned.fill(
+                      child: ClipRRect(
+                        borderRadius: raio,
+                        child: FractionallySizedBox(
+                          alignment: Alignment.centerLeft,
+                          widthFactor: andamento.clamp(0.0, 1.0),
+                          child: ColoredBox(color: letra.color!.withValues(alpha: 0.14)),
+                        ),
+                      ),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Row(
+                      mainAxisSize: .min,
+                      children: [
+                        Text(texto, style: letra),
+                        const SizedBox(width: 10),
+                        AppIcon(icone, fill: 1, color: letra.color, size: 24),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  KeyEventResult _aoTeclar(FocusNode node, KeyEvent event) {
+    if (event is KeyDownEvent && event.logicalKey == LogicalKeyboardKey.arrowDown) {
+      onFocusDown();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   void _activate() => onActivate();

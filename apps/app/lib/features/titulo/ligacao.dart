@@ -23,16 +23,25 @@ import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_role.dart';
 import '../../media/media_server_client.dart';
+import '../../media/media_version.dart';
 import '../../providers/download_provider.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../screens/actor_media_screen.dart';
+import '../../services/media_source_ranker.dart';
 import '../../services/settings_service.dart';
 import '../../utils/download_utils.dart';
+import '../../utils/duracao_da_obra.dart';
+import '../../utils/live_tv_player_navigation.dart';
 import '../../utils/media_image_helper.dart';
+import '../../utils/media_version_resolver.dart';
+import '../../utils/video_player_navigation.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../inicio/fileira.dart';
+import '../inicio/ligacao.dart' as inicio show restam;
 import '../inicio/ligacao.dart' show juntar, notaDe, progressoDe;
 import '../inicio/modelo.dart';
 import '../tema_da_v2.dart';
+import 'dados_da_ficha_tv.dart';
 import 'elenco.dart';
 import 'episodios.dart';
 import 'generos.dart';
@@ -40,6 +49,8 @@ import 'info_da_midia.dart';
 import 'modelo.dart';
 import 'tela_titulo.dart';
 import 'tela_titulo_tv.dart';
+
+export '../../utils/duracao_da_obra.dart' show duracaoDe;
 
 /// O texto do botão principal. "Continuar" só quando há posição salva; em série, leva o código do episódio.
 @visibleForTesting
@@ -49,17 +60,6 @@ String rotuloDeAssistirDe(MediaItem item, MediaItem? alvo) {
   final verbo = (alvo.viewOffsetMs ?? 0) > 0 ? 'Continuar' : 'Assistir';
   final codigo = cgflixEpisodeCode(alvo);
   return codigo.isEmpty ? verbo : '$verbo $codigo';
-}
-
-/// Duração para ler de relance: "24 min", "2 h", "1 h 45 min". Menos de um minuto, `null`.
-@visibleForTesting
-String? duracaoDe(int? ms) {
-  if (ms == null || ms < Duration.millisecondsPerMinute) return null;
-  final minutos = ms ~/ Duration.millisecondsPerMinute;
-  if (minutos < 60) return '$minutos min';
-  final horas = minutos ~/ 60;
-  final resto = minutos % 60;
-  return resto == 0 ? '$horas h' : '$horas h $resto min';
 }
 
 /// A temporada que abre primeiro: a pedida, senão a do episódio que vai tocar, senão a primeira que não é
@@ -151,12 +151,18 @@ class LigacaoDoTitulo extends StatefulWidget {
   final Future<void> Function(BuildContext context, MediaItem item)? alternarVisto;
 
   /// Abre a página do título por cima da tela atual.
-  static Future<void> abrir(BuildContext context, MediaItem item, {MediaItem? episodio, bool naTv = false}) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => LigacaoDoTitulo(item: item, episodio: episodio, naTv: naTv),
-        ),
-      );
+  static Future<void> abrir(BuildContext context, MediaItem item, {MediaItem? episodio, bool naTv = false}) async {
+    // Canal de TV não tem detalhe: um toque já sintoniza.
+    if (isLiveTvChannelItem(item)) {
+      final servidores = Provider.of<MultiServerProvider>(context, listen: false);
+      if (await openLiveTvChannelItem(context, item, multiServer: servidores) || !context.mounted) return;
+    }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => LigacaoDoTitulo(item: item, episodio: episodio, naTv: naTv),
+      ),
+    );
+  }
 
   @override
   State<LigacaoDoTitulo> createState() => _LigacaoDoTituloState();
@@ -175,6 +181,11 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
   List<MediaItem>? _parecidos;
   MediaFileInfo? _info;
   String? _infoDe;
+
+  /// As versões do que o botão vai tocar (só na TV) e a que está valendo.
+  List<MediaVersion> _versoes = const [];
+  String? _versoesDe;
+  int _versaoEscolhida = 0;
   int _geracao = 0;
 
   @override
@@ -273,18 +284,47 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
             if (!velho()) setState(() => _parecidos = parecidos);
           } catch (_) {}
         }(),
-      if (alvo != null && alvo.id != _infoDe)
-        () async {
-          try {
-            final info = await cliente.getFileInfo(alvo);
-            if (velho()) return;
-            setState(() {
-              _info = info;
-              _infoDe = alvo.id;
-            });
-          } catch (_) {}
-        }(),
+      if (alvo != null) _carregarArquivo(cliente, alvo, velho),
     ]);
+  }
+
+  Future<void> _carregarArquivo(MediaServerClient cliente, MediaItem alvo, bool Function() velho) => Future.wait([
+    if (alvo.id != _infoDe)
+      () async {
+        try {
+          final info = await cliente.getFileInfo(alvo);
+          if (velho()) return;
+          setState(() {
+            _info = info;
+            _infoDe = alvo.id;
+          });
+        } catch (_) {}
+      }(),
+    if (widget.naTv) _carregarVersoes(cliente, alvo, velho),
+  ]);
+
+  /// A escolha é relida a cada volta à ficha: dá para trocar de versão também dentro do player.
+  Future<void> _carregarVersoes(MediaServerClient cliente, MediaItem alvo, bool Function() velho) async {
+    try {
+      final versoes = alvo.id == _versoesDe ? _versoes : await resolveMediaVersions(alvo, cliente);
+      if (velho()) return;
+      final salva = versoes.length < 2
+          ? null
+          : await resolveSavedMediaVersionFor(alvo.copyWith(mediaVersions: versoes));
+      if (velho()) return;
+      setState(() {
+        _versoes = versoes;
+        _versoesDe = alvo.id;
+        // Sem escolha guardada, quem decide é a mesma conta que o player faz.
+        _versaoEscolhida = salva?.index ?? (versoes.length < 2 ? 0 : rankMediaVersions(versoes).firstOrNull ?? 0);
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _escolherVersao(MediaItem alvo, int indice) async {
+    if (!mounted || alvo.id != _versoesDe) return;
+    setState(() => _versaoEscolhida = indice);
+    await saveMediaVersionPreferenceFor(alvo, index: indice, versions: _versoes);
   }
 
   Future<void> _carregarTemporada(int indice, {bool denovo = false}) async {
@@ -298,12 +338,18 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
       if (cliente == null) throw StateError('sem servidor');
       final episodios = soEpisodios(await cliente.fetchChildren(temporada.id));
       if (!mounted || geracao != _geracao) return;
+      final semAlvo = _alvo == null;
       setState(() {
         _episodios[temporada.id] = episodios;
         if (indice == _aberta) {
           _alvo ??= episodios.where((e) => e.isUnwatchedOrInProgress).firstOrNull ?? episodios.firstOrNull;
         }
       });
+      // Sem episódio em andamento, só agora se sabe o que o botão da TV vai tocar.
+      final alvo = _alvo;
+      if (widget.naTv && semAlvo && alvo != null) {
+        unawaited(_carregarArquivo(cliente, alvo, () => !mounted || geracao != _geracao));
+      }
     } catch (_) {
       // A temporada continua como "carregando" e tenta de novo na próxima vez que for aberta.
       if (mounted && geracao == _geracao && indice == _aberta) setState(() => _falhou = true);
@@ -323,6 +369,12 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
   Future<void> _assistir(MediaItem alvo) async {
     if (!mounted) return;
     await cgflixPlay(context, alvo);
+    if (mounted) await _carregar(denovo: true);
+  }
+
+  Future<void> _assistirDoInicio(MediaItem alvo) async {
+    if (!mounted) return;
+    await navigateToVideoPlayer(context, metadata: alvo.copyWith(viewOffsetMs: 0), resolveWatchState: false);
     if (mounted) await _carregar(denovo: true);
   }
 
@@ -376,10 +428,17 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
     final item = _item;
     final alvo = _ehSerie ? _alvo : item;
     final estado = HeisucaStateStore.instance;
-    final generos = item.genres?.where((genero) => genero.trim().isNotEmpty).take(3).join(', ');
+    final generos = item.genres?.where((genero) => genero.trim().isNotEmpty).take(widget.naTv ? 2 : 3).join(', ');
     final sinopse = item.summary?.trim();
     final classificacao = item.contentRating?.trim();
     final temporadas = _temporadas?.where((t) => (t.index ?? 0) > 0).length ?? 0;
+    // Daqui até a página, só a TV: o celular mostra o arquivo na seção "Sobre a mídia".
+    final naTv = widget.naTv;
+    final versoes = naTv && alvo != null && alvo.id == _versoesDe ? _versoes : const <MediaVersion>[];
+    final arquivo = naTv && alvo != null && alvo.id == _infoDe
+        ? arquivoDaVersao(_info, versoes, _versaoEscolhida)
+        : null;
+    final falta = naTv && alvo != null ? inicio.restam(alvo.durationMs, alvo.viewOffsetMs) : null;
     return PaginaDoTitulo(
       chave: item.globalKey,
       titulo: item.displayTitle,
@@ -422,12 +481,29 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
       aoAlternarLista: () => unawaited(_alternarLista()),
       visto: estado.isWatched(item),
       aoAlternarVisto: () => unawaited(_alternarVisto(item)),
+      linhaCurta: linhaCurtaDe(arquivo),
+      restam: falta == null ? null : '${falta[0].toUpperCase()}${falta.substring(1)}',
+      aoDoInicio: naTv && alvo != null && (alvo.viewOffsetMs ?? 0) > 0
+          ? () => unawaited(_assistirDoInicio(alvo))
+          : null,
+      versoes: [
+        if (alvo != null && versoes.length > 1)
+          for (final (indice, versao) in versoes.indexed)
+            VersaoDoTitulo(
+              chave: versao.id.isEmpty ? '$indice' : versao.id,
+              nome: versao.displayLabel,
+              escolhida: indice == _versaoEscolhida,
+              aoEscolher: () => unawaited(_escolherVersao(alvo, indice)),
+            ),
+      ],
+      fichaTecnica: naTv ? fichaTecnicaDe(item, arquivo) : const [],
     );
   }
 
   EpisodioDoTitulo _emEpisodio(MediaItem episodio) {
     final escondido = _escondeSpoilers && !episodio.isWatched && !episodio.hasActiveProgress;
     final caminho = escondido ? null : (cgflixWidePath(episodio) ?? episodio.thumbPath);
+    final sinopse = escondido ? null : episodio.summary?.trim();
     return EpisodioDoTitulo(
       chave: episodio.globalKey,
       numero: episodio.index ?? 0,
@@ -443,6 +519,8 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
             ),
       duracao: juntar([duracaoDe(episodio.durationMs)]),
       progresso: progressoDe(episodio.durationMs, episodio.viewOffsetMs),
+      sinopse: sinopse == null || sinopse.isEmpty ? null : sinopse,
+      visto: episodio.isWatched,
       atual: episodio.id == _alvo?.id,
       aoTocar: () => unawaited(_assistir(episodio)),
       aoSegurar: () => _menu(episodio, aoAssistir: () => unawaited(_assistir(episodio))),
@@ -531,12 +609,11 @@ class _LigacaoDoTituloState extends State<LigacaoDoTitulo> {
         child: TelaTituloTv(
           pagina: _pagina(alinhamentoDoLogo: Alignment.bottomLeft),
           temporadas: _ehSerie && temporadas != null && temporadas.isNotEmpty ? _emTemporadas(temporadas) : null,
+          carregandoEpisodios: _ehSerie && temporadas == null && !_falhou,
           aberta: _aberta,
           aoMudarTemporada: _mudarTemporada,
           elenco: elenco,
           parecidos: [for (final item in parecidos) _emParecido(item)],
-          info: info,
-          tituloDaInfo: tituloDaInfo,
           falhou: _falhou,
           aoTentar: () => unawaited(_carregar()),
           aoFocarAssistir: alvo == null ? null : () => HeisucaTvPlaybackWarmup.onCardFocused(context, alvo),

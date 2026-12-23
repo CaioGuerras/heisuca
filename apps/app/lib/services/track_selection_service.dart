@@ -773,16 +773,49 @@ class TrackSelectionService {
 
   SubtitleTrack? _findDefaultSubtitleTrack(List<SubtitleTrack> availableTracks) {
     for (final track in availableTracks) {
-      if (track.isDefault) return track;
+      if (track.isDefault && !_isForeignForcedSubtitle(track)) return track;
     }
     return null;
   }
 
   SubtitleTrack? _findForcedSubtitleTrack(List<SubtitleTrack> availableTracks) {
     for (final track in availableTracks) {
-      if (track.effectiveForced) return track;
+      if (track.effectiveForced && !_isForeignForcedSubtitle(track)) return track;
     }
     return null;
+  }
+
+  /// A legenda em português pedida nos Ajustes da TV: a completa ou a forçada, com preferência pela marcada como
+  /// padrão no arquivo.
+  SubtitleTrack? _legendaEmPortugues(List<SubtitleTrack> availableTracks, {required bool forcada}) {
+    final faixas = availableTracks.where(
+      (faixa) => faixa.effectiveForced == forcada && languageMatches(faixa.language, 'por'),
+    );
+    return faixas.where((faixa) => faixa.isDefault).firstOrNull ?? faixas.firstOrNull;
+  }
+
+  /// Idioma de legenda que a seleção automática usa como referência: o do perfil no servidor, depois o
+  /// do app e, sem nenhum, português (público do Heisuca).
+  String _autoSubtitleLanguage() {
+    final profile = profileSettings;
+    final fromProfile = profile == null ? null : _preferredLanguage(profile, isAudio: false);
+    if (fromProfile != null) return fromProfile;
+    final fromApp = SettingsService.instanceOrNull?.read(SettingsService.subtitleSearchLanguage);
+    if (fromApp != null && fromApp.isNotEmpty) return fromApp;
+    return 'por';
+  }
+
+  /// Heisuca, 30/11/2026: legenda forçada de outro idioma nunca entra sozinha.
+  ///
+  /// Muitos MKV marcam todas as legendas como padrão e trazem forçadas em japonês ou espanhol; o servidor
+  /// (DefaultSubtitleStreamIndex) e a regra "primeira forçada" escolhiam uma delas num filme dublado. Uma
+  /// forçada só serve para quem lê o idioma dela. Sem idioma informado, não há como provar que é de outro
+  /// idioma, e o comportamento antigo fica.
+  bool _isForeignForcedSubtitle(SubtitleTrack track) {
+    if (!track.effectiveForced) return false;
+    final language = track.language;
+    if (language == null || language.trim().isEmpty) return false;
+    return !languageMatches(language, _autoSubtitleLanguage());
   }
 
   bool _audioMatchesProfile(AudioTrack? selectedAudioTrack, MediaServerUserProfile profile) {
@@ -819,7 +852,7 @@ class TrackSelectionService {
         selected =
             _findSubtitleTrackByProfile(availableTracks, profile) ??
             _findDefaultSubtitleTrack(availableTracks) ??
-            availableTracks.firstOrNull ??
+            availableTracks.where((track) => !_isForeignForcedSubtitle(track)).firstOrNull ??
             SubtitleTrack.off;
         break;
       case SubtitlePlaybackMode.smart:
@@ -832,7 +865,7 @@ class TrackSelectionService {
           selected =
               _findSubtitleTrackByProfile(availableTracks, profile) ??
               _findDefaultSubtitleTrack(availableTracks) ??
-              availableTracks.firstOrNull ??
+              availableTracks.where((track) => !_isForeignForcedSubtitle(track)).firstOrNull ??
               SubtitleTrack.off;
         }
         break;
@@ -978,10 +1011,11 @@ class TrackSelectionService {
     // Heisuca: uma escolha manual continua prioritária. Sem faixa em português,
     // mantém o fluxo de seleção do servidor e do perfil sem inventar uma faixa.
     final settings = SettingsService.instanceOrNull;
-    if (settings?.read(SettingsService.heisucaPreferPortugueseAudio) == true) {
-      final portuguese = _findTrackByPreferredLanguage<AudioTrack>(
-        availableTracks, 'por', (track) => track.language,
-      );
+    // Uma intenção herdada recusada deve cair no padrão do novo item.
+    // A preferência geral continua valendo nas aberturas sem essa intenção.
+    if (preferredAudioTrack?.id != carriedAudioTrackId &&
+        settings?.read(SettingsService.heisucaPreferPortugueseAudio) == true) {
+      final portuguese = _findTrackByPreferredLanguage<AudioTrack>(availableTracks, 'por', (track) => track.language);
       if (portuguese != null) {
         return TrackSelectionResult(portuguese, TrackSelectionPriority.profile);
       }
@@ -1108,6 +1142,27 @@ class TrackSelectionService {
         appLogger.d('Subtitle intent declined: $intent');
     }
 
+    // Heisuca: "Legenda padrão" dos Ajustes da TV vem depois da escolha da pessoa e antes da do servidor.
+    final legendaDaTv = SettingsService.instanceOrNull?.read(SettingsService.heisucaTvLegenda);
+    if (legendaDaTv != null && legendaDaTv != LegendaDaTv.automatica) {
+      final soForcadas = legendaDaTv == LegendaDaTv.soForcadas;
+      final faixa = _legendaEmPortugues(availableTracks, forcada: soForcadas);
+      if (faixa != null) return TrackSelectionResult(faixa, TrackSelectionPriority.profile);
+      // O arquivo anuncia a faixa e o player ainda não a entregou: esperar, como nas regras acima.
+      final anunciada = plexMediaInfo?.subtitleTracks
+          .where(
+            (linha) =>
+                linha.effectiveForced == soForcadas && languageMatches(linha.languageCode ?? linha.language, 'por'),
+          )
+          .firstOrNull;
+      if (waitForPendingSource &&
+          anunciada != null &&
+          !_hasCompleteDirectSourceCatalogFor(anunciada, availableTracks)) {
+        return null;
+      }
+      if (soForcadas) return TrackSelectionResult(SubtitleTrack.off, TrackSelectionPriority.profile);
+    }
+
     // Priority 2: Trust the server's selected track. Plex computes this from
     // account/show/per-item prefs; MediaBrowser exposes DefaultSubtitleStreamIndex.
     final info = plexMediaInfo;
@@ -1121,7 +1176,7 @@ class TrackSelectionService {
           allPlexTracks: info.subtitleTracks,
         );
 
-        if (matchedMpvTrack != null) {
+        if (matchedMpvTrack != null && !_isForeignForcedSubtitle(matchedMpvTrack)) {
           return TrackSelectionResult(matchedMpvTrack, TrackSelectionPriority.serverSelected);
         }
         // A server-selected row the native player has not produced yet must
@@ -1150,7 +1205,7 @@ class TrackSelectionService {
             allPlexTracks: info.subtitleTracks,
           );
 
-          if (matchedMpvTrack != null) {
+          if (matchedMpvTrack != null && !_isForeignForcedSubtitle(matchedMpvTrack)) {
             return TrackSelectionResult(matchedMpvTrack, TrackSelectionPriority.serverSelected);
           }
         }
@@ -1314,4 +1369,3 @@ class TrackSelectionService {
     return true;
   }
 }
-

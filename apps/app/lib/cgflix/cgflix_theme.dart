@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../design/tema.dart';
 import '../services/settings_service.dart' as settings;
 import '../services/device_performance.dart';
 import '../theme/mono_theme.dart';
@@ -44,16 +45,17 @@ TextTheme _heisucaTypography(TextTheme source) {
 /// `cgflix_palette.dart`; os dois passam pelo tema "mono" do upstream (forma, tamanhos,
 /// cantos) e recebem por cima o esquema e as camadas do CGFLIX em [cgflixBrandTheme].
 ThemeData cgflixAppTheme([CgflixThemeVariant variant = CgflixThemeVariant.isis]) => switch (variant) {
-  CgflixThemeVariant.isis => monoTheme(dark: true, oled: true),
-  CgflixThemeVariant.sumi => monoTheme(dark: true, sumi: true),
+  // Glicínia e OLED são os nomes da TV para as mesmas duas vagas escuras.
+  CgflixThemeVariant.isis || CgflixThemeVariant.glicinia => monoTheme(dark: true, oled: true),
+  CgflixThemeVariant.sumi || CgflixThemeVariant.oled => monoTheme(dark: true, sumi: true),
   CgflixThemeVariant.heitor => monoTheme(dark: false),
   CgflixThemeVariant.ichigo || CgflixThemeVariant.sorairo => monoTheme(dark: false, kids: variant),
 };
 
-/// A TV oferece os temas escuros Shikkoku e Sumi.
+/// A TV oferece só os temas escuros Glicínia e OLED.
 bool get _forceIsis => PlatformDetector.isTV();
 
-/// Tema da vaga "clara" do MaterialApp: Heitor (na TV, Isis).
+/// Tema da vaga "clara" do MaterialApp: Heitor (na TV, Glicínia).
 ThemeData cgflixLightTheme() => cgflixAppTheme(_forceIsis ? CgflixThemeVariant.isis : CgflixThemeVariant.heitor);
 
 /// Tema escuro: Shikkoku por padrão.
@@ -99,16 +101,20 @@ class CgflixPageTransitionsBuilder extends PredictiveBackPageTransitionsBuilder 
 
 /// Marca do CGFLIX sobre o tema do upstream. [oled] = Isis; o tema claro do upstream vira o
 /// Hisui; no modo escuro comum ou com sistema escuro vale Shikkoku (Isis).
+/// Na TV só há dois temas, Glicínia e OLED ([sumi]), e o player usa o mesmo da pessoa.
 /// [kids] troca o claro do Heitor pela paleta infantil (Ichigo/Sorairo), com o mesmo desenho.
 ThemeData cgflixBrandTheme(
   ThemeData theme, {
   required bool oled,
   bool sumi = false,
   bool player = false,
+  bool tv = false,
   CgflixThemeVariant? kids,
 }) {
   final dark = oled || theme.brightness == Brightness.dark;
-  final palette = player
+  final palette = tv && (player || kids == null)
+      ? (sumi ? CgflixPalette.oled : CgflixPalette.glicinia)
+      : player
       ? CgflixPalette.player
       : kids == CgflixThemeVariant.ichigo
       ? (dark ? CgflixPalette.ichigoNoite : CgflixPalette.ichigo)
@@ -325,6 +331,9 @@ ThemeData _heitor(ThemeData branded, {ColorScheme s = cgflixHeitorScheme, Cgflix
           textMuted: s.onSurfaceVariant,
         ),
       p,
+      // Na TV as peças da V2 (player, folhas, trilho) seguem o tema sem precisar de `SobOTemaDaV2`.
+      if (p.variant == CgflixThemeVariant.glicinia) TemaHeisuca.glicinia,
+      if (p.variant == CgflixThemeVariant.oled) TemaHeisuca.oled,
     ],
   );
 }
@@ -353,9 +362,12 @@ Widget cgflixSystemBars(BuildContext context, Widget child) =>
 
 /// Player, abertura do vídeo e controles do player: sempre escuros (Isis), nos dois temas.
 /// Folhas e diálogos abertos de dentro do player herdam este tema.
-Widget cgflixAlwaysDark(Widget child) => Theme(
-  data: monoTheme(dark: true, player: true),
-  child: AnnotatedRegion<SystemUiOverlayStyle>(value: cgflixSystemOverlay(Brightness.dark), child: child),
+/// Na TV os dois temas já são escuros, e o player continua no que a pessoa escolheu.
+Widget cgflixAlwaysDark(Widget child) => Builder(
+  builder: (context) => Theme(
+    data: monoTheme(dark: true, player: true, sumi: context.cgflix.variant == CgflixThemeVariant.oled),
+    child: AnnotatedRegion<SystemUiOverlayStyle>(value: cgflixSystemOverlay(Brightness.dark), child: child),
+  ),
 );
 
 /// Ponta a ponta de verdade no Android: o app desenha atrás da barra de status e da de

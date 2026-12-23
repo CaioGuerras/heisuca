@@ -11,6 +11,9 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:heisuca/database/app_database.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/media/ids.dart';
+import 'package:heisuca/providers/download_provider.dart';
+import 'package:heisuca/services/subtitle_preference.dart';
+import 'package:heisuca/services/track_selection_service.dart';
 import 'package:heisuca/media/media_kind.dart';
 import 'package:heisuca/media/media_backend.dart';
 import 'package:heisuca/media/media_server_client.dart';
@@ -21,6 +24,7 @@ import 'package:heisuca/mpv/mpv.dart';
 import 'package:heisuca/providers/account_preferences_controller.dart';
 import 'package:heisuca/providers/multi_server_provider.dart';
 import 'package:heisuca/providers/playback_state_provider.dart';
+import 'package:heisuca/providers/offline_mode_provider.dart';
 import 'package:heisuca/screens/video_player_screen.dart';
 import 'package:heisuca/services/download_storage_service.dart';
 import 'package:heisuca/services/episode_navigation_service.dart';
@@ -426,7 +430,7 @@ void main() {
     );
   });
 
-  Future<({GlobalKey<VideoPlayerScreenState> key, _ReloadPlayer player})> pumpReloadScreen(
+  Future<({GlobalKey<VideoPlayerScreenState> key, _ReloadPlayer player, _ReloadClient client})> pumpReloadScreen(
     WidgetTester tester, {
     bool episode = false,
   }) async {
@@ -451,6 +455,7 @@ void main() {
       serverId: 'srv-1',
       backend: MediaBackend.jellyfin,
       kind: episode ? MediaKind.episode : MediaKind.movie,
+      grandparentId: episode ? 'series-a' : null,
     );
     await tester.pumpWidget(
       MultiProvider(
@@ -461,6 +466,8 @@ void main() {
           ChangeNotifierProvider<AccountPreferencesController>.value(value: accountPreferences),
 
           Provider<AppDatabase>.value(value: db),
+          ChangeNotifierProvider<DownloadProvider>(create: (_) => _NoDownloads()),
+          ChangeNotifierProvider(create: (_) => OfflineModeProvider(multi.manager)),
         ],
         child: MaterialApp(
           home: VideoPlayerScreen(key: key, metadata: item, selectedQualityPreset: TranscodeQualityPreset.original),
@@ -470,7 +477,101 @@ void main() {
     final fakePlayer = _ReloadPlayer(opens: true);
     addTearDown(fakePlayer.dispose);
     key.currentState!.player = fakePlayer;
-    return (key: key, player: fakePlayer);
+    return (key: key, player: fakePlayer, client: client);
+  }
+
+  for (final entry in ['botão Próximo', 'autoplay', 'fallback']) {
+    for (final scenario in [
+      'escolha',
+      'só áudio',
+      'só legenda',
+      'sem escolha',
+      'outra série',
+      'servidor',
+      'outra conta',
+    ]) {
+      testWidgets('herança por $entry: $scenario', (tester) async {
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('window_manager'),
+          (call) async => false,
+        );
+        addTearDown(
+          () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(
+            const MethodChannel('window_manager'),
+            null,
+          ),
+        );
+        await SettingsService.instance.write(SettingsService.playNextCountdown, 0);
+        await SettingsService.instance.write(SettingsService.autoPlayNextEpisode, true);
+        await SettingsService.instance.write(SettingsService.stillWatchingEpisodes, 0);
+        await withMockPlayerChannels(
+          methodChannelName: 'app.heisuca/mpv_player',
+          eventChannelName: 'app.heisuca/mpv_player/events',
+          testBody: () async {
+            final screen = await pumpReloadScreen(tester, episode: true);
+            final state = screen.key.currentState!;
+            await state.debugWirePlayerStreamsForTesting();
+            screen.player.emitPlaybackRestart();
+            await state.debugMarkPlaybackStartedForTesting();
+            await tester.pump();
+            await pumpUntil(tester, () => screen.client.initializations.isNotEmpty);
+            screen.client.initializations.clear();
+            final target = testMediaItem(
+              id: 'ep-2',
+              kind: MediaKind.episode,
+              serverId: 'srv-1',
+              backend: MediaBackend.jellyfin,
+              grandparentId: scenario == 'outra série' ? 'series-b' : 'series-a',
+            );
+            state.debugCommitAdjacentEpisodesForTesting(
+              AdjacentEpisodes(
+                next: target,
+                nextStatus: QueueNavigationStatus.found,
+                previousStatus: QueueNavigationStatus.boundary,
+              ),
+            );
+            await tester.pump();
+            final controls = tester.widget<PlexVideoControls>(find.byType(PlexVideoControls));
+            if (scenario != 'sem escolha' && scenario != 'só legenda') {
+              await controls.onAudioTrackChanged!(const AudioTrack(id: '2', language: 'por', title: 'Principal'));
+            }
+            if (scenario != 'sem escolha' && scenario != 'só áudio') {
+              await controls.onSubtitleTrackChanged!(SubtitleTrack.off);
+            }
+            if (scenario == 'servidor') {
+              await SettingsService.instance.write(SettingsService.followServerTrackSelections, true);
+            }
+            if (scenario == 'outra conta') screen.client.authenticationSessionId = Object();
+            if (entry == 'fallback') state.player = null;
+            if (entry == 'autoplay') {
+              state.debugCompleteVideoForTesting();
+            } else {
+              controls.onNext!();
+            }
+            final inheritsAudio = scenario == 'escolha' || scenario == 'só áudio';
+            final inheritsSubtitle = scenario == 'escolha' || scenario == 'só legenda';
+            if (entry == 'fallback') {
+              await pumpUntil(tester, () => screen.key.currentState == null);
+              final successor = tester.widget<VideoPlayerScreen>(find.byType(VideoPlayerScreen));
+              expect(successor.metadata.id, 'ep-2');
+              expect(successor.episodeTrackCarry?.audio?.id, inheritsAudio ? carriedAudioTrackId : null);
+              expect(successor.episodeTrackCarry?.subtitle, inheritsSubtitle ? const SubtitlePreference.off() : null);
+            } else {
+              await pumpUntil(tester, () => screen.client.initializations.isNotEmpty);
+              final options = screen.client.initializations.last;
+              expect(options.metadata.id, 'ep-2');
+              expect(options.preferredAudioTrack?.id, inheritsAudio ? carriedAudioTrackId : null);
+              expect(options.preferredAudioTrack?.language, inheritsAudio ? 'por' : null);
+              expect(options.preferredSubtitleTrack, inheritsSubtitle ? const SubtitlePreference.off() : null);
+              expect(options.selectedAudioStreamId, isNull);
+              await pumpUntil(tester, () => screen.player.openCalls == 1);
+            }
+            await tester.pumpWidget(const SizedBox.shrink());
+            if (entry == 'fallback') await screen.player.dispose();
+          },
+        );
+      });
+    }
   }
 
   for (final endTimer in [false, true]) {
@@ -956,9 +1057,24 @@ class _ReloadPlayer extends FakeSyncPlayer {
 
   @override
   Future<void> selectSubtitleTrack(SubtitleTrack track) async {}
+
+  @override
+  Future<void> selectAudioTrack(AudioTrack track) async {}
+}
+
+class _NoDownloads extends ChangeNotifier implements DownloadProvider {
+  @override
+  Future<DownloadedMediaItem?> getCompletedDownload(String globalKey) async => null;
+  @override
+  bool isDownloaded(String globalKey) => false;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 class _ReloadClient with PlaybackReportRecorder implements MediaServerClient {
+  @override
+  Object authenticationSessionId = Object();
+  final initializations = <PlaybackInitializationOptions>[];
   final reports = <PlaybackReportCall>[];
   Completer<void>? stopGate;
   Completer<void>? startGate;
@@ -978,11 +1094,13 @@ class _ReloadClient with PlaybackReportRecorder implements MediaServerClient {
   Map<String, String> get streamHeaders => const {};
 
   @override
-  Future<PlaybackInitializationResult> getPlaybackInitialization(PlaybackInitializationOptions options) async =>
-      PlaybackInitializationResult(
-        availableVersions: const [],
-        videoUrl: 'https://example.invalid/${options.metadata.id}',
-      );
+  Future<PlaybackInitializationResult> getPlaybackInitialization(PlaybackInitializationOptions options) async {
+    initializations.add(options);
+    return PlaybackInitializationResult(
+      availableVersions: const [],
+      videoUrl: 'file:///fixture/${options.metadata.id}.mkv',
+    );
+  }
 
   @override
   Future<void> onPlaybackReport(PlaybackReportCall call) async {

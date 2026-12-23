@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter/material.dart';
@@ -7,22 +6,16 @@ import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:flutter/services.dart';
 import 'package:logger/logger.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import '../../focus/focusable_action_bar.dart';
 import '../../widgets/app_icon.dart';
 import '../../focus/key_event_utils.dart';
 import '../../navigation/page_refresh_shortcut.dart';
 import '../../i18n/strings.g.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
-import '../../main.dart' show gitCommit;
-import '../../services/background_work_diagnostics_service.dart';
-import '../../services/device_performance.dart';
 import '../../services/diagnostic_text.dart';
+import '../../services/relatorio_de_diagnostico.dart';
 import '../../services/startup_diagnostics.dart';
-import '../../services/video_decode_capabilities.dart';
 import '../../utils/app_logger.dart';
-import '../../utils/formatters.dart';
-import '../../utils/platform_detector.dart';
 import '../../utils/snackbar_helper.dart';
 import '../../widgets/desktop_app_bar.dart';
 import '../../widgets/system_bottom_inset.dart';
@@ -119,54 +112,8 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
   }
 
   Future<void> _loadDeviceInfo() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    final deviceInfo = widget.deviceInfoPlugin ?? DeviceInfoPlugin();
-    final buffer = StringBuffer();
-    final commitSuffix = gitCommit.isNotEmpty ? ' ${gitCommit.substring(0, 7)}' : '';
-    buffer.writeln('${t.app.title} v${packageInfo.version} (${packageInfo.buildNumber})$commitSuffix');
-
-    if (Platform.isAndroid) {
-      final info = await deviceInfo.androidInfo;
-      buffer.writeln('Android ${info.version.release} (API ${info.version.sdkInt})');
-      buffer.writeln('${info.manufacturer} ${info.model}');
-      if (PlatformDetector.isTV()) {
-        final reasons = TvDetectionService.tvDetectionReasonsSync();
-        final suffix = reasons.isEmpty ? '' : ' (${reasons.join(', ')})';
-        buffer.writeln('TV mode: yes$suffix');
-      }
-      // Renderer + effects tier turn "did the reduced tier engage on this
-      // device" into something answerable from any uploaded log (#1349).
-      String renderer;
-      try {
-        renderer = await const MethodChannel('app.heisuca/theme').invokeMethod<String>('getRenderer') ?? 'unknown';
-      } catch (_) {
-        renderer = 'unknown';
-      }
-      buffer.writeln('Renderer: $renderer');
-      // "Are downloads allowed to run in the background" is the single most
-      // asked support question; answering it from the uploaded log turns a
-      // four-message thread into one reply.
-      final backgroundWork = BackgroundWorkDiagnosticsService.instance;
-      await backgroundWork.refresh();
-      buffer.writeln('Background: ${backgroundWork.describeSync()}');
-    } else if (Platform.isIOS) {
-      final info = await deviceInfo.iosInfo;
-      buffer.writeln('iOS ${info.systemVersion}');
-      buffer.writeln(info.utsname.machine);
-    } else if (Platform.isMacOS) {
-      final info = await deviceInfo.macOsInfo;
-      buffer.writeln('macOS ${info.osRelease}');
-      buffer.writeln(info.model);
-    } else if (Platform.isLinux) {
-      final info = await deviceInfo.linuxInfo;
-      buffer.writeln('Linux ${info.versionId ?? info.id}');
-    }
-
-    buffer.writeln('Effects: ${DevicePerformance.describeSync()}');
-    buffer.writeln('Display: ${DevicePerformance.describeDisplay()}');
-    buffer.writeln('Video decoders: ${VideoDecodeCapabilities.describeSync()}');
-
-    setStateIfMounted(() => _deviceInfo = buffer.toString().trimRight());
+    final texto = await descreverAparelho(deviceInfo: widget.deviceInfoPlugin);
+    setStateIfMounted(() => _deviceInfo = texto);
   }
 
   @override
@@ -181,14 +128,6 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
     setState(() {
       _logs = MemoryLogOutput.getLogs();
     });
-  }
-
-  String _formatTime(DateTime time) {
-    final hour = padNumber(time.hour, 2);
-    final minute = padNumber(time.minute, 2);
-    final second = padNumber(time.second, 2);
-    final millisecond = padNumber(time.millisecond, 3);
-    return '$hour:$minute:$second.$millisecond';
   }
 
   /// Whether there is anything worth copying or clearing.
@@ -221,23 +160,7 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
       ?StartupDiagnosticsStore.pending?.describe(),
     ];
     final header = sections.isEmpty ? '' : '${sections.join('\n\n')}\n---\n';
-    final logs = StringBuffer();
-    var isFirst = true;
-    for (final log in _logs.reversed) {
-      if (!isFirst) {
-        logs.write('\n');
-      }
-      isFirst = false;
-
-      logs.write('[${_formatTime(log.timestamp)}] [${log.level.name.toUpperCase()}] ${log.message}');
-      if (log.error != null) {
-        logs.write('\nError: ${log.error}');
-      }
-      if (log.stackTrace != null) {
-        logs.write('\nStack trace:\n${log.stackTrace}');
-      }
-    }
-    final logText = logs.toString();
+    final logText = formatarRegistros(_logs);
     return maxBytes == null
         ? '$header$logText'
         : constrainDiagnosticText(header: header, logs: logText, maxBytes: maxBytes);
@@ -301,7 +224,7 @@ class _LogsScreenState extends State<LogsScreen> with MountedSetStateMixin {
     final color = _getLevelColor(log.level);
     return [
       TextSpan(
-        text: '[${_formatTime(log.timestamp)}] ',
+        text: '[${horaDoRegistro(log.timestamp)}] ',
         style: TextStyle(color: color.withValues(alpha: 0.6)),
       ),
       TextSpan(

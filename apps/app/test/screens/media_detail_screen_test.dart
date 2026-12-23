@@ -1901,6 +1901,8 @@ void main() {
       // The hero scrim washes artwork toward the near-white light background;
       // the old hard-coded white title vanished into it on bright covers.
       final show = buildShow();
+      // O tema claro só existe fora da TV: na TV as duas vagas são escuras.
+      TvDetectionService.debugSetAppleTVOverride(false);
       final theme = monoTheme(dark: false);
       await pumpPhoneDetail(tester, singleSeasonClient(show), show, theme: theme);
 

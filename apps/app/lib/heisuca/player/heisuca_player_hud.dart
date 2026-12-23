@@ -191,7 +191,7 @@ class HeisucaPlayerTabs extends StatelessWidget {
     );
     final codec = (sub.codec ?? '').toLowerCase();
     final ass = codec == 'ass' || codec == 'ssa';
-    return ass ? '${label.primary} (ASS)' : label.primary;
+    return ass ? '${label.primary} · ASS' : label.primary;
   }
 
   @override

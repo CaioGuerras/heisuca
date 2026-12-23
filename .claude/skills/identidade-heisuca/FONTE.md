@@ -64,8 +64,11 @@ O que é próprio do projeto (sem fonte externa): seções 1, 2, 6 e 8 da SKILL.
   https://github.com/heydamir/unslop/blob/620163eedb3529d9cd23a3994ed8d287d06f760d/LICENSE
 - **Crédito exigido:** Part of unslop by Damir Sokolovsky (@heydamir), CC BY 4.0.
 - **Lido:** `SKILL.md` (236 linhas), `signs.md` (122 linhas) e `tokens.md` (137 linhas), inteiros.
-- **Mudanças (CC BY 4.0, seção 3a):** material adaptado. Traduzido para o português, reduzido a cinco perguntas e
+- **Mudanças (CC BY 4.0, seção 3a):** material adaptado. Traduzido para o português, reduzido a seis perguntas e
   aplicado ao Heisuca (acervo como protagonista, neutros com matiz, Sora nos títulos). Sem endosso do autor.
+- **Acréscimo (10/12/2026):** o item 6 da seção 4 (sem ponto de exclamação) vem de `skills/unslop/references/signs.md`,
+  seção Copy, commit 8091f22aaf303843caf45528541f746b4767e3de, mesma licença CC BY 4.0. Traduzido e parafraseado; o
+  crédito exigido já está na seção 4 da SKILL.md. Aprovado pelo mantenedor em 10/12/2026.
 
 ### 6. awesome-design-md — estrutura do documento de tela (seção 7)
 

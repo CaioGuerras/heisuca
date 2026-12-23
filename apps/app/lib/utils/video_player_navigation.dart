@@ -19,6 +19,7 @@ import '../services/external_player_service.dart';
 import '../services/local_playback_history.dart';
 import '../services/offline_watch_sync_service.dart';
 import '../services/settings_service.dart';
+import '../services/episode_track_carry.dart';
 import '../services/playback_launch_observer.dart';
 import '../services/playback_coordinator.dart';
 import '../services/music/music_playback_service.dart';
@@ -289,6 +290,7 @@ Future<ResolvedMediaVersionPreference?> resolveSavedMediaVersionFor(MediaItem me
 Future<bool?> navigateToVideoPlayer(
   BuildContext context, {
   required MediaItem metadata,
+  EpisodeTrackCarry? episodeTrackCarry,
   AudioTrack? preferredAudioTrack,
   SubtitleTrack? preferredSubtitleTrack,
   SubtitleTrack? preferredSecondarySubtitleTrack,
@@ -304,7 +306,11 @@ Future<bool?> navigateToVideoPlayer(
   bool explicitStartPolicy = false,
   PlaybackLaunchObserver? launchObserver,
 }) async {
-  bool launchCurrent() => (isLaunchCurrent?.call() ?? true) && (launchObserver?.isCurrent ?? true);
+  final carryManager = episodeTrackCarry == null ? null : context.read<MultiServerProvider>().serverManager;
+  bool carryCurrent() =>
+      episodeTrackCarry == null ||
+      episodeTrackCarry.scope.accepts(metadata, carryManager?.getClient(ServerId(episodeTrackCarry.scope.serverId)));
+  bool launchCurrent() => (isLaunchCurrent?.call() ?? true) && (launchObserver?.isCurrent ?? true) && carryCurrent();
   if (!launchCurrent()) return null;
   if (resolveWatchState) {
     metadata = context.readFreshWatchState(metadata);
@@ -455,6 +461,7 @@ Future<bool?> navigateToVideoPlayer(
     final route = VideoPlayerRoute(
       builder: (_) => VideoPlayerScreen(
         metadata: metadata,
+        episodeTrackCarry: episodeTrackCarry,
         preferredAudioTrack: preferredAudioTrack,
         preferredSubtitleTrack: preferredSubtitleTrack,
         preferredSecondarySubtitleTrack: preferredSecondarySubtitleTrack,
@@ -465,7 +472,9 @@ Future<bool?> navigateToVideoPlayer(
         isOffline: isOffline,
         initialPosition: initialPosition,
         strictMediaSelection: strictMediaSelection,
-        isLaunchCurrent: isLaunchCurrent,
+        isLaunchCurrent: episodeTrackCarry == null
+            ? isLaunchCurrent
+            : () => (isLaunchCurrent?.call() ?? true) && carryCurrent(),
         launchObserver: launchObserver,
       ),
     );

@@ -28,9 +28,6 @@ class UpdateLayout extends StatelessWidget {
   static const double largura = 640;
   static const double larguraNaTv = 720;
 
-  /// Quanto a letra cresce na TV, vista de longe.
-  static const double letraNaTv = 1.3;
-
   @override
   Widget build(BuildContext context) {
     final tv = PlatformDetector.isTV();
@@ -38,56 +35,53 @@ class UpdateLayout extends StatelessWidget {
     // Na TV a margem segura já afasta da borda: lá, como no celular, a margem da lista só abriga o anel de foco.
     const margem = Forma.espaco4;
     return SobOTemaDaV2(
-      child: MediaQuery(
-        data: tv ? media.copyWith(textScaler: TextScaler.linear(media.textScaler.scale(1) * letraNaTv)) : media,
-        child: Builder(
-          builder: (context) {
-            final tema = TemaHeisuca.de(context);
-            return Scaffold(
-              backgroundColor: tema.fundo,
-              body: SafeArea(
-                minimum: tv ? HeisucaTvAreaSegura.margem(media.size) : EdgeInsets.zero,
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: tv ? larguraNaTv : largura),
-                    child: DefaultTextStyle.merge(
-                      style: Tipo.texto(tema),
-                      child: FocusTraversalGroup(
-                        policy: WidgetOrderTraversalPolicy(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!tv)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(Forma.espaco2, Forma.espaco2, Forma.espaco2, 0),
-                                child: BotaoDeIcone(
-                                  icone: Symbols.arrow_back_rounded,
-                                  rotulo: 'Voltar',
-                                  aoTocar: () => unawaited(Navigator.of(context).maybePop()),
-                                ),
-                              ),
+      child: Builder(
+        builder: (context) {
+          final tema = TemaHeisuca.de(context);
+          return Scaffold(
+            backgroundColor: tema.fundo,
+            body: SafeArea(
+              minimum: tv ? HeisucaTvAreaSegura.margem(media.size) : EdgeInsets.zero,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: tv ? larguraNaTv : largura),
+                  child: DefaultTextStyle.merge(
+                    style: Tipo.texto(tema),
+                    child: FocusTraversalGroup(
+                      policy: WidgetOrderTraversalPolicy(),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (!tv)
                             Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                margem,
-                                tv ? 0 : Forma.espaco2,
-                                margem,
-                                tv ? 0 : Forma.espaco4,
+                              padding: const EdgeInsets.fromLTRB(Forma.espaco2, Forma.espaco2, Forma.espaco2, 0),
+                              child: BotaoDeIcone(
+                                icone: Symbols.arrow_back_rounded,
+                                rotulo: 'Voltar',
+                                aoTocar: () => unawaited(Navigator.of(context).maybePop()),
                               ),
-                              child: Semantics(header: true, child: Text(titulo, style: Tipo.titulo(tema))),
                             ),
-                            Expanded(
-                              child: _ListaDaTela(tv: tv, children: children),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              margem,
+                              tv ? 0 : Forma.espaco2,
+                              margem,
+                              tv ? 0 : Forma.espaco4,
                             ),
-                          ],
-                        ),
+                            child: Semantics(header: true, child: Text(titulo, style: Tipo.titulo(tema))),
+                          ),
+                          Expanded(
+                            child: _ListaDaTela(tv: tv, children: children),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
-            );
-          },
-        ),
+            ),
+          );
+        },
       ),
     );
   }

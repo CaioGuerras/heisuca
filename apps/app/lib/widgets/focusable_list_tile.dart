@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../focus/focusable_tile_mixin.dart';
 import '../cgflix/cgflix_configuracoes.dart';
+import '../heisuca/tv/heisuca_tv_painel.dart';
 import '../utils/platform_detector.dart';
 import 'clickable_cursor.dart';
 
@@ -69,6 +70,7 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
 
   @override
   Widget build(BuildContext context) {
+    if (PainelDoPlayerTv.em(context)) return _linhaDaTv();
     final automotive = PlatformDetector.isAutomotive() || CgflixSettingsLook.of(context); // CGFLIX: altura M3
 
     return MouseRegion(
@@ -97,6 +99,35 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
       ),
     );
   }
+
+  /// A mesma linha, no desenho do painel do player da TV.
+  Widget _linhaDaTv() => MolduraDaLinhaTv(
+    focusNode: effectiveFocusNode,
+    escolhida: widget.selected,
+    construir: (context, linha) => ListTile(
+      title: linha.nome(widget.title),
+      subtitle: linha.detalhe(widget.subtitle),
+      leading: linha.lado(widget.leading),
+      trailing: linha.lado(widget.trailing),
+      onTap: widget.onTap,
+      onLongPress: widget.onLongPress,
+      enabled: widget.enabled,
+      selected: widget.selected,
+      selectedColor: linha.tema.texto,
+      tileColor: linha.fundo,
+      selectedTileColor: linha.fundo,
+      focusColor: Colors.transparent,
+      shape: LinhaDoPainelTv.forma,
+      contentPadding: LinhaDoPainelTv.recuo,
+      visualDensity: VisualDensity.standard,
+      minTileHeight: LinhaDoPainelTv.altura,
+      minVerticalPadding: LinhaDoPainelTv.respiro,
+      focusNode: effectiveFocusNode,
+      autofocus: widget.autofocus,
+      horizontalTitleGap: widget.horizontalTitleGap,
+      minLeadingWidth: widget.minLeadingWidth,
+    ),
+  );
 }
 
 /// A SwitchListTile that accepts a FocusNode for keyboard/controller navigation.
@@ -167,6 +198,7 @@ class _FocusableSwitchListTileState extends State<FocusableSwitchListTile>
 
   @override
   Widget build(BuildContext context) {
+    if (PainelDoPlayerTv.em(context)) return _linhaDaTv();
     final automotive = PlatformDetector.isAutomotive() || CgflixSettingsLook.of(context); // CGFLIX: altura M3
     return ClickableCursor(
       enabled: widget.onChanged != null,
@@ -186,6 +218,42 @@ class _FocusableSwitchListTileState extends State<FocusableSwitchListTile>
       ),
     );
   }
+
+  /// A mesma linha, no desenho do painel do player da TV. O interruptor escurece junto, para aparecer no branco.
+  Widget _linhaDaTv() => MolduraDaLinhaTv(
+    focusNode: effectiveFocusNode,
+    escolhida: false,
+    construir: (context, linha) => Theme(
+      data: Theme.of(context).copyWith(
+        focusColor: Colors.transparent,
+        switchTheme: linha.foco
+            ? SwitchThemeData(
+                thumbColor: WidgetStatePropertyAll(linha.tema.botaoFundo),
+                trackColor: WidgetStateProperty.resolveWith(
+                  (estados) =>
+                      linha.tema.botaoTexto.withValues(alpha: estados.contains(WidgetState.selected) ? 1 : 0.5),
+                ),
+                trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+              )
+            : null,
+      ),
+      child: SwitchListTile(
+        title: linha.nome(widget.title),
+        subtitle: linha.detalhe(widget.subtitle),
+        secondary: linha.lado(widget.secondary),
+        value: widget.value,
+        onChanged: widget.onChanged,
+        tileColor: linha.fundo,
+        shape: LinhaDoPainelTv.forma,
+        contentPadding: LinhaDoPainelTv.recuo,
+        visualDensity: VisualDensity.standard,
+        focusNode: effectiveFocusNode,
+        autofocus: widget.autofocus,
+        horizontalTitleGap: widget.horizontalTitleGap,
+        minLeadingWidth: widget.minLeadingWidth,
+      ),
+    ),
+  );
 }
 
 /// A CheckboxListTile that accepts a FocusNode for keyboard/controller navigation.

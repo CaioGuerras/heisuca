@@ -1,5 +1,5 @@
 // Escolha única de tema, persistida na chave histórica theme_mode.
-// TV: Escuro e OLED. Outros aparelhos: também Automático e Claro.
+// TV: Glicínia e OLED. Outros aparelhos: também Automático e Claro.
 import 'package:flutter/widgets.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -9,7 +9,7 @@ import '../widgets/setting_tile.dart';
 import '../utils/platform_detector.dart';
 import '../utils/tela_oled.dart';
 
-/// A TV oferece só os dois temas escuros oficiais.
+/// A TV oferece só os dois temas escuros oficiais: Glicínia e OLED.
 List<settings.ThemeMode> get cgflixThemeChoices => PlatformDetector.isTV()
     ? const [settings.ThemeMode.oled, settings.ThemeMode.sumi]
     : const [settings.ThemeMode.system, settings.ThemeMode.oled, settings.ThemeMode.light, settings.ThemeMode.sumi];
@@ -17,7 +17,7 @@ String cgflixThemeName(settings.ThemeMode mode) => switch (mode) {
   settings.ThemeMode.light => 'Claro',
   settings.ThemeMode.system => 'Automático',
   settings.ThemeMode.sumi => 'OLED',
-  settings.ThemeMode.dark || settings.ThemeMode.oled => 'Escuro',
+  settings.ThemeMode.dark || settings.ThemeMode.oled => PlatformDetector.isTV() ? 'Glicínia' : 'Escuro',
 };
 String cgflixThemeDescription(settings.ThemeMode mode) => switch (mode) {
   settings.ThemeMode.light => 'Fundo claro',

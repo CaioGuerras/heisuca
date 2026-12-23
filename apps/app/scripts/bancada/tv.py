@@ -59,6 +59,7 @@ KEY_MENU = 82
 KEY_SEARCH = 84
 KEY_MEDIA_PLAY_PAUSE = 85
 KEY_MEDIA_FAST_FORWARD = 90
+KEY_MEDIA_PAUSE = 127
 
 
 def tecla(codigo, espera=1.0):
@@ -85,6 +86,11 @@ def dpad_right(espera=1.0):
 
 def dpad_center(espera=1.5):
     tecla(KEY_CENTER, espera)
+
+
+def tecla_pausar(espera=0.15):
+    """Só pausa: se o vídeo já estiver parado, não volta a tocar."""
+    tecla(KEY_MEDIA_PAUSE, espera)
 
 
 def back(espera=1.5):
@@ -159,10 +165,11 @@ def _salvar_rotulos_tv(destino, nos):
         pass
 
 
-def capturar_player_pausado_tv(destino, tentativas=6):
-    """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
+def _acordar_controles_do_player_tv(tentativas, intervalo):
+    """Seta para baixo até os controles aparecerem na hierarquia.
 
-    Emuladores lentos ainda podem estar carregando o vídeo aqui: insistir algumas vezes antes de reprovar.
+    Tocando, eles somem em 4 s, antes de o dump acabar no emulador lento; pausado, ficam. Por isso, se não
+    aparecerem, pausar pela tecla de mídia: o OK anterior pode ter caído em "Pular abertura" e não na pausa.
     """
     nos = []
     for _ in range(tentativas):
@@ -170,7 +177,17 @@ def capturar_player_pausado_tv(destino, tentativas=6):
         nos = dump_tv()
         if controles_do_player_tv_visiveis(nos):
             break
-        time.sleep(1.5)
+        tecla_pausar()
+        time.sleep(intervalo)
+    return nos
+
+
+def capturar_player_pausado_tv(destino, tentativas=6):
+    """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
+
+    Emuladores lentos ainda podem estar carregando o vídeo aqui: insistir algumas vezes antes de reprovar.
+    """
+    nos = _acordar_controles_do_player_tv(tentativas, 1.5)
     rotulos = _rotulos_exatos_tv(nos)
     if controles_do_player_tv_visiveis(nos) and rotulos & {'pausar', 'pause'}:
         if _focar_controle_do_player_tv(nos, {'pausar', 'pause'}):
@@ -200,13 +217,7 @@ def menu_de_faixas_tv_aberto(nos):
 
 def capturar_menu_de_faixas_tv(destino):
     """08 só é aprovada após D-pad até a pílula e OK, com confirmação da folha aberta."""
-    nos = []
-    for _ in range(4):
-        dpad_down(espera=0.15)
-        nos = dump_tv()
-        if controles_do_player_tv_visiveis(nos):
-            break
-        time.sleep(1.0)
+    nos = _acordar_controles_do_player_tv(4, 1.0)
     abriu = False
     if _focar_controle_do_player_tv(nos, {'áudio', 'audio', 'legendas', 'subtitles'}):
         dpad_center(espera=1.0)
@@ -514,7 +525,7 @@ def reconhecer_tela_tv(nos):
     # 2. Início do modelo A: destaque com [Assistir] + [Detalhes] ou faixa "Em alta no Brasil"
     if any(t in r for r in rotulos for t in TERMOS_INICIO_MODELO_A):
         return 'inicio'
-    if 'detalhes' in rotulos and any('assistir' in r for r in rotulos):
+    if 'detalhes' in rotulos and any(e_play_do_destaque(r) for r in rotulos):
         return 'inicio'
 
     # 3. Início no trilho antigo: menu lateral com destinos ou termo de início
@@ -614,16 +625,22 @@ def pagina_sobre_tv(nos):
     return 'nada entre você e o filme.' in textos and 'dicas do heisuca' in textos
 
 
-def abrir_sobre_tv(max_passos=12):
-    """Procura o foco de Sobre por D-Pad, independentemente das opções anteriores."""
+def abrir_sobre_tv(max_passos=24):
+    """Procura o foco de Sobre por D-Pad, independentemente das opções anteriores.
+    Os Ajustes da TV são uma coluna só: aqui só se desce. Esquerda e direita trocam o valor da linha com foco."""
+    anterior = None
     for passo in range(max_passos + 1):
         foco = inspecionar_foco(dump_tv())
-        rotulo = (foco.get('texto') or '').splitlines()
-        if foco['visivel'] and rotulo and rotulo[0].strip().lower() == 'sobre':
+        # A linha é lida como "título, valor, dica"; versões antigas separavam por quebra de linha.
+        rotulo = re.split(r'[\n,]', foco.get('texto') or '')
+        if foco['visivel'] and rotulo[0].strip().lower() == 'sobre':
             dpad_center(espera=2.0)
             return pagina_sobre_tv(dump_tv())
-        if passo < max_passos:
-            dpad_down(espera=0.5)
+        atual = (foco.get('bounds'), rotulo[:1])
+        if passo == max_passos or atual == anterior:
+            break
+        dpad_down(espera=0.5)
+        anterior = atual
     return False
 
 
@@ -664,13 +681,24 @@ def abrir_destino_tv(destino, rec=None):
     return por_dpad, True
 
 
+# O botão da lista, entre tocar e Detalhes (Jellyfin: favorito; Plex: minha lista).
+ROTULOS_DA_LISTA_TV = {'favoritar', 'favorito', 'minha lista', 'na minha lista'}
+
+
+def e_play_do_destaque(rotulo):
+    """True no botão de tocar do destaque: "Assistir", "▶  Assistir" ou "Continuar" (obra já começada).
+
+    Compara o rótulo inteiro: "Continuar assistindo" é o título da fileira, não o botão."""
+    return re.sub(r'[^a-zà-ú ]', '', rotulo.lower()).strip() in {'assistir', 'continuar'}
+
+
 def verificar_inicio_vazio(nos):
     """Detecta se a tela de Início na TV está vazia (sem linhas de conteúdo fora do trilho lateral).
 
     Modelo A: o destaque com [Assistir] + [Detalhes] já é conteúdo do servidor, e a fileira Continuar
     assistindo sem itens ("Nenhum item em andamento") é estado normal de conta nova, não Início vazio."""
     rotulos = [(n.get('text') or n.get('desc') or '').strip().lower() for n in nos]
-    if 'detalhes' in rotulos and any('assistir' in r and r != 'continuar assistindo' for r in rotulos):
+    if 'detalhes' in rotulos and any(e_play_do_destaque(r) for r in rotulos):
         return False
     conteudo = [
         n for n in nos
@@ -692,17 +720,18 @@ def verificar_inicio_vazio(nos):
 def focar_destaque_tv(alvo, registrar=None):
     """Leva o foco ao botão `alvo` ('assistir' ou 'detalhes') do destaque do Início modelo A.
 
-    Sobe até achar um dos dois botões (no máximo 4 vezes) e anda para o lado certo; devolve True se o foco
-    terminou no alvo. Evita o percurso às cegas por contagem de teclas, que dependia de onde o foco estava."""
+    O destaque tem três botões: tocar ("Assistir" ou "Continuar"), a lista e Detalhes. Sobe até achar um deles e
+    anda para o lado do alvo; devolve True se o foco terminou nele. Evita o percurso às cegas por contagem de
+    teclas, que dependia de onde o foco estava."""
     rec = registrar or (lambda msg, nos=None: None)
-    for _ in range(5):
-        texto = (inspecionar_foco(dump_tv()).get('texto') or '').lower()
-        if alvo in texto:
+    para_a_direita = alvo == 'detalhes'
+    for _ in range(8):
+        texto = (inspecionar_foco(dump_tv()).get('texto') or '').strip().lower()
+        no_play, nos_detalhes = e_play_do_destaque(texto), texto == 'detalhes'
+        if (nos_detalhes if para_a_direita else no_play):
             return True
-        if 'detalhes' in texto:
-            dpad_left()
-        elif 'assistir' in texto and 'continuar' not in texto:
-            dpad_right()
+        if no_play or nos_detalhes or texto in ROTULOS_DA_LISTA_TV:
+            dpad_right() if para_a_direita else dpad_left()
         else:
             dpad_up()
     rec(f'foco não chegou ao botão {alvo} do destaque')

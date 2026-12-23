@@ -837,6 +837,76 @@ void main() {
       expect(backs, 0);
     });
   });
+
+  group('coluna à direita no player da TV', () {
+    Future<Rect> abrir(WidgetTester tester, {required bool tv, required bool coluna, BoxConstraints? limites}) async {
+      TvDetectionService.debugSetTvOverride(tv);
+      addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      late OverlaySheetController controller;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OverlaySheetHost(
+            colunaNaTv: coluna,
+            child: Builder(
+              builder: (context) {
+                controller = OverlaySheetController.of(context);
+                return const Scaffold(body: SizedBox.expand());
+              },
+            ),
+          ),
+        ),
+      );
+      unawaited(
+        controller.show<void>(
+          constraints: limites,
+          builder: (_) => const BottomSheetPageScaffold(title: 'Áudio e legendas', child: Text('Português')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      return tester.getRect(
+        find.ancestor(of: find.byType(BottomSheetPageScaffold), matching: find.byType(Material)).first,
+      );
+    }
+
+    testWidgets('ocupa a altura toda, colada à direita, com o conteúdo na margem segura', (tester) async {
+      final painel = await abrir(tester, tv: true, coluna: true);
+      expect(painel, const Rect.fromLTWH(1600 - 684, 0, 684, 900));
+      expect(tester.getRect(find.byType(BottomSheetPageScaffold)).top, 47);
+      expect(tester.getRect(find.byType(BottomSheetPageScaffold)).right, lessThanOrEqualTo(1600));
+    });
+
+    testWidgets('não escurece o vídeo', (tester) async {
+      await abrir(tester, tv: true, coluna: true);
+      final veus = tester
+          .widgetList<ColoredBox>(find.byType(ColoredBox))
+          .where((c) => c.color.a > 0 && c.color.a < 1 && c.color.r == 0 && c.color.g == 0 && c.color.b == 0);
+      expect(veus, isEmpty);
+    });
+
+    testWidgets('sem a opção, a TV continua com a folha centralizada', (tester) async {
+      final painel = await abrir(tester, tv: true, coluna: false);
+      expect(painel.width, 700);
+      expect(painel.center.dx, 800);
+      expect(painel.height, lessThan(900));
+    });
+
+    testWidgets('fora da TV a opção não muda nada', (tester) async {
+      final painel = await abrir(tester, tv: false, coluna: true);
+      expect(painel.width, 700);
+      expect(painel.center.dx, 800);
+      expect(painel.bottom, 900);
+    });
+
+    testWidgets('folha com medida própria mantém a medida', (tester) async {
+      final painel = await abrir(tester, tv: true, coluna: true, limites: const BoxConstraints(maxWidth: 420));
+      expect(painel.width, 420);
+      expect(painel.center.dx, 800);
+    });
+  });
 }
 
 /// Shrink-wrapping list for the sizing tests: 40px rows by default, or a

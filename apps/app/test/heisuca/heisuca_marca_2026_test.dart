@@ -12,7 +12,9 @@ import 'package:heisuca/cgflix/cgflix_theme_picker.dart';
 import 'package:heisuca/services/settings_service.dart' as settings;
 import 'package:heisuca/utils/platform_detector.dart';
 import 'package:heisuca/heisuca/theme/temas/tema_shikkoku.dart';
+import 'package:heisuca/heisuca/theme/temas/tema_glicinia.dart';
 import 'package:heisuca/heisuca/theme/temas/tema_hisui.dart';
+import 'package:heisuca/heisuca/theme/temas/tema_oled.dart';
 import 'package:heisuca/heisuca/theme/temas/tema_sumi.dart';
 import '../test_helpers/prefs.dart';
 
@@ -78,16 +80,16 @@ void main() {
       expect(service.readNullableString('theme_mode'), entrada.value);
     });
   }
-  test('TV migra tema claro salvo para Shikkoku', () async {
+  test('TV migra tema claro salvo para o escuro padrão', () async {
     TvDetectionService.debugSetTvOverride(true);
     resetSharedPreferencesForTest(initialAsync: {'theme_mode': 'light'});
     final service = await settings.SettingsService.getInstance();
     expect(service.read(settings.SettingsService.themeMode).name, 'oled');
     expect(service.readNullableString('theme_mode'), 'oled');
   });
-  test('TV oferece apenas Shikkoku e Sumi', () {
+  test('TV oferece apenas Glicínia e OLED', () {
     TvDetectionService.debugSetTvOverride(true);
-    expect(cgflixThemeChoices.map(cgflixThemeName), ['Escuro', 'OLED']);
+    expect(cgflixThemeChoices.map(cgflixThemeName), ['Glicínia', 'OLED']);
   });
   test('celular oferece Automático e os três temas', () {
     TvDetectionService.debugSetTvOverride(false);
@@ -97,6 +99,8 @@ void main() {
     ('Shikkoku', TemaShikkoku.temaCorFundo, TemaShikkoku.temaCorTexto, TemaShikkoku.temaCorTexto2),
     ('Hisui', TemaHisui.temaCorFundo, TemaHisui.temaCorTexto, TemaHisui.temaCorTexto2),
     ('Sumi', TemaSumi.temaCorFundo, TemaSumi.temaCorTexto, TemaSumi.temaCorTexto2),
+    ('Glicínia', TemaGlicinia.temaCorFundo, TemaGlicinia.temaCorTexto, TemaGlicinia.temaCorTexto2),
+    ('OLED', TemaOled.temaCorFundo, TemaOled.temaCorTexto, TemaOled.temaCorTexto2),
   ]) {
     test('${t.$1}: contraste dos tokens oficiais', () {
       double contraste(Color a, Color b) {
@@ -115,7 +119,7 @@ void main() {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
     expect(cgflixWantsHeitorIcon(settings.ThemeMode.system), isFalse);
   });
-  testWidgets('TV: abertura infantil mantém Shikkoku ou Sumi, mesmo com sistema claro', (tester) async {
+  testWidgets('TV: abertura infantil mantém Glicínia ou OLED, mesmo com sistema claro', (tester) async {
     TvDetectionService.debugSetTvOverride(true);
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);

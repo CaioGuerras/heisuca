@@ -1,5 +1,7 @@
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
+import '../../../design/tema.dart';
+import '../../../utils/platform_detector.dart';
 import '../../../media/media_source_info.dart';
 import '../../../mpv/models.dart';
 import '../../../i18n/strings.g.dart';
@@ -385,7 +387,7 @@ class _TimelineSliderState extends State<TimelineSlider> {
                       min: 0.0,
                       max: max,
                       onChanged: _noopSliderChanged,
-                      activeColor: Colors.white,
+                      activeColor: PlatformDetector.isTV() ? TemaHeisuca.sobreVideo(context).acento : Colors.white,
                       inactiveColor: Colors.transparent,
                     ),
                   ),

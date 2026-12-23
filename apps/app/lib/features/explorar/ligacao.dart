@@ -22,12 +22,17 @@ import '../../media/media_kind.dart';
 import '../../media/media_library.dart';
 import '../../media/media_server_client.dart';
 import '../../mixins/refreshable.dart';
+import '../../models/livetv_channel.dart';
+import '../../models/livetv_program.dart';
 import '../../navigation/main_screen_scope.dart';
 import '../../providers/download_provider.dart';
 import '../../providers/hidden_libraries_provider.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../screens/livetv/live_tv_screen.dart';
 import '../../services/plex_client.dart';
 import '../../utils/download_utils.dart';
+import '../../utils/live_tv_matching.dart';
+import '../../utils/live_tv_player_navigation.dart';
 import '../../widgets/optimized_media_image.dart';
 import '../casca/pilula_do_perfil_ativo.dart';
 import '../inicio/aviso.dart';
@@ -113,6 +118,9 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
 
   List<MediaItem> _itens = const [];
   List<ItemDoExplorar> _cartoes = const [];
+
+  /// TV ao vivo aberta: os canais da fonte (os cartões saem deles, não de [_itens]).
+  List<LiveTvChannel> _canais = const [];
   bool _carregando = true;
   bool _mais = false;
   bool _temMais = false;
@@ -152,8 +160,10 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
     super.dispose();
   }
 
+  bool get _naTvAoVivo => _atual?.biblioteca.isLiveTv ?? false;
+
   void _marcasMudaram() {
-    if (mounted) setState(() => _cartoes = [for (final item in _itens) _emCartao(item)]);
+    if (mounted && !_naTvAoVivo) setState(() => _cartoes = [for (final item in _itens) _emCartao(item)]);
   }
 
   @override
@@ -270,6 +280,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
   }
 
   Future<void> _abrirBiblioteca(_Fonte fonte) async {
+    if (fonte.biblioteca.isLiveTv) return _carregarCanais(fonte);
     final filtros = _carregarFiltros(fonte);
     final geracao = _geracaoDosFiltros;
     // Com "não vistos" ligado, a página precisa saber o nome do filtro nesta biblioteca antes de sair.
@@ -364,11 +375,14 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
 
   void _guardar(List<MediaItem> itens) {
     _itens = itens;
+    _canais = const [];
     _cartoes = [for (final item in itens) _emCartao(item)];
   }
 
   Future<void> _recarregar() async {
-    if (_atual == null) return _carregarFontes();
+    final atual = _atual;
+    if (atual == null) return _carregarFontes();
+    if (atual.biblioteca.isLiveTv) return _carregarCanais(atual);
     ++_geracao;
     setState(() {
       _guardar(const []);
@@ -424,6 +438,86 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         _mais = false;
       });
     }
+  }
+
+  // --- TV ao vivo ----------------------------------------------------------------
+
+  /// A TV ao vivo do servidor é uma biblioteca sem títulos: a lista são os canais, e um toque já abre o canal.
+  Future<void> _carregarCanais(_Fonte fonte) async {
+    final geracao = ++_geracao;
+    setState(() {
+      _guardar(const []);
+      _carregando = true;
+      _mais = false;
+      _temMais = false;
+      _falhouNosTitulos = false;
+    });
+    try {
+      final servidor = fonte.cliente.serverId.value;
+      // O player só abre canal de servidor que já passou pela checagem da TV ao vivo.
+      final info = await ensureLiveTvServerInfo(_servidores, servidor);
+      final canais = await fonte.cliente.liveTv.fetchChannels(lineup: info?.lineup);
+      if (!mounted || geracao != _geracao) return;
+      final escopados = [for (final canal in canais) canal.copyWith(serverId: servidor, liveDvrKey: info?.dvrKey)];
+      setState(() {
+        _canais = escopados;
+        _cartoes = [for (final canal in escopados) _canalEmCartao(fonte.cliente, canal)];
+        _carregando = false;
+      });
+      if (widget.naTv && _cartoes.isNotEmpty) _focarPrimeiro();
+      unawaited(_programasNoAr(fonte.cliente, escopados, geracao));
+    } catch (_) {
+      if (!mounted || geracao != _geracao) return;
+      setState(() {
+        _falhouNosTitulos = true;
+        _carregando = false;
+      });
+    }
+  }
+
+  /// O programa no ar entra embaixo do nome de cada canal. Chega depois dos canais: o guia não segura a lista,
+  /// e sem guia (ou com erro) os cartões ficam só com o nome.
+  Future<void> _programasNoAr(MediaServerClient cliente, List<LiveTvChannel> canais, int geracao) async {
+    try {
+      final agora = DateTime.now();
+      final programas = await cliente.liveTv.fetchSchedule(from: agora, to: agora);
+      if (!mounted || geracao != _geracao) return;
+      final noAr = programaNoArPorCanal(programas, canais, agora: agora);
+      if (noAr.isEmpty) return;
+      setState(() {
+        _cartoes = [
+          for (final canal in canais) _canalEmCartao(cliente, canal, noAr: noAr[liveTvChannelScopeKey(canal)]),
+        ];
+      });
+    } catch (_) {
+      // Sem guia: os canais seguem só com o nome.
+    }
+  }
+
+  void _abrirGuia() {
+    if (!mounted) return;
+    unawaited(Navigator.of(context).push<void>(MaterialPageRoute(builder: (_) => const LiveTvScreen())));
+  }
+
+  ItemDoExplorar _canalEmCartao(MediaServerClient cliente, LiveTvChannel canal, {String? noAr}) => ItemDoExplorar(
+    chave: liveTvChannelScopeKey(canal),
+    titulo: canal.displayName,
+    anos: noAr,
+    arte: canal.thumb == null
+        ? null
+        : (context, tamanho) => OptimizedMediaImage(
+            client: cliente,
+            imagePath: canal.thumb,
+            width: tamanho.width,
+            height: tamanho.height,
+          ),
+    aoTocar: () => _sintonizar(canal),
+    aoSegurar: () => _sintonizar(canal),
+  );
+
+  void _sintonizar(LiveTvChannel canal) {
+    if (!mounted) return;
+    unawaited(navigateToLiveTv(context, multiServer: _servidores, channel: canal, channels: _canais));
   }
 
   // --- O que cada toque faz ------------------------------------------------------
@@ -527,7 +621,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         () => unawaited(_carregarFontes()),
       );
     }
-    if (_falhouNosTitulos && _itens.isEmpty) {
+    if (_falhouNosTitulos && _cartoes.isEmpty) {
       return falha(
         'Não foi possível carregar os títulos',
         'Verifique a conexão e tente de novo.',
@@ -537,7 +631,8 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
     if (!_carregando && _fontes.isEmpty) {
       return const AvisoTv(icone: Symbols.video_library_rounded, titulo: 'Nenhuma biblioteca nesta fonte');
     }
-    if (!_carregando && !_mais && _itens.isEmpty && _atual != null) {
+    if (!_carregando && !_mais && _cartoes.isEmpty && _atual != null) {
+      if (_naTvAoVivo) return const AvisoTv(icone: Symbols.live_tv_rounded, titulo: 'Nenhum canal no ar');
       final filtrado = _genero != null || _soNaoVistos;
       return AvisoTv(
         icone: filtrado ? Symbols.filter_alt_off_rounded : Symbols.video_library_rounded,
@@ -571,7 +666,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         acoes: [Botao(rotulo: 'Tentar novamente', aoTocar: () => unawaited(_carregarFontes()))],
       );
     }
-    if (_falhouNosTitulos && _itens.isEmpty) {
+    if (_falhouNosTitulos && _cartoes.isEmpty) {
       return Aviso(
         icone: Symbols.cloud_off_rounded,
         titulo: 'Não foi possível carregar os títulos',
@@ -613,7 +708,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         carregando: !foraDoAr && _carregando,
         carregandoMais: _mais && _itens.isNotEmpty,
         aoChegarPertoDoFim: _pertoDoFim,
-        aoTentarMais: _falhouNosTitulos && _itens.isNotEmpty ? _tentarMais : null,
+        aoTentarMais: _falhouNosTitulos && _itens.isNotEmpty && !_naTvAoVivo ? _tentarMais : null,
         aviso: _aviso(foraDoAr),
         aoAbrirMenu: MainScreenFocusScope.of(context, listen: false) == null
             ? null
@@ -635,6 +730,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
           if (fonte != null) _escolher(fonte);
         },
         aoAbrirFavoritos: favoritos == null ? null : () => unawaited(cgflixOpenFavorites(context, favoritos)),
+        aoAbrirGuia: _naTvAoVivo && !foraDoAr ? _abrirGuia : null,
         generos: _generos,
         generoAtual: _genero,
         aoEscolherGenero: _escolherGenero,
@@ -647,7 +743,7 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
         carregando: !foraDoAr && _carregando,
         carregandoMais: _mais && _itens.isNotEmpty,
         aoChegarPertoDoFim: _pertoDoFim,
-        aoTentarMais: _falhouNosTitulos && _itens.isNotEmpty ? _tentarMais : null,
+        aoTentarMais: _falhouNosTitulos && _itens.isNotEmpty && !_naTvAoVivo ? _tentarMais : null,
         aviso: _aviso(foraDoAr),
         aoBuscar: () => unawaited(cgflixOpenSearch(context)),
         perfil: const PilulaDoPerfilAtivo(sobreArte: true),
@@ -656,6 +752,26 @@ class _LigacaoDoExplorarState extends State<LigacaoDoExplorar> with Refreshable,
       ),
     );
   }
+}
+
+/// Título do que está no ar [agora] em cada canal, pela chave de [liveTvChannelScopeKey]. Episódio mostra o nome
+/// da série (cabe no cartão); canal sem programa no ar fica de fora.
+Map<String, String> programaNoArPorCanal(List<LiveTvProgram> programas, List<LiveTvChannel> canais, {DateTime? agora}) {
+  final instante = (agora ?? DateTime.now()).millisecondsSinceEpoch ~/ 1000;
+  final noAr = <String, String>{};
+  for (final canal in canais) {
+    for (final programa in programas) {
+      final inicio = programa.beginsAt;
+      final fim = programa.endsAt;
+      if (inicio == null || fim == null || instante < inicio || instante >= fim) continue;
+      if (!liveTvProgramMatchesChannel(programa, canal)) continue;
+      final serie = programa.grandparentTitle?.trim();
+      final titulo = (serie != null && serie.isNotEmpty) ? serie : programa.title.trim();
+      if (titulo.isNotEmpty) noAr[liveTvChannelScopeKey(canal)] = titulo;
+      break;
+    }
+  }
+  return noAr;
 }
 
 /// Selo do tipo no cartão do Explorar: série mostra as temporadas, coleção os filmes; o resto fica sem selo.

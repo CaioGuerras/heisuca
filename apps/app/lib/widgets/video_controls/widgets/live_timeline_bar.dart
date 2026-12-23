@@ -1,12 +1,14 @@
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
+import '../../../design/tema.dart';
 import '../../../i18n/strings.g.dart';
 import '../../../models/livetv_capture_buffer.dart';
 import '../../../mpv/mpv.dart';
 import '../../../focus/card_focus_scope.dart';
 import '../../../focus/focusable_wrapper.dart';
 import '../../../utils/formatters.dart';
+import '../../../utils/platform_detector.dart';
 import '../../clickable_cursor.dart';
 import '../helpers/eager_horizontal_drag_recognizer.dart';
 import '../helpers/render_geometry.dart';
@@ -155,21 +157,23 @@ class _LiveTimelineBarState extends State<LiveTimelineBar> {
   }
 
   Widget _buildVerticalLayout(int displayPos) {
+    final isTv = PlatformDetector.isTV();
     return Padding(
-      padding: const EdgeInsets.all(16),
+      // Na TV a barra já para na margem segura: sem recuo próprio, como na de um filme.
+      padding: isTv ? EdgeInsets.zero : const EdgeInsets.all(16),
       child: Column(
         children: [
           _buildSlider(displayPos),
-          const SizedBox(height: 4),
+          SizedBox(height: isTv ? 8 : 4),
           Align(
             alignment: .centerLeft,
             child: ExcludeSemantics(
               child: Text(
                 _formatEpochTime(context, displayPos),
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 12,
-                  fontFeatures: [FontFeature.tabularFigures()],
+                style: TextStyle(
+                  color: isTv ? Colors.white : Colors.white70,
+                  fontSize: isTv ? 24 : 12,
+                  fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
             ),
@@ -237,6 +241,7 @@ class _LiveTimelineBarState extends State<LiveTimelineBar> {
                     child: CustomPaint(
                       painter: _LiveTimelinePainter(
                         positionFraction: positionFraction,
+                        color: PlatformDetector.isTV() ? TemaHeisuca.sobreVideo(context).acento : Colors.red,
                         showFocusKnob: CardFocusScope.maybeOf(context) ?? false,
                       ),
                     ),
@@ -282,11 +287,12 @@ class _LiveTimelineBarState extends State<LiveTimelineBar> {
 
 class _LiveTimelinePainter extends CustomPainter {
   final double positionFraction;
+  final Color color;
 
   /// D-pad focus: draw the shared focus knob instead of the handle (#2383).
   final bool showFocusKnob;
 
-  _LiveTimelinePainter({required this.positionFraction, required this.showFocusKnob});
+  _LiveTimelinePainter({required this.positionFraction, required this.color, required this.showFocusKnob});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -310,7 +316,7 @@ class _LiveTimelinePainter extends CustomPainter {
           Rect.fromLTRB(0, trackY - trackHeight / 2, posX, trackY + trackHeight / 2),
           trackRadius,
         ),
-        Paint()..color = Colors.red,
+        Paint()..color = color,
       );
     }
 
@@ -327,11 +333,13 @@ class _LiveTimelinePainter extends CustomPainter {
         Rect.fromCenter(center: Offset(posX, trackY), width: thumbWidth, height: thumbHeight),
         Radius.circular(thumbWidth / 2),
       ),
-      Paint()..color = Colors.red,
+      Paint()..color = color,
     );
   }
 
   @override
   bool shouldRepaint(covariant _LiveTimelinePainter oldDelegate) =>
-      positionFraction != oldDelegate.positionFraction || showFocusKnob != oldDelegate.showFocusKnob;
+      positionFraction != oldDelegate.positionFraction ||
+      color != oldDelegate.color ||
+      showFocusKnob != oldDelegate.showFocusKnob;
 }

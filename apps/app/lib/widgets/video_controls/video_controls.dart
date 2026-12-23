@@ -57,6 +57,8 @@ import '../../services/video_volume_controller.dart';
 import '../../utils/codec_utils.dart';
 import '../../utils/formatters.dart';
 import '../../utils/orientation_helper.dart';
+import '../../heisuca/tv/heisuca_tv_area_segura.dart';
+import '../../heisuca/tv/heisuca_tv_painel.dart';
 import '../../utils/platform_detector.dart';
 import '../../utils/player_utils.dart';
 import '../../theme/mono_tokens.dart';
@@ -746,6 +748,45 @@ class PlexVideoControls extends StatefulWidget {
   State<PlexVideoControls> createState() => _PlexVideoControlsState();
 }
 
+/// Véu atrás dos controles. Na TV o título e a barra ocupam a metade de baixo e em cima só há as horas:
+/// o escuro começa mais alto embaixo e é mais leve em cima.
+LinearGradient get _controlsScrim => PlatformDetector.isTV() ? _tvControlsScrim : _defaultControlsScrim;
+
+final _tvControlsScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Colors.black.withValues(alpha: 0.62),
+    Colors.black.withValues(alpha: 0.34),
+    Colors.black.withValues(alpha: 0.10),
+    Colors.transparent,
+    Colors.transparent,
+    Colors.black.withValues(alpha: 0.22),
+    Colors.black.withValues(alpha: 0.56),
+    Colors.black.withValues(alpha: 0.80),
+    Colors.black.withValues(alpha: 0.92),
+  ],
+  stops: const [0.00, 0.10, 0.20, 0.28, 0.42, 0.55, 0.70, 0.85, 1.00],
+);
+
+final _defaultControlsScrim = LinearGradient(
+  begin: Alignment.topCenter,
+  end: Alignment.bottomCenter,
+  colors: [
+    Colors.black.withValues(alpha: 0.78),
+    Colors.black.withValues(alpha: 0.56),
+    Colors.black.withValues(alpha: 0.28),
+    Colors.black.withValues(alpha: 0.07),
+    Colors.transparent,
+    Colors.transparent,
+    Colors.black.withValues(alpha: 0.08),
+    Colors.black.withValues(alpha: 0.30),
+    Colors.black.withValues(alpha: 0.58),
+    Colors.black.withValues(alpha: 0.82),
+  ],
+  stops: const [0.00, 0.07, 0.15, 0.23, 0.30, 0.66, 0.74, 0.83, 0.92, 1.00],
+);
+
 class _PlexVideoControlsState extends State<PlexVideoControls>
     with WindowListener, ListenableBindingsMixin, MountedSetStateMixin {
   /// Janela com lado menor abaixo disto é tamanho de PiP, não de tela.
@@ -1268,142 +1309,117 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                             child: FocusScope(
                               // Prevent focus from entering controls when hidden
                               canRequestFocus: _showControls,
-                              child: AnimatedOpacity(
-                                opacity: _controlsOpaque ? 1.0 : 0.0,
-                                duration: const Duration(milliseconds: 200),
-                                onEnd: () {
-                                  if (!_showControls) {
-                                    widget.chromeController.markControlsHidden();
-                                    if (_controlsMounted) {
-                                      setState(() => _controlsMounted = false);
+                              child: EscondidoPeloPainelDaTv(
+                                child: AnimatedOpacity(
+                                  opacity: _controlsOpaque ? 1.0 : 0.0,
+                                  duration: const Duration(milliseconds: 200),
+                                  onEnd: () {
+                                    if (!_showControls) {
+                                      widget.chromeController.markControlsHidden();
+                                      if (_controlsMounted) {
+                                        setState(() => _controlsMounted = false);
+                                      }
+                                    } else {
+                                      // The fade-in genuinely completed, so a later
+                                      // hide() can rely on a real fade-out retiring
+                                      // controlsPresented via markControlsHidden.
+                                      widget.chromeController.markControlsOpaque();
                                     }
-                                  } else {
-                                    // The fade-in genuinely completed, so a later
-                                    // hide() can rely on a real fade-out retiring
-                                    // controlsPresented via markControlsHidden.
-                                    widget.chromeController.markControlsOpaque();
-                                  }
-                                },
-                                child: Builder(
-                                  builder: (context) {
-                                    return GestureDetector(
-                                      onTapUp: (details) =>
-                                          _handleControlsOverlayTap(details, renderBoxSizeOf(context)),
-                                      onLongPressStart: (_) => _handleLongPressStart(),
-                                      onLongPressEnd: (_) => _handleLongPressEnd(),
-                                      onLongPressCancel: _handleLongPressCancel,
-                                      behavior: HitTestBehavior.deferToChild,
-                                      child: ValueListenableBuilder<bool>(
-                                        valueListenable: widget.hasFirstFrame ?? _fallbackHasFirstFrame,
-                                        builder: (context, hasFrame, child) {
-                                          // Solid black while loading, scrim once frames flow.
-                                          // Both states share one widget type: hasFrame flips
-                                          // on every in-place episode switch / live-TV zap, and
-                                          // a runtimeType change here would re-inflate the whole
-                                          // controls subtree and drop its state.
-                                          return RasterizedGradient(
-                                            gradient: hasFrame
-                                                ? LinearGradient(
-                                                    begin: Alignment.topCenter,
-                                                    end: Alignment.bottomCenter,
-                                                    colors: [
-                                                      Colors.black.withValues(alpha: 0.78),
-                                                      Colors.black.withValues(alpha: 0.56),
-                                                      Colors.black.withValues(alpha: 0.28),
-                                                      Colors.black.withValues(alpha: 0.07),
-                                                      Colors.transparent,
-                                                      Colors.transparent,
-                                                      Colors.black.withValues(alpha: 0.08),
-                                                      Colors.black.withValues(alpha: 0.30),
-                                                      Colors.black.withValues(alpha: 0.58),
-                                                      Colors.black.withValues(alpha: 0.82),
-                                                    ],
-                                                    stops: const [
-                                                      0.00,
-                                                      0.07,
-                                                      0.15,
-                                                      0.23,
-                                                      0.30,
-                                                      0.66,
-                                                      0.74,
-                                                      0.83,
-                                                      0.92,
-                                                      1.00,
-                                                    ],
-                                                  )
-                                                : const LinearGradient(colors: [Colors.black, Colors.black]),
-                                            child: child,
-                                          );
-                                        },
-                                        child: isMobile
-                                            ? _holdChromeWhilePressed(
-                                                child: Builder(
-                                                  builder: (context) {
-                                                    final playbackState = context.watch<PlaybackStateProvider>();
-                                                    final canShowQueue =
-                                                        playbackState.isQueueActive && widget.canNavigateMediaItems;
-                                                    final hasStripContent = _chapters.isNotEmpty || canShowQueue;
-                                                    return MobileVideoControls(
-                                                      player: widget.player,
-                                                      heisucaTrackState: PlatformDetector.isPhone(context)
-                                                          ? _buildTrackControlsState(
-                                                              playbackState: playbackState,
-                                                              onToggleAlwaysOnTop: _toggleAlwaysOnTop,
-                                                            )
-                                                          : null,
-                                                      metadata: widget.metadata,
-                                                      chapters: _chapters,
-                                                      chaptersLoaded: _chaptersLoaded,
-                                                      showChapterMarkersOnTimeline: _showChapterMarkersOnTimeline,
-                                                      seekTimeSmall: _seekTimeSmall,
-                                                      trackChapterControls: _buildTrackChapterControlsWidget(
-                                                        hideChaptersAndQueue: hasStripContent,
-                                                      ),
-                                                      onSeek: _throttledSeek,
-                                                      onSeekEnd: _finalizeSeek,
-                                                      onScrubStart: _holdTimelineScrub,
-                                                      onScrubEnd: _releaseTimelineScrub,
-                                                      onSeekRequested: widget.onSeekRequested,
-                                                      onSeekCompleted: widget.onSeekCompleted,
-                                                      onPlayPause: () => unawaited(_playOrPause()),
-                                                      onCancelAutoHide: widget.chromeController.cancelAutoHide,
-                                                      onStartAutoHide: _startHideTimer,
-                                                      onBack: widget.onBack,
-                                                      onNext: _abandoningBurst(widget.onNext),
-                                                      onPrevious: _abandoningBurst(widget.onPrevious),
-                                                      canControl: widget.canControl,
-                                                      hasFirstFrame: widget.hasFirstFrame,
-                                                      thumbnailDataBuilder: widget.thumbnailDataBuilder,
-                                                      isLive: widget.isLive,
-                                                      liveChannelName: widget.liveChannelName,
-                                                      captureBuffer: widget.captureBuffer,
-                                                      isAtLiveEdge: widget.isAtLiveEdge,
-                                                      liveEpochForPosition: widget.liveEpochForPosition,
-                                                      onLiveSeek: _liveSeekAbandoningBurst(widget.onLiveSeek),
-                                                      serverId: widget.metadata.serverId,
-                                                      showQueueTab: canShowQueue,
-                                                      onQueueItemSelected: canShowQueue ? _onQueueItemSelected : null,
-                                                      // CGFLIX: todas as temporadas, mesmo sem fila ativa.
-                                                      onSeriesEpisodeSelected: widget.canNavigateMediaItems
-                                                          ? _onQueueItemSelected
-                                                          : null,
-                                                      chromeController: widget.chromeController,
-                                                      onStripVisibilityChanged: (visible) {
-                                                        if (visible) {
-                                                          widget.chromeController.setContentStripVisible(true);
-                                                        } else {
-                                                          widget.chromeController.setContentStripVisible(false);
-                                                        }
-                                                      },
-                                                      isInEdgeAdjustmentZone: _isGlobalPositionInEdgeAdjustmentZone,
-                                                    );
-                                                  },
-                                                ),
-                                              )
-                                            : _buildDesktopControlsListener(),
-                                      ),
-                                    );
                                   },
+                                  child: Builder(
+                                    builder: (context) {
+                                      return GestureDetector(
+                                        onTapUp: (details) =>
+                                            _handleControlsOverlayTap(details, renderBoxSizeOf(context)),
+                                        onLongPressStart: (_) => _handleLongPressStart(),
+                                        onLongPressEnd: (_) => _handleLongPressEnd(),
+                                        onLongPressCancel: _handleLongPressCancel,
+                                        behavior: HitTestBehavior.deferToChild,
+                                        child: ValueListenableBuilder<bool>(
+                                          valueListenable: widget.hasFirstFrame ?? _fallbackHasFirstFrame,
+                                          builder: (context, hasFrame, child) {
+                                            // Solid black while loading, scrim once frames flow.
+                                            // Both states share one widget type: hasFrame flips
+                                            // on every in-place episode switch / live-TV zap, and
+                                            // a runtimeType change here would re-inflate the whole
+                                            // controls subtree and drop its state.
+                                            return RasterizedGradient(
+                                              gradient: hasFrame
+                                                  ? _controlsScrim
+                                                  : const LinearGradient(colors: [Colors.black, Colors.black]),
+                                              child: child,
+                                            );
+                                          },
+                                          child: isMobile
+                                              ? _holdChromeWhilePressed(
+                                                  child: Builder(
+                                                    builder: (context) {
+                                                      final playbackState = context.watch<PlaybackStateProvider>();
+                                                      final canShowQueue =
+                                                          playbackState.isQueueActive && widget.canNavigateMediaItems;
+                                                      final hasStripContent = _chapters.isNotEmpty || canShowQueue;
+                                                      return MobileVideoControls(
+                                                        player: widget.player,
+                                                        heisucaTrackState: PlatformDetector.isPhone(context)
+                                                            ? _buildTrackControlsState(
+                                                                playbackState: playbackState,
+                                                                onToggleAlwaysOnTop: _toggleAlwaysOnTop,
+                                                              )
+                                                            : null,
+                                                        metadata: widget.metadata,
+                                                        chapters: _chapters,
+                                                        chaptersLoaded: _chaptersLoaded,
+                                                        showChapterMarkersOnTimeline: _showChapterMarkersOnTimeline,
+                                                        seekTimeSmall: _seekTimeSmall,
+                                                        trackChapterControls: _buildTrackChapterControlsWidget(
+                                                          hideChaptersAndQueue: hasStripContent,
+                                                        ),
+                                                        onSeek: _throttledSeek,
+                                                        onSeekEnd: _finalizeSeek,
+                                                        onScrubStart: _holdTimelineScrub,
+                                                        onScrubEnd: _releaseTimelineScrub,
+                                                        onSeekRequested: widget.onSeekRequested,
+                                                        onSeekCompleted: widget.onSeekCompleted,
+                                                        onPlayPause: () => unawaited(_playOrPause()),
+                                                        onCancelAutoHide: widget.chromeController.cancelAutoHide,
+                                                        onStartAutoHide: _startHideTimer,
+                                                        onBack: widget.onBack,
+                                                        onNext: _abandoningBurst(widget.onNext),
+                                                        onPrevious: _abandoningBurst(widget.onPrevious),
+                                                        canControl: widget.canControl,
+                                                        hasFirstFrame: widget.hasFirstFrame,
+                                                        thumbnailDataBuilder: widget.thumbnailDataBuilder,
+                                                        isLive: widget.isLive,
+                                                        liveChannelName: widget.liveChannelName,
+                                                        captureBuffer: widget.captureBuffer,
+                                                        isAtLiveEdge: widget.isAtLiveEdge,
+                                                        liveEpochForPosition: widget.liveEpochForPosition,
+                                                        onLiveSeek: _liveSeekAbandoningBurst(widget.onLiveSeek),
+                                                        serverId: widget.metadata.serverId,
+                                                        showQueueTab: canShowQueue,
+                                                        onQueueItemSelected: canShowQueue ? _onQueueItemSelected : null,
+                                                        // CGFLIX: todas as temporadas, mesmo sem fila ativa.
+                                                        onSeriesEpisodeSelected: widget.canNavigateMediaItems
+                                                            ? _onQueueItemSelected
+                                                            : null,
+                                                        chromeController: widget.chromeController,
+                                                        onStripVisibilityChanged: (visible) {
+                                                          if (visible) {
+                                                            widget.chromeController.setContentStripVisible(true);
+                                                          } else {
+                                                            widget.chromeController.setContentStripVisible(false);
+                                                          }
+                                                        },
+                                                        isInEdgeAdjustmentZone: _isGlobalPositionInEdgeAdjustmentZone,
+                                                      );
+                                                    },
+                                                  ),
+                                                )
+                                              : _buildDesktopControlsListener(),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
@@ -1488,8 +1504,14 @@ class _PlexVideoControlsState extends State<PlexVideoControls>
                     AnimatedPositioned(
                       duration: const Duration(milliseconds: 200),
                       curve: Curves.easeInOut,
-                      right: 24,
+                      right: PlatformDetector.isTV()
+                          ? HeisucaTvAreaSegura.margem(MediaQuery.sizeOf(context)).right
+                          : 24,
                       bottom: () {
+                        // Na TV o botão fica parado, acima da barra: não anda quando os controles aparecem.
+                        if (PlatformDetector.isTV()) {
+                          return _showControls && widget.chromeController.contentStripVisible ? 320.0 : 250.0;
+                        }
                         if (!_showControls) return 24.0;
                         if (widget.chromeController.contentStripVisible) {
                           return 180.0;

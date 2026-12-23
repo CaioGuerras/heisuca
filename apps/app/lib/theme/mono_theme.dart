@@ -38,6 +38,7 @@ ThemeData monoTheme({
     kids: kids,
     sumi: sumi,
     player: player,
+    tv: key.tv,
   ); // CGFLIX
   _monoThemeCache[key] = theme;
   return theme;

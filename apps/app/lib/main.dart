@@ -91,6 +91,7 @@ import 'utils/watch_state_notifier.dart';
 import 'cgflix/cgflix_locale.dart';
 import 'cgflix/cgflix_theme.dart';
 import 'heisuca/heisuca_design_system.dart';
+import 'heisuca/tv/heisuca_tv_canvas.dart';
 import 'i18n/app_locale_utils.dart';
 import 'i18n/strings.g.dart';
 import 'widgets/app_icon.dart';
@@ -1661,11 +1662,24 @@ Widget rootShell(Widget? child) {
 /// report a very low display density. Both make otherwise comfortable controls
 /// physically too small, so render through a smaller, self-consistent logical
 /// viewport and scale the result back to the physical surface.
+///
+/// Android TV: a densidade varia por fabricante (e por ajuste do aparelho). Toda tela passa a trabalhar
+/// em 960 dp de largura, a medida de uma TV 1080p comum; sem isso, um painel de 640 dp deixa a entrada,
+/// o menu e os avisos 50 % maiores e corta os botões.
 class FormFactorScale extends StatelessWidget {
   final Widget? child;
   const FormFactorScale({super.key, required this.child});
 
   static const double _appleTvScale = 2.0;
+
+  /// Largura lógica de toda TV Android.
+  static const double larguraDaTv = 960;
+
+  /// Diferença que não se vê (720p em tvdpi dá 961,5 dp): nenhuma camada a mais.
+  static const double _folgaDaTv = 10;
+
+  /// Maior letra que a própria TV Android oferece.
+  static const double letraMaximaDaTv = 1.3;
 
   @override
   Widget build(BuildContext context) {
@@ -1677,6 +1691,7 @@ class FormFactorScale extends StatelessWidget {
     if (PlatformDetector.isAppleTV()) {
       return _scaledSurface(child: child, scale: _appleTvScale, zeroInsets: true);
     }
+    if (PlatformDetector.isTV()) return _naTv(context, child);
     if (!PlatformDetector.isAutomotive()) return child;
 
     // Car system bars can sit on the left or right, are opaque, and may be
@@ -1689,6 +1704,14 @@ class FormFactorScale extends StatelessWidget {
       pref: SettingsService.automotiveUiScale,
       builder: (context, scale, _) => _scaledSurface(child: insetChild, scale: scale, zeroInsets: false),
     );
+  }
+
+  Widget _naTv(BuildContext context, Widget child) {
+    final tela = MediaQuery.sizeOf(context);
+    final conteudo = MediaQuery.withClampedTextScaling(maxScaleFactor: letraMaximaDaTv, child: child);
+    // Em pé = celular com o modo TV forçado: fica como está.
+    if (tela.width <= tela.height || (tela.width - larguraDaTv).abs() <= _folgaDaTv) return conteudo;
+    return HeisucaTvCanvas(larguraReferencia: larguraDaTv, child: conteudo);
   }
 
   Widget _scaledSurface({required Widget child, required double scale, required bool zeroInsets}) {

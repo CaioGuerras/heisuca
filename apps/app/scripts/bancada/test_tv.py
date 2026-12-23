@@ -240,6 +240,10 @@ class TestTvBancada(unittest.TestCase):
         self.assertIsNotNone(avaliar_retorno_da_busca(nos_busca))
         self.assertIsNone(avaliar_retorno_da_busca(nos_modelo_a))
 
+        # Obra já começada: o botão do destaque diz "Continuar" (23/12)
+        nos_continuar = [{'desc': 'Continuar'}, {'desc': 'Favoritar'}, {'desc': 'Detalhes'}]
+        self.assertEqual(reconhecer_tela_tv(nos_continuar), 'inicio')
+
         self.assertIsNone(reconhecer_tela_tv([{'text': 'Outra tela'}]))
         self.assertIsNone(reconhecer_tela_tv([{'desc': '▶  Assistir'}, {'desc': 'Episódios'}]))
 
@@ -646,6 +650,39 @@ class TestTvBancada(unittest.TestCase):
         self.assertEqual(achado['codigo'], 'menu-preso')
         self.assertIsNone(achado_menu_preso([{'text': 'Buscar'}, {'text': 'Digite o título'}], 'Buscar'))
 
+    def _percorrer_destaque(self, alvo, partida, botoes):
+        """Destaque de mentira: `botoes` lado a lado e uma fileira embaixo; devolve (chegou, foco final)."""
+        foco = {'em': partida}
+
+        def lado(passo):
+            if foco['em'] in botoes:
+                i = botoes.index(foco['em']) + passo
+                foco['em'] = botoes[max(0, min(len(botoes) - 1, i))]
+
+        def subir():
+            foco['em'] = botoes[0]
+
+        with patch('tv.dump_tv', return_value=[]), \
+                patch('tv.inspecionar_foco', side_effect=lambda nos: {'texto': foco['em']}), \
+                patch('tv.dpad_left', side_effect=lambda *a, **k: lado(-1)), \
+                patch('tv.dpad_right', side_effect=lambda *a, **k: lado(1)), \
+                patch('tv.dpad_up', side_effect=lambda *a, **k: subir()):
+            return tv.focar_destaque_tv(alvo), foco['em']
+
+    def test_focar_destaque_com_tres_botoes(self):
+        for tocar in ('Assistir', 'Continuar'):
+            botoes = [tocar, 'Favoritar', 'Detalhes']
+            for partida in botoes + ['Filme A, 42 minutos restantes', 'Continuar assistindo']:
+                with self.subTest(tocar=tocar, partida=partida):
+                    self.assertEqual(self._percorrer_destaque('detalhes', partida, botoes), (True, 'Detalhes'))
+                    self.assertEqual(self._percorrer_destaque('assistir', partida, botoes), (True, tocar))
+
+    def test_inicio_com_continuar_no_destaque_nao_e_vazio(self):
+        nos = [{'desc': 'Continuar', 'centro': (180, 520), 'bounds': (96, 490, 300, 550)},
+               {'desc': 'Detalhes', 'centro': (420, 520), 'bounds': (390, 490, 450, 550)},
+               {'desc': 'Nenhum item em andamento', 'centro': (400, 700), 'bounds': (96, 680, 700, 720)}]
+        self.assertFalse(verificar_inicio_vazio(nos))
+
     def test_verificar_inicio_vazio(self):
         nos_vazio = [
             # Trilho lateral esquerdo
@@ -947,7 +984,7 @@ class TestCapturasDoPlayerTv(unittest.TestCase):
 
     def test_06_acorda_controles_sumidos_antes_da_captura(self):
         eventos = []
-        with patch('tv.dump_tv', side_effect=[[], self._barra()]), \
+        with patch('tv.dump_tv', side_effect=[[], self._barra()]), patch('tv.tecla_pausar'), \
              patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
              patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
             ok = tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png'))
@@ -955,9 +992,20 @@ class TestCapturasDoPlayerTv(unittest.TestCase):
         self.assertEqual(eventos, ['baixo', 'baixo', 'baixo', '06_player_pausado.png'])
 
     def test_06_nao_declara_pausado_se_controles_nao_aparecem(self):
-        with patch('tv.dump_tv', return_value=[]), patch('tv.dpad_down'), patch('tv.capturar_png') as captura:
+        with patch('tv.dump_tv', return_value=[]), patch('tv.dpad_down'), patch('tv.tecla_pausar'), \
+                patch('tv.time.sleep'), patch('tv.capturar_png') as captura:
             self.assertFalse(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
         captura.assert_called_once()  # A falha também deixa evidência visual.
+
+    def test_06_pausa_pela_tecla_quando_o_ok_pulou_a_abertura(self):
+        # O OK caiu em "Pular abertura": o vídeo segue tocando e os controles somem antes de o dump acabar.
+        eventos = []
+        with patch('tv.dump_tv', side_effect=[[], self._barra()]), patch('tv.time.sleep'), \
+             patch('tv.dpad_down', side_effect=lambda **kw: eventos.append('baixo')), \
+             patch('tv.tecla_pausar', side_effect=lambda **kw: eventos.append('pausar')), \
+             patch('tv.capturar_png', side_effect=lambda path: eventos.append(path.name)):
+            self.assertTrue(tv.capturar_player_pausado_tv(Path('/tmp/06_player_pausado.png')))
+        self.assertEqual(eventos, ['baixo', 'pausar', 'baixo', 'baixo', '06_player_pausado.png'])
 
     def test_06_pausa_pelo_botao_quando_ok_anterior_so_acordou_hud(self):
         tocando = self._barra()

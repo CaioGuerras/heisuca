@@ -21,10 +21,10 @@ class MolduraDaContaTv extends StatelessWidget {
   Widget build(BuildContext context) {
     final paleta = context.cgflix;
     final escura = switch (paleta.variant) {
-      CgflixThemeVariant.sumi => CgflixPalette.sumi,
+      CgflixThemeVariant.sumi || CgflixThemeVariant.oled => CgflixPalette.oled,
       CgflixThemeVariant.ichigo => CgflixPalette.ichigoNoite,
       CgflixThemeVariant.sorairo => CgflixPalette.sorairoNoite,
-      _ => CgflixPalette.isis,
+      _ => CgflixPalette.glicinia,
     };
     final tema = TrilhoDaTv.escuroDaTv(temaDaPaleta(escura));
     final atual = Theme.of(context);

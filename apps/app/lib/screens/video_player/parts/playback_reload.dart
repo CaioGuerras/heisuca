@@ -76,7 +76,10 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
         player == currentPlayer &&
         _transitionGate.owns(transitionLease, expected: PlaybackTransition.switchingSource);
     bool sourceSwitchWasSuperseded() => !mounted || player != currentPlayer || transitionLease.wasSuperseded;
+    final pickedScope = EpisodeTrackScope.capture(_currentMetadata, _episodeTrackClient(_currentMetadata));
     void rememberSourceAudioPreference() {
+      if (pickedScope == null || !pickedScope.accepts(_currentMetadata, _episodeTrackClient(_currentMetadata))) return;
+      _rememberTrackIntentScope();
       final streamId = newAudioStreamId;
       final mediaInfo = _currentMediaInfo;
       if (streamId == null || mediaInfo == null) return;
@@ -89,6 +92,8 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     }
 
     void rememberSourceSubtitlePreference() {
+      if (pickedScope == null || !pickedScope.accepts(_currentMetadata, _episodeTrackClient(_currentMetadata))) return;
+      _rememberTrackIntentScope();
       final choice = newSubtitleChoice;
       final mediaInfo = _currentMediaInfo;
       if (choice == null || mediaInfo == null) return;
@@ -336,6 +341,8 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
     int? selectedAudioStreamId,
     Duration? resumePosition,
     bool preserveCurrentTrackSelection = false,
+    bool useNativeTrackSelectionFallback = true,
+    bool Function()? isTrackCarryCurrent,
     AudioTrack? preservedAudioTrack,
     SubtitlePreference? preservedSubtitleTrack,
     SubtitlePreference? preservedSecondarySubtitleTrack,
@@ -377,7 +384,7 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       // A reload wants termination to stop it too: unlike a start, it has a
       // committed previous session to roll back to rather than an error view
       // to raise.
-      bool isCurrentReload() => attempt.isCurrent && !_hasFatalPlaybackError;
+      bool isCurrentReload() => attempt.isCurrent && !_hasFatalPlaybackError && (isTrackCarryCurrent?.call() ?? true);
 
       // The session itself swaps atomically at the open boundary, so the only
       // rollback state is the eagerly-set identity (shown by the loading UI)
@@ -395,16 +402,21 @@ extension _VideoPlayerReloadMethods on VideoPlayerScreenState {
       final isItemChange = previousMetadata.globalKey != metadata.globalKey;
 
       final currentAudioTrack = preserveCurrentTrackSelection
-          ? preservedAudioTrack ?? currentPlayer.state.track.audio
+          ? preservedAudioTrack ?? (useNativeTrackSelectionFallback ? currentPlayer.state.track.audio : null)
           : null;
       final currentSubtitleTrack =
           preferredSubtitleTrackOverride ??
           (preserveCurrentTrackSelection
-              ? preservedSubtitleTrack ?? SubtitlePreference.trackOrNull(currentPlayer.state.track.subtitle)
+              ? preservedSubtitleTrack ??
+                    (useNativeTrackSelectionFallback
+                        ? SubtitlePreference.trackOrNull(currentPlayer.state.track.subtitle)
+                        : null)
               : null);
       final currentSecondarySubtitleTrack = preserveCurrentTrackSelection
           ? preservedSecondarySubtitleTrack ??
-                SubtitlePreference.trackOrNull(currentPlayer.state.track.secondarySubtitle)
+                (useNativeTrackSelectionFallback
+                    ? SubtitlePreference.trackOrNull(currentPlayer.state.track.secondarySubtitle)
+                    : null)
           : null;
       final wasPlayingBeforeReload = _playbackIntentShouldPlay;
       var didOpenReplacement = false;

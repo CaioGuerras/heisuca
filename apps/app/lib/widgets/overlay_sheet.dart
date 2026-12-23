@@ -286,9 +286,15 @@ class OverlaySheetHost extends StatefulWidget {
   /// Efeito após o pop confirmado; cancelamento do gesto não chega aqui.
   final VoidCallback? onPopped;
 
+  /// Na TV, abre a folha como coluna à direita, na altura toda da tela e sem escurecer o
+  /// que está atrás. É o painel do player: o vídeo continua à vista enquanto a pessoa
+  /// escolhe. Folha com medida ou posição própria não muda.
+  final bool colunaNaTv;
+
   const OverlaySheetHost({
     super.key,
     required this.child,
+    this.colunaNaTv = false,
     this.onOpenChanged,
     this.canPop,
     this.onSystemBack,
@@ -331,6 +337,14 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
   double _dragOffset = 0;
   bool _isDragging = false;
   final _sheetKey = GlobalKey();
+
+  /// Medidas da coluna, em pontos da tela de 1600 do player (1,2 px cada em 1080p):
+  /// 820 px de largura e 56 px de respiro em cima e embaixo.
+  static const _larguraDaColuna = 684.0;
+  static const _respiroDaColuna = EdgeInsets.symmetric(horizontal: 14, vertical: 47);
+
+  bool get _emColuna =>
+      widget.colunaNaTv && PlatformDetector.isTV() && _constraints == null && _alignment == Alignment.bottomCenter;
 
   @override
   void initState() {
@@ -594,7 +608,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
                   builder: (context, child) {
                     return GestureDetector(
                       onTap: _barrierDismissible ? () => _close() : null,
-                      child: ColoredBox(color: Colors.black.withValues(alpha: _barrierAnimation.value)),
+                      child: ColoredBox(color: Colors.black.withValues(alpha: _emColuna ? 0 : _barrierAnimation.value)),
                     );
                   },
                 ),
@@ -707,9 +721,12 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     final isDesktop = size.width > 600;
     final isTop = _alignment.y < 0;
     final isTV = PlatformDetector.isTV();
+    final emColuna = _emColuna;
     final showHandle = _showDragHandle && !isTV && !isTop;
 
-    final effectiveConstraints = _constraints ?? OverlaySheetController._defaultSheetConstraints(context);
+    final effectiveConstraints = emColuna
+        ? BoxConstraints.tight(Size(math.min(_larguraDaColuna, size.width), size.height))
+        : _constraints ?? OverlaySheetController._defaultSheetConstraints(context);
 
     // Slide direction depends on alignment: bottom sheets slide up, top sheets slide down.
     // Use a pixel transform instead of FractionalTranslation so mouse-tracker
@@ -718,7 +735,9 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
     final slideDistance = size.height;
     // Na TV a folha é um painel flutuante da V2: cantos arredondados nos quatro lados,
     // superfície elevada do tema e respiro da margem segura embaixo.
-    final borderRadius = isTV
+    final borderRadius = emColuna
+        ? BorderRadius.zero
+        : isTV
         ? BorderRadius.circular(Forma.raioGrande)
         : isTop
         ? const BorderRadius.vertical(bottom: Radius.circular(16))
@@ -789,7 +808,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
         ],
       );
     } else {
-      sheetContent = content;
+      sheetContent = emColuna ? Padding(padding: _respiroDaColuna, child: content) : content;
     }
 
     Widget sheet = FocusScope(
@@ -803,13 +822,17 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
           delegate: _OverlaySheetLayoutDelegate(
             alignment: _alignment,
             horizontalAnchor: _sheetHorizontalAnchor,
+            coladaADireita: emColuna,
             edgePadding: isDesktop ? _OverlaySheetLayoutDelegate.desktopEdgePadding : 0,
           ),
           child: AnimatedBuilder(
             animation: _slideCurve,
             builder: (context, child) {
-              final dy = slideDirection * slideDistance * (1 - _slideCurve.value);
-              return Transform.translate(offset: Offset(0, dy), child: child);
+              final falta = 1 - _slideCurve.value;
+              final desvio = emColuna
+                  ? Offset(_larguraDaColuna * falta, 0)
+                  : Offset(0, slideDirection * slideDistance * falta);
+              return Transform.translate(offset: desvio, child: child);
             },
             child: Transform.translate(
               offset: Offset(0, _dragOffset.clamp(0, double.infinity)),
@@ -818,7 +841,7 @@ class _OverlaySheetHostState extends State<OverlaySheetHost> with SingleTickerPr
                 right: true,
                 top: false,
                 bottom: false,
-                minimum: isTV
+                minimum: isTV && !emColuna
                     ? EdgeInsets.only(top: Forma.margemSeguraTv.top, bottom: Forma.margemSeguraTv.bottom)
                     : EdgeInsets.zero,
                 child: Material(
@@ -894,21 +917,27 @@ class _OverlaySheetLayoutDelegate extends SingleChildLayoutDelegate {
   final double? horizontalAnchor;
   final double edgePadding;
 
+  /// Encosta na borda direita e no topo, sem respiro por fora.
+  final bool coladaADireita;
+
   const _OverlaySheetLayoutDelegate({
     required this.alignment,
     required this.horizontalAnchor,
+    required this.coladaADireita,
     required this.edgePadding,
   });
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) {
     final size = constraints.biggest;
+    if (coladaADireita) return BoxConstraints.loose(size);
     final maxWidth = size.width > edgePadding * 2 ? size.width - edgePadding * 2 : size.width;
     return BoxConstraints.loose(Size(maxWidth, size.height));
   }
 
   @override
   Offset getPositionForChild(Size size, Size childSize) {
+    if (coladaADireita) return Offset(size.width - childSize.width, 0);
     final hasHorizontalPadding = edgePadding > 0 && size.width > childSize.width + edgePadding * 2;
     final minLeft = hasHorizontalPadding ? edgePadding : 0.0;
     final maxLeft = hasHorizontalPadding ? size.width - childSize.width - edgePadding : minLeft;
@@ -926,6 +955,7 @@ class _OverlaySheetLayoutDelegate extends SingleChildLayoutDelegate {
   bool shouldRelayout(_OverlaySheetLayoutDelegate oldDelegate) {
     return alignment != oldDelegate.alignment ||
         horizontalAnchor != oldDelegate.horizontalAnchor ||
+        coladaADireita != oldDelegate.coladaADireita ||
         edgePadding != oldDelegate.edgePadding;
   }
 }

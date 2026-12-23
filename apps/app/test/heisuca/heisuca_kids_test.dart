@@ -119,7 +119,7 @@ void main() {
     expect(cgflixAppTheme(CgflixThemeVariant.sorairo).colorScheme.primary, TemaSorairo.temaCorAcento);
     expect(
       [
-        for (final v in CgflixThemeVariant.values)
+        for (final v in CgflixThemeVariant.doCelular)
           if (!v.isKids) v,
       ],
       [CgflixThemeVariant.isis, CgflixThemeVariant.heitor, CgflixThemeVariant.sumi],

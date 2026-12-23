@@ -137,7 +137,8 @@ class VideoTimelineBar extends StatelessWidget {
       children: [
         _buildSlider(position, duration, bufferRanges),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          // Na TV os tempos alinham com as pontas da barra, que já para na margem segura.
+          padding: PlatformDetector.isTV() ? const EdgeInsets.only(top: 8) : const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             mainAxisAlignment: .spaceBetween,
             children: [_buildTimestamp(position), _buildRemainingTimestamp(remaining)],

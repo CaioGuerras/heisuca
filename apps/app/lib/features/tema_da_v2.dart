@@ -8,6 +8,8 @@ import '../design/tema.dart';
 /// O kids usa o claro ou o escuro, conforme o brilho, com o acento do Ichigo ou do Sorairo.
 TemaHeisuca temaDaPaleta(CgflixPalette paleta) => switch (paleta.variant) {
   CgflixThemeVariant.sumi => TemaHeisuca.sumi,
+  CgflixThemeVariant.glicinia => TemaHeisuca.glicinia,
+  CgflixThemeVariant.oled => TemaHeisuca.oled,
   CgflixThemeVariant.ichigo => paleta.isLight ? TemaHeisuca.ichigo : TemaHeisuca.ichigoNoite,
   CgflixThemeVariant.sorairo => paleta.isLight ? TemaHeisuca.sorairo : TemaHeisuca.sorairoNoite,
   _ => paleta.isLight ? TemaHeisuca.hisui : TemaHeisuca.shikkoku,

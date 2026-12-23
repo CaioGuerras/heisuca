@@ -16,11 +16,13 @@ import 'package:heisuca/providers/playback_state_provider.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/services/video_volume_controller.dart';
 import 'package:heisuca/utils/platform_detector.dart';
+import 'package:heisuca/widgets/overlay_sheet.dart';
 import 'package:heisuca/widgets/video_controls/desktop_video_controls.dart';
 import 'package:heisuca/widgets/video_controls/player_chrome_controller.dart';
 import 'package:heisuca/widgets/video_controls/video_controls.dart';
 import 'package:heisuca/widgets/video_controls/widgets/player_toast_indicator.dart';
 import 'package:heisuca/widgets/video_controls/widgets/skip_marker_button.dart';
+import 'package:heisuca/widgets/video_controls/widgets/timeline_slider.dart';
 import 'package:heisuca/focus/dpad_navigator.dart';
 
 import '../test_helpers/media_items.dart';
@@ -150,28 +152,27 @@ void main() {
     TargetPlatform platform = TargetPlatform.windows,
     bool canControl = true,
     bool playbackPromptOpen = false,
+    bool comPainel = false,
   }) async {
     await tester.pumpWidget(shell(const SizedBox.expand(), platform: platform));
     await tester.pump();
     expect(screenFocusNode.hasPrimaryFocus, isTrue, reason: 'precondition: the screen node owns the remote');
 
+    final controles = PlexVideoControls(
+      player: player,
+      volumeController: volume,
+      metadata: testMediaItem(id: 'select-key'),
+      initialMarkers: markers,
+      toastController: toast,
+      chromeController: chrome,
+      hasFirstFrame: hasFirstFrame,
+      canNavigateMediaItems: false,
+      canControl: canControl,
+      playbackPromptOpen: playbackPromptOpen,
+      onPlayPauseRequested: (_) async => toggles++,
+    );
     await tester.pumpWidget(
-      shell(
-        platform: platform,
-        PlexVideoControls(
-          player: player,
-          volumeController: volume,
-          metadata: testMediaItem(id: 'select-key'),
-          initialMarkers: markers,
-          toastController: toast,
-          chromeController: chrome,
-          hasFirstFrame: hasFirstFrame,
-          canNavigateMediaItems: false,
-          canControl: canControl,
-          playbackPromptOpen: playbackPromptOpen,
-          onPlayPauseRequested: (_) async => toggles++,
-        ),
-      ),
+      shell(platform: platform, comPainel ? OverlaySheetHost(colunaNaTv: true, child: controles) : controles),
     );
     await tester.pumpAndSettle();
   }
@@ -197,6 +198,7 @@ void main() {
     TargetPlatform platform = TargetPlatform.windows,
     bool canControl = true,
     bool playbackPromptOpen = false,
+    bool comPainel = false,
   }) {
     testWidgets(description, (tester) async {
       await pumpPlayer(
@@ -205,6 +207,7 @@ void main() {
         platform: platform,
         canControl: canControl,
         playbackPromptOpen: playbackPromptOpen,
+        comPainel: comPainel,
       );
       await body(tester);
       chrome.cancelAutoHide();
@@ -598,6 +601,99 @@ void main() {
         expect(screenBackDispositions, isEmpty);
       },
     );
+  });
+
+  // Achado na bancada Android TV (23/12): com "Pular abertura" em foco, a seta
+  // para baixo não trazia os controles.
+  group('seta para baixo com "Pular abertura" na TV Android', () {
+    setUp(() async {
+      TvDetectionService.debugSetAppleTVOverride(null);
+      await TvDetectionService.getInstance(forceTv: true);
+      TvDetectionService.setForceTVSync(true);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      await setNavigationEnabled(true);
+    });
+
+    final abertura = [MediaMarker(id: 1, type: 'intro', startTimeOffset: 10000, endTimeOffset: 45000)];
+
+    playerTest('no botão em foco, mostra os controles com foco neles', markers: abertura, (tester) async {
+      InputModeTracker.reportNonPointerInput();
+      player.emitPosition(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      expect(focusLabel(), 'SkipMarkerButton', reason: 'pré-condição: o botão nasce em foco');
+      expect(chrome.controlsVisible, isFalse, reason: 'pré-condição: controles escondidos');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(chrome.controlsVisible, isTrue, reason: 'a seta para baixo pede os controles');
+      expect(focusLabel(), 'TvPlay', reason: 'o foco vai para o botão de pausar');
+      expect(player.state.position, const Duration(seconds: 15), reason: 'a seta não pula a abertura');
+    });
+
+    playerTest('fica dentro da margem da TV e longe da barra de tempo', markers: abertura, (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1280, 720);
+      addTearDown(tester.view.reset);
+      InputModeTracker.reportNonPointerInput();
+      player.emitPosition(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      final escondidos = tester.getRect(find.byType(SkipMarkerButton));
+      expect(escondidos.right, 1280 * 0.95, reason: 'a mesma margem do relógio e da barra');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      final comControles = tester.getRect(find.byType(SkipMarkerButton));
+      expect(comControles, escondidos, reason: 'o botão não anda quando os controles aparecem');
+      expect(comControles.bottom, lessThan(tester.getRect(find.byType(TimelineSlider)).top));
+    });
+
+    playerTest('depois de pular, mostra os controles com foco neles', markers: abertura, (tester) async {
+      InputModeTracker.reportNonPointerInput();
+      player.emitPosition(const Duration(seconds: 15));
+      await tester.pumpAndSettle();
+      await press(tester, LogicalKeyboardKey.select);
+      expect(player.state.position, const Duration(seconds: 45), reason: 'pré-condição: o OK pulou a abertura');
+
+      await press(tester, LogicalKeyboardKey.arrowDown);
+
+      expect(chrome.controlsVisible, isTrue);
+      expect(focusLabel(), 'TvPlay');
+    });
+  });
+
+  // O painel da TV deixa o vídeo à vista; os controles saem de trás dele e voltam depois.
+  group('painel do player aberto na TV Android', () {
+    setUp(() async {
+      TvDetectionService.debugSetAppleTVOverride(null);
+      await TvDetectionService.getInstance(forceTv: true);
+      TvDetectionService.setForceTVSync(true);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      await setNavigationEnabled(true);
+    });
+
+    double opacidadeDaBarra(WidgetTester tester) => tester
+        .widgetList<FadeTransition>(
+          find.ancestor(of: find.byType(TimelineSlider), matching: find.byType(FadeTransition)),
+        )
+        .fold(1, (total, f) => total * f.opacity.value);
+
+    playerTest('esconde os controles e devolve ao fechar, com o foco no mesmo botão', comPainel: true, (tester) async {
+      InputModeTracker.reportNonPointerInput();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focusLabel(), 'TvPlay', reason: 'pré-condição: controles à vista');
+      expect(opacidadeDaBarra(tester), 1);
+
+      final folha = OverlaySheetController.of(tester.element(find.byType(PlexVideoControls)));
+      unawaited(folha.show<void>(builder: (_) => const Focus(autofocus: true, child: Text('Português'))));
+      await tester.pumpAndSettle();
+      expect(find.text('Português'), findsOneWidget);
+      expect(opacidadeDaBarra(tester), 0, reason: 'nada compete com o painel');
+      expect(chrome.controlsVisible, isTrue, reason: 'só a aparência muda');
+
+      folha.close();
+      await tester.pumpAndSettle();
+      expect(opacidadeDaBarra(tester), 1);
+      expect(focusLabel(), 'TvPlay');
+    });
   });
 
   group('skip intro on a television', () {

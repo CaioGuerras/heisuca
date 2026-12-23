@@ -99,7 +99,7 @@ void main() {
     expect(cgflixValidarNovaSenha(atual: 'a', nova: 'b', confirmar: 'b'), isNull);
   });
 
-  for (final variante in CgflixThemeVariant.values) {
+  for (final variante in CgflixThemeVariant.doCelular) {
     final nome = variante.name;
 
     testWidgets('$nome: Apoie o CGFLIX (QR com o BR Code, copiar)', (tester) async {

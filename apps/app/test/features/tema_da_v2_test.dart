@@ -10,6 +10,8 @@ void main() {
       expect(temaDaPaleta(CgflixPalette.isis), TemaHeisuca.shikkoku);
       expect(temaDaPaleta(CgflixPalette.heitor), TemaHeisuca.hisui);
       expect(temaDaPaleta(CgflixPalette.sumi), TemaHeisuca.sumi);
+      expect(temaDaPaleta(CgflixPalette.glicinia), TemaHeisuca.glicinia);
+      expect(temaDaPaleta(CgflixPalette.oled), TemaHeisuca.oled);
     });
 
     test('o kids leva o acento do Ichigo ou do Sorairo, de dia e à noite', () {

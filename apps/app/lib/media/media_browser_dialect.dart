@@ -103,6 +103,9 @@ enum MediaBrowserDialect {
   /// `/QuickConnect/*` plus `POST /Users/AuthenticateWithQuickConnect`.
   bool get supportsQuickConnect => this == MediaBrowserDialect.jellyfin;
 
+  /// `POST /ClientLog/Document`: o servidor guarda um texto de diagnóstico mandado pelo app. O Emby não tem a rota.
+  bool get supportsClientLog => this == MediaBrowserDialect.jellyfin;
+
   /// `/Videos/{id}/Trickplay/{width}/{n}.jpg` sprite sheets and the
   /// `Trickplay` item field (Jellyfin 10.9+). Emby 404s on the route and never
   /// fills the field; its scrub previews ride a Roku-format BIF at

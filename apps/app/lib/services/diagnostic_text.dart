@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-/// Texto local; não há transporte nem endpoint de diagnóstico.
+/// Teto do texto de diagnóstico. Ele fica no aparelho: só sai quando a pessoa copia ou aperta "Enviar diagnóstico".
 const int maxDiagnosticTextBytes = 256 * 1024;
 
 /// Trims [logs] from the front so `header + logs` fits [maxBytes], keeping the

@@ -3,11 +3,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart' show kLongPressTimeout;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:provider/provider.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heisuca/design/tema.dart';
 import 'package:heisuca/focus/key_event_utils.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/media/media_source_info.dart';
@@ -18,6 +20,7 @@ import 'package:heisuca/services/playback_subtitle_resolver.dart';
 import 'package:heisuca/providers/playback_state_provider.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/services/video_volume_controller.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:heisuca/widgets/video_controls/widgets/player_toast_indicator.dart';
 import 'package:heisuca/widgets/video_controls/desktop_video_controls.dart';
 import 'package:heisuca/widgets/video_controls/mobile_video_controls.dart';
@@ -1025,6 +1028,53 @@ void main() {
   });
 
   group('SkipMarkerButton', () {
+    testWidgets('na TV é a pílula do player: véu sem foco, branca com letra escura em foco', (tester) async {
+      TvDetectionService.debugSetTvOverride(true);
+      addTearDown(() => TvDetectionService.debugSetTvOverride(null));
+      final semantica = tester.ensureSemantics();
+      final focusNode = FocusNode();
+      addTearDown(focusNode.dispose);
+      var activateCount = 0;
+      var focusDownCount = 0;
+
+      await _pumpSkipMarkerButton(
+        tester,
+        focusNode: focusNode,
+        isAutoSkipActive: true,
+        onActivate: () => activateCount++,
+        onFocusDown: () => focusDownCount++,
+      );
+      final rotulo = find.text('${t.videoControls.skipIntro} (3)');
+      Color? letra() => tester.renderObject<RenderParagraph>(rotulo).text.style?.color;
+      BoxDecoration fundo() =>
+          tester
+                  .widget<DecoratedBox>(find.descendant(of: find.byType(SkipMarkerButton), matching: find.byType(DecoratedBox)).first)
+                  .decoration
+              as BoxDecoration;
+      final tema = TemaHeisuca.sobreVideo(tester.element(rotulo));
+
+      expect(tester.getSize(find.byType(SkipMarkerButton)).height, 50);
+      expect(tester.renderObject<RenderParagraph>(rotulo).text.style?.fontSize, 20);
+      expect(letra(), tema.texto);
+      expect(fundo().color, tema.texto.withValues(alpha: 0.16));
+
+      focusNode.requestFocus();
+      await tester.pumpAndSettle();
+      expect(letra(), tema.botaoTexto);
+      expect(fundo().color, tema.botaoFundo);
+      expect(
+        tester.getSemantics(rotulo),
+        isSemantics(label: '${t.videoControls.skipIntro} (3)', isButton: true, isFocused: true),
+      );
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(focusDownCount, 1);
+      expect(activateCount, 1);
+      semantica.dispose();
+    });
+
     testWidgets('tap activates skip', (tester) async {
       final focusNode = FocusNode();
       addTearDown(focusNode.dispose);

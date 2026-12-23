@@ -75,7 +75,7 @@ void main() {
     );
     expect(tester.takeException(), isNull);
     expect(find.text('Animes'), findsWidgets);
-    expect(find.byType(HeisucaLogo), findsOneWidget);
+    expect(find.byType(HeisucaLogo), findsNothing);
 
     final a = tester.getRect(find.byKey(const ValueKey('explorar-tv-i0')));
     final h = tester.getRect(find.byKey(const ValueKey('explorar-tv-i7')));

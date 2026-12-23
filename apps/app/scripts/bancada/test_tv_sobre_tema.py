@@ -15,11 +15,11 @@ SOBRE = [{'text': 'Nada entre você e o filme.'}, {'text': 'Dicas do Heisuca'}]
 class SobreComTemaTest(unittest.TestCase):
     def test_alcanca_sobre_por_rotulo_depois_da_linha_tema(self):
         linhas = ['Áudio padrão', 'Legenda padrão', 'Tamanho da legenda', 'Ainda está aí?', 'Player de vídeo',
-                  'Perfil', 'Tema', 'Desempenho na tela', 'Atualizações', 'Sobre\nHeisuca 2.0']
+                  'Perfil', 'Tema', 'Desempenho na tela', 'Enviar diagnóstico', 'Atualizações', 'Sobre\nHeisuca 2.0']
         with patch.object(tv, 'dump_tv', side_effect=[*[linha_focada(t) for t in linhas], SOBRE]), \
                 patch.object(tv, 'dpad_down') as descer, patch.object(tv, 'dpad_center') as confirmar:
             self.assertTrue(tv.abrir_sobre_tv())
-        self.assertEqual(descer.call_count, 9)
+        self.assertEqual(descer.call_count, 10)
         confirmar.assert_called_once()
 
     def test_nao_confirma_outro_ajuste_quando_sobre_nao_recebe_foco(self):

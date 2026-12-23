@@ -11,14 +11,18 @@ import '../../design/tema.dart';
 import '../../design/tipo.dart';
 import '../../features/tema_da_v2.dart';
 import '../../profiles/active_profile_provider.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../screens/profile/profile_switch_screen.dart';
 import '../../screens/settings/about_screen.dart';
 import '../../screens/updates/update_settings_screen.dart';
+import '../../services/jellyfin_client.dart';
+import '../../services/relatorio_de_diagnostico.dart';
 import '../../services/settings_service.dart';
 import '../../services/settings_service.dart' as settings;
 import '../../services/updates/pagina_na_loja.dart';
 import '../../services/updates/update_controller.dart';
+import '../../utils/app_logger.dart';
 import '../theme/heisuca_base.dart';
 import 'heisuca_tv_area_segura.dart';
 import 'heisuca_tv_canvas.dart';
@@ -30,7 +34,10 @@ import 'heisuca_tv_pecas.dart';
 /// ↑ e ↓ andam pelas linhas, ← e → trocam o valor e OK avança para o próximo ou abre a tela. Só a linha com foco
 /// acende (fundo branco, texto escuro) e mostra a explicação; ela nunca muda de altura com o foco.
 class HeisucaTvSettingsScreen extends StatefulWidget {
-  const HeisucaTvSettingsScreen({super.key});
+  const HeisucaTvSettingsScreen({super.key, this.montarDiagnostico = montarRelatorioDeDiagnostico});
+
+  /// Monta o texto do "Enviar diagnóstico"; os testes trocam para não ler o aparelho.
+  final Future<String> Function() montarDiagnostico;
 
   /// Medidas na tela de referência da TV ([HeisucaTvCanvas], 1920 de largura).
   static const double largura = 1120;
@@ -55,6 +62,11 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
   late bool _playerDoAndroid = _ler(SettingsService.useExoPlayer, true);
   late bool _desempenho = _ler(SettingsService.showPerformanceOverlay, false);
 
+  bool _enviando = false;
+
+  /// O resultado do último envio; nulo enquanto ninguém mandou nada.
+  EnvioDoDiagnostico? _envio;
+
   static T _ler<T>(Pref<T> pref, T padrao) => SettingsService.instanceOrNull?.read(pref) ?? padrao;
 
   void _gravar<T>(Pref<T> pref, T valor, VoidCallback mudar) {
@@ -73,6 +85,24 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
     final temas = context.read<ThemeProvider?>();
     if (temas == null) return;
     temas.setThemeMode(temas.themeMode == settings.ThemeMode.sumi ? settings.ThemeMode.oled : settings.ThemeMode.sumi);
+  }
+
+  /// O diagnóstico só sai daqui, no OK da pessoa, e só para o servidor dela.
+  Future<void> _enviarDiagnostico(JellyfinClient servidor) async {
+    if (_enviando) return;
+    setState(() => _enviando = true);
+    EnvioDoDiagnostico envio;
+    try {
+      envio = await servidor.enviarDiagnostico(await widget.montarDiagnostico());
+    } catch (e, st) {
+      appLogger.w('Não deu para montar o diagnóstico', error: e, stackTrace: st);
+      envio = EnvioDoDiagnostico.falhou;
+    }
+    if (!mounted) return;
+    setState(() {
+      _enviando = false;
+      _envio = envio;
+    });
   }
 
   void _abrir(Widget tela) => unawaited(Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => tela)));
@@ -146,6 +176,14 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
 
   List<Widget> _aplicativo(BuildContext context) {
     final atualizacoes = context.watch<UpdateController?>();
+    final servidor = context
+        .watch<MultiServerProvider?>()
+        ?.serverManager
+        .navigationOnlineClients
+        .values
+        .whereType<JellyfinClient>()
+        .where((cliente) => cliente.recebeDiagnostico)
+        .firstOrNull;
     final perfil = context.watch<ActiveProfileProvider?>()?.active?.displayName ?? 'Família';
     final oled =
         (context.watch<ThemeProvider?>()?.themeMode ?? _ler(SettingsService.themeMode, settings.ThemeMode.oled)) ==
@@ -170,6 +208,26 @@ class _HeisucaTvSettingsScreenState extends State<HeisucaTvSettingsScreen> {
         aoTrocar: (_) =>
             _gravar(SettingsService.showPerformanceOverlay, !_desempenho, () => _desempenho = !_desempenho),
       ),
+      if (servidor != null)
+        _LinhaDeAjuste(
+          'Enviar diagnóstico',
+          valor: _enviando
+              ? 'Enviando…'
+              : switch (_envio) {
+                  null => null,
+                  EnvioDoDiagnostico.enviado => 'Enviado',
+                  EnvioDoDiagnostico.naoRecebe => 'Não disponível',
+                  EnvioDoDiagnostico.falhou => 'Não foi enviado',
+                },
+          dica: switch (_enviando ? null : _envio) {
+            null => 'Manda ao seu servidor o modelo da TV, a fluidez e os erros do app',
+            EnvioDoDiagnostico.enviado => 'O seu servidor recebeu; avise quem cuida dele',
+            EnvioDoDiagnostico.naoRecebe => 'Este servidor não recebe diagnósticos',
+            EnvioDoDiagnostico.falhou => 'Confira a internet da TV e aperte OK para tentar de novo',
+          },
+          aoAbrir: () => unawaited(_enviarDiagnostico(servidor)),
+          mostraSeta: false,
+        ),
       if (atualizacoes?.permiteAjustes == true)
         _LinhaDeAjuste(
           'Atualizações',

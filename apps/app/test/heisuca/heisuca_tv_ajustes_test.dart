@@ -105,6 +105,7 @@ void main() {
     'Perfil',
     'Tema',
     'Desempenho na tela',
+    'Enviar diagnóstico',
     'Atualizações',
     'Sobre',
     'Sair',

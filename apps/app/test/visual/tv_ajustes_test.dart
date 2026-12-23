@@ -101,7 +101,8 @@ void main() {
     for (final (nome, descidas, letra) in [
       ('entrada', 0, 1.0),
       ('legenda', 1, 1.0),
-      ('sair', 9, 1.0),
+      ('diagnostico', 7, 1.0),
+      ('sair', 10, 1.0),
       ('letra_200', 3, 2.0),
     ]) {
       testWidgets('Ajustes da TV ($nomeDoTema): $nome', (tester) async {

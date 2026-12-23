@@ -480,7 +480,7 @@ void main() {
       expect(confirmationShown, true);
     });
 
-    testWidgets('G1.5 Ajustes na TV: nove itens, incluindo tema e desempenho; Sair acessível pelo D-pad', (
+    testWidgets('G1.5 Ajustes na TV: dez itens, incluindo tema, desempenho e diagnóstico; Sair acessível pelo D-pad', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(1920, 1080));
@@ -495,8 +495,9 @@ void main() {
       expect(find.text('Tamanho da legenda'), findsOneWidget);
       expect(find.text('Ainda está aí?'), findsOneWidget);
       expect(find.text('Desempenho na tela'), findsOneWidget);
+      expect(find.text('Enviar diagnóstico'), findsOneWidget);
       expect(find.text('Tema'), findsOneWidget);
-      for (var i = 0; i < 8; i++) {
+      for (var i = 0; i < 9; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
         await tester.pumpAndSettle();
       }

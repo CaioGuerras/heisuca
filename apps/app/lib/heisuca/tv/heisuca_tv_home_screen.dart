@@ -23,6 +23,7 @@ import '../../mixins/refreshable.dart';
 import '../../mixins/tab_visibility_aware.dart';
 import '../../providers/discover_provider.dart';
 import '../../providers/multi_server_provider.dart';
+import '../../services/fluidez_da_tela.dart';
 import '../../services/jellyfin_client.dart';
 import '../../services/plex_client.dart';
 import '../../utils/duracao_da_obra.dart';
@@ -120,6 +121,7 @@ class HeisucaTvHomeScreenState extends State<HeisucaTvHomeScreen>
   @override
   void initState() {
     super.initState();
+    FluidezDaTela.instance.ligar();
     WidgetsBinding.instance.addObserver(this);
     for (final no in _nosDoTopo) {
       no.addListener(_focouNoTopo);

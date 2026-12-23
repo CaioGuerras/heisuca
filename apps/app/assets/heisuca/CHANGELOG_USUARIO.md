@@ -1,3 +1,19 @@
+## 2.0.56 — O que mudou
+
+### Novo
+- TV: visual novo no Início, na ficha do título, no player e nos Ajustes, igual ao da TV Samsung.
+- TV: a ficha do título mostra o elenco, os dados do arquivo e a escolha de versão.
+- TV: dois temas, Glicínia e OLED.
+- TV: "Enviar diagnóstico", nos Ajustes. Manda ao seu servidor o modelo da TV, a fluidez e os erros do app, só quando você aperta.
+
+### Melhor
+- Player: áudio e legenda aparecem com o nome do idioma em português.
+- TV: áudio, legendas e ajustes do vídeo abrem ao lado, com letra maior, sem escurecer a imagem.
+
+### Corrigido
+- TV: "Legenda padrão", nos Ajustes, agora vale ao abrir o vídeo: Automática, Português ou Só forçadas.
+- TV: com "Pular abertura" na tela, a seta para baixo volta a mostrar os controles.
+
 ## 2.0.55 — O que mudou
 
 ### Corrigido

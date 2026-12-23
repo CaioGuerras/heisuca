@@ -1,3 +1,4 @@
+import '../cgflix/cgflix_idiomas.dart';
 import '../i18n/strings.g.dart';
 
 import 'codec_utils.dart';
@@ -187,7 +188,13 @@ class TrackLabelBuilder {
   }) {
     String primary;
     String? secondaryTitle;
-    if (languageDisplay != null) {
+    final emPortugues = cgflixPortugueseNames
+        ? _tituloEmPortugues(languageDisplay, title, rawLanguageValues) // CGFLIX
+        : null;
+    if (cgflixPortugueseNames && languageDisplay == 'UND') languageDisplay = null; // CGFLIX: "UND" não diz nada
+    if (emPortugues != null) {
+      (primary, secondaryTitle) = emPortugues;
+    } else if (languageDisplay != null) {
       primary = languageDisplay;
       if (title != null &&
           _metadataToken(title) != 'FORCED' &&
@@ -208,6 +215,22 @@ class TrackLabelBuilder {
 
     final secondaryParts = [?secondaryTitle, ...techParts];
     return TrackLabel(primary, secondaryParts.isEmpty ? null : secondaryParts.join(' · '));
+  }
+
+  /// CGFLIX: título em inglês que só diz idioma, região ou marca vira português.
+  /// Null = título escrito por alguém (ou nenhum): segue a regra comum.
+  static (String, String?)? _tituloEmPortugues(String? idiomaDaFaixa, String? titulo, List<String?> brutos) {
+    final lido = titulo == null ? null : cgflixLerTituloDeFaixa(titulo);
+    if (lido == null) return null;
+    final codigo = brutos.nonNulls.map(LanguageCodes.getIso6391Code).nonNulls.firstOrNull;
+    final nomeLido = lido.idioma == null ? null : cgflixLanguageNamePt(lido.idioma!);
+    final base = codigo == null ? nomeLido : idiomaDaFaixa;
+    if (base == null) return null;
+
+    final outroIdioma = codigo != null && lido.idioma != null && lido.idioma != codigo;
+    final comRegiao = lido.regiao == null || base.contains('(') ? base : '$base (${lido.regiao})';
+    final detalhes = [if (outroIdioma) ?nomeLido, ...lido.marcas];
+    return (outroIdioma ? base : comRegiao, detalhes.isEmpty ? null : detalhes.join(' · '));
   }
 
   static bool _restatesLanguage(String title, String languageDisplay, List<String?> rawLanguageValues) {

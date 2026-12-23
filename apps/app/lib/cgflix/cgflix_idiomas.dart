@@ -2,6 +2,7 @@
 // "Portuguese/English/Japanese" que vinham da tabela ISO do upstream (em inglês). Vale em todas as
 // listas e resumos (Áudio e legenda, faixas do player, busca de legendas) quando o app está em
 // português. Gancho de uma linha em `lib/utils/language_codes.dart`.
+import '../data/iso_639_data.dart';
 import '../i18n/strings.g.dart';
 
 /// O app está em português? (os outros idiomas continuam com os nomes do upstream)
@@ -23,6 +24,82 @@ const cgflixRegionNamesPt = <String, String>{
   'US': 'Estados Unidos',
   'ES': 'Espanha',
   'FR': 'França',
+  '419': 'América Latina',
+};
+
+/// O que o título de uma faixa diz além do nome do arquivo: idioma (ISO 639-1), região e marcas.
+typedef TituloDeFaixaPt = ({String? idioma, String? regiao, List<String> marcas});
+
+/// Lê o título de faixa que veio em inglês no arquivo ("Latin America", "Portuguese (Brazil)",
+/// "English [SDH]"). Só responde quando reconhece o título inteiro: texto escrito por alguém
+/// ("Tradução do grupo X") devolve null e aparece como está.
+TituloDeFaixaPt? cgflixLerTituloDeFaixa(String titulo) {
+  final palavras = titulo
+      .toLowerCase()
+      .split(RegExp(r'[\s()\[\]_,/&\-–]+'))
+      .where((p) => p.isNotEmpty && p != 'and')
+      .toList();
+  if (palavras.isEmpty) return null;
+
+  String? idioma;
+  String? regiao;
+  var europeu = false;
+  final marcas = <String>[];
+  var i = 0;
+  while (i < palavras.length) {
+    final duas = i + 1 < palavras.length ? '${palavras[i]} ${palavras[i + 1]}' : null;
+    final trecho = duas != null && _termosDeTitulo.containsKey(duas) ? duas : palavras[i];
+    final termo = _termosDeTitulo[trecho];
+    if (termo != null) {
+      idioma ??= termo.idioma;
+      regiao ??= termo.regiao;
+      if (termo.marca != null && !marcas.contains(termo.marca)) marcas.add(termo.marca!);
+      europeu = europeu || trecho == 'european';
+    } else {
+      final codigo = _codigoPeloNomeEmIngles[trecho];
+      if (codigo == null) return null;
+      idioma = codigo;
+    }
+    i += trecho == duas ? 2 : 1;
+  }
+  if (europeu) regiao ??= const {'pt': 'PT', 'es': 'ES', 'fr': 'FR'}[idioma];
+  return (idioma: idioma, regiao: cgflixRegionNamesPt[regiao] ?? regiao, marcas: marcas);
+}
+
+final _codigoPeloNomeEmIngles = {for (final l in languageEntries.values) l.name.toLowerCase(): l.code1};
+
+const _termosDeTitulo = <String, ({String? idioma, String? regiao, String? marca})>{
+  'latin america': (idioma: null, regiao: '419', marca: null),
+  'latin american': (idioma: null, regiao: '419', marca: null),
+  'latin': (idioma: null, regiao: '419', marca: null),
+  'latino': (idioma: null, regiao: '419', marca: null),
+  'latam': (idioma: null, regiao: '419', marca: null),
+  'brazil': (idioma: null, regiao: 'BR', marca: null),
+  'brazilian': (idioma: 'pt', regiao: 'BR', marca: null),
+  'european': (idioma: null, regiao: null, marca: null),
+  'portugal': (idioma: null, regiao: 'PT', marca: null),
+  'spain': (idioma: null, regiao: 'ES', marca: null),
+  'castilian': (idioma: 'es', regiao: 'ES', marca: null),
+  'mexico': (idioma: null, regiao: 'MX', marca: null),
+  'mexican': (idioma: null, regiao: 'MX', marca: null),
+  'canada': (idioma: null, regiao: 'CA', marca: null),
+  'canadian': (idioma: null, regiao: 'CA', marca: null),
+  'france': (idioma: null, regiao: 'FR', marca: null),
+  'united states': (idioma: null, regiao: 'US', marca: null),
+  'united kingdom': (idioma: null, regiao: 'GB', marca: null),
+  'australia': (idioma: null, regiao: 'AU', marca: null),
+  'hong kong': (idioma: null, regiao: 'HK', marca: null),
+  'taiwan': (idioma: null, regiao: 'TW', marca: null),
+  'simplified': (idioma: 'zh', regiao: 'Simplificado', marca: null),
+  'traditional': (idioma: 'zh', regiao: 'Tradicional', marca: null),
+  'sdh': (idioma: null, regiao: null, marca: 'Para surdos (SDH)'),
+  'cc': (idioma: null, regiao: null, marca: 'Para surdos (SDH)'),
+  'closed captions': (idioma: null, regiao: null, marca: 'Para surdos (SDH)'),
+  'hearing impaired': (idioma: null, regiao: null, marca: 'Para surdos (SDH)'),
+  'commentary': (idioma: null, regiao: null, marca: 'Comentários'),
+  'signs songs': (idioma: null, regiao: null, marca: 'Placas e músicas'),
+  'full': (idioma: null, regiao: null, marca: 'Completa'),
+  'forced': (idioma: null, regiao: null, marca: null), // a faixa já diz "(forçada)"
 };
 
 /// Ordem alfabética sem tropeçar nos acentos ("Árabe" junto do "A").

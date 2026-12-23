@@ -100,7 +100,7 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('RÉGUA ANTIGA'), findsNothing, reason: 'a régua apertada saiu do celular');
     expect(find.textContaining('Japonês 5.1'), findsOneWidget, reason: 'idioma e canais, como no 07A');
-    expect(find.textContaining('Português (ASS)'), findsOneWidget);
+    expect(find.textContaining('Português (Brasil) · ASS'), findsOneWidget);
     expect(find.text('Ajustes'), findsOneWidget);
     // Caio, 24/10: Próximo saiu do HUD; cartão de fim e avanço automático permanecem no player.
     expect(find.text('Próximo'), findsNothing);

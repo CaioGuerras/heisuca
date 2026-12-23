@@ -396,8 +396,9 @@ void main() {
       expect(find.text('Sousou no Frieren'), findsOneWidget);
       expect(find.text('Temporada 1'), findsOneWidget);
       expect(find.text('Temporada 2'), findsOneWidget);
-      expect(find.text('Favoritar'), findsOneWidget);
-      expect(find.text('Já vi'), findsOneWidget);
+      // O nome do botão redondo só aparece com ele em foco; o leitor de tela ouve sempre.
+      expect(find.bySemanticsLabel('Favoritar'), findsOneWidget);
+      expect(find.bySemanticsLabel('Já vi'), findsOneWidget);
       // Sem arte, o cartão repete o título no centro: o rótulo aparece na arte e embaixo dela.
       expect(find.textContaining('O Fim da Jornada'), findsWidgets);
       // Os textos inventados da ficha antiga não voltam.

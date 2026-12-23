@@ -514,7 +514,7 @@ def reconhecer_tela_tv(nos):
     # 2. Início do modelo A: destaque com [Assistir] + [Detalhes] ou faixa "Em alta no Brasil"
     if any(t in r for r in rotulos for t in TERMOS_INICIO_MODELO_A):
         return 'inicio'
-    if 'detalhes' in rotulos and any('assistir' in r for r in rotulos):
+    if 'detalhes' in rotulos and any(e_play_do_destaque(r) for r in rotulos):
         return 'inicio'
 
     # 3. Início no trilho antigo: menu lateral com destinos ou termo de início
@@ -679,13 +679,24 @@ def abrir_destino_tv(destino, rec=None):
     return por_dpad, True
 
 
+# O botão da lista, entre tocar e Detalhes (Jellyfin: favorito; Plex: minha lista).
+ROTULOS_DA_LISTA_TV = {'favoritar', 'favorito', 'minha lista', 'na minha lista'}
+
+
+def e_play_do_destaque(rotulo):
+    """True no botão de tocar do destaque: "Assistir", "▶  Assistir" ou "Continuar" (obra já começada).
+
+    Compara o rótulo inteiro: "Continuar assistindo" é o título da fileira, não o botão."""
+    return re.sub(r'[^a-zà-ú ]', '', rotulo.lower()).strip() in {'assistir', 'continuar'}
+
+
 def verificar_inicio_vazio(nos):
     """Detecta se a tela de Início na TV está vazia (sem linhas de conteúdo fora do trilho lateral).
 
     Modelo A: o destaque com [Assistir] + [Detalhes] já é conteúdo do servidor, e a fileira Continuar
     assistindo sem itens ("Nenhum item em andamento") é estado normal de conta nova, não Início vazio."""
     rotulos = [(n.get('text') or n.get('desc') or '').strip().lower() for n in nos]
-    if 'detalhes' in rotulos and any('assistir' in r and r != 'continuar assistindo' for r in rotulos):
+    if 'detalhes' in rotulos and any(e_play_do_destaque(r) for r in rotulos):
         return False
     conteudo = [
         n for n in nos
@@ -707,17 +718,18 @@ def verificar_inicio_vazio(nos):
 def focar_destaque_tv(alvo, registrar=None):
     """Leva o foco ao botão `alvo` ('assistir' ou 'detalhes') do destaque do Início modelo A.
 
-    Sobe até achar um dos dois botões (no máximo 4 vezes) e anda para o lado certo; devolve True se o foco
-    terminou no alvo. Evita o percurso às cegas por contagem de teclas, que dependia de onde o foco estava."""
+    O destaque tem três botões: tocar ("Assistir" ou "Continuar"), a lista e Detalhes. Sobe até achar um deles e
+    anda para o lado do alvo; devolve True se o foco terminou nele. Evita o percurso às cegas por contagem de
+    teclas, que dependia de onde o foco estava."""
     rec = registrar or (lambda msg, nos=None: None)
-    for _ in range(5):
-        texto = (inspecionar_foco(dump_tv()).get('texto') or '').lower()
-        if alvo in texto:
+    para_a_direita = alvo == 'detalhes'
+    for _ in range(8):
+        texto = (inspecionar_foco(dump_tv()).get('texto') or '').strip().lower()
+        no_play, nos_detalhes = e_play_do_destaque(texto), texto == 'detalhes'
+        if (nos_detalhes if para_a_direita else no_play):
             return True
-        if 'detalhes' in texto:
-            dpad_left()
-        elif 'assistir' in texto and 'continuar' not in texto:
-            dpad_right()
+        if no_play or nos_detalhes or texto in ROTULOS_DA_LISTA_TV:
+            dpad_right() if para_a_direita else dpad_left()
         else:
             dpad_up()
     rec(f'foco não chegou ao botão {alvo} do destaque')

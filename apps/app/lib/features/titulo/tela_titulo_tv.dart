@@ -556,7 +556,6 @@ class _Episodios extends StatelessWidget {
                   child: BotaoTv(
                     rotulo: temporadas[i].nome,
                     compacto: true,
-                    principal: i == aberta,
                     selecionado: i == aberta,
                     aoTocar: () => aoAbrir(i),
                   ),

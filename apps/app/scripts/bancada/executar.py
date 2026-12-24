@@ -10,7 +10,8 @@ import signal
 import threading
 import time
 
-from servidor import BancadaIndisponivel, RestauracaoFalhou, Servidor, selecionar, estado, limpar_log
+from servidor import (CONTA, SENHA, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado,
+                      exigir_segredos, limpar_log)
 
 from capturas import APP_ID, Capturas, adb
 from diagnosticos import coletar
@@ -22,11 +23,9 @@ OUT = ROOT / '.bancada/evidencias'
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     base = os.environ.get('HEISUCA_TESTE_SERVIDOR', '').strip()
-    names = [n.strip() for n in os.environ.get('HEISUCA_TESTE_CONTAS', '').splitlines() if n.strip()]
-    names.sort(key=lambda n: n.lower() != 'teste-sem-senha')
     report = {'status': 'instável', 'restauracao': 'não necessária'}
-    protected = names.copy()
-    client = video = name = None
+    protected = [CONTA, SENHA]
+    client = video = None
     playback_possible = False
     captures = Capturas(OUT, sanitize=lambda value: limpar_log(value, protected, base))
     result_code = 75
@@ -37,35 +36,35 @@ def main():
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, interrupted)
     try:
-        if not base.startswith(('https://', 'http://')) or not names:
-            raise BancadaIndisponivel('Segredos da bancada não foram disponibilizados ao job.')
+        exigir_segredos(base.startswith(('https://', 'http://')), CONTA, SENHA)
         if adb('get-state').stdout.strip() != b'device':
             raise BancadaIndisponivel('Emulador não ficou pronto.')
-        client, name, video = selecionar(base, names)
+        client, video = abrir_conta(base, CONTA, SENHA)
         previous = video['UserData']
-        report.update({'conta': 'dedicada' if name.lower() == 'teste-sem-senha' else 'rodízio',
-            'duracao_arquivo_segundos': video.get('RunTimeTicks', 0) / 10_000_000})
+        report['duracao_arquivo_segundos'] = video.get('RunTimeTicks', 0) / 10_000_000
         # O APK não contém credenciais. Configuração vai por stdin ao diretório privado.
         adb('install', '-r', str(ROOT / 'build/app/outputs/flutter-apk/app-debug.apk'), check=True)
         # Emulador novo mostra o aviso do sistema "Viewing full screen" na 1ª tela cheia; o Back da bancada
         # fechava o aviso em vez do player (run 40247726001). Marca o aviso como já visto, como num aparelho em uso.
         adb('shell', 'settings', 'put', 'secure', 'immersive_mode_confirmations', 'confirmed', check=True)
-        config = json.dumps({'server': base, 'user': name, 'item': video['Id'], 'title': video['Name']}).encode()
+        config = json.dumps({'server': base, 'user': CONTA, 'password': SENHA, 'item': video['Id'],
+                             'title': video['Name']}).encode()
         adb('exec-out', 'run-as', APP_ID, 'mkdir', '-p', 'files', check=True)
         # `adb exec-out` não repassa o fim da entrada ao processo remoto (o `tee` esperava para sempre:
-        # TimeoutExpired no run 40233769703). A configuração não tem senha; vai em base64 no argumento,
-        # direto para o diretório privado do app, e é conferida byte a byte.
+        # TimeoutExpired no run 40233769703). A configuração vai em base64 no argumento, direto para o
+        # diretório privado do app, e é conferida byte a byte. Tem a senha da conta da bancada: o texto em base64
+        # entra na lista do que nunca sai em registro.
         encoded = base64.b64encode(config).decode()
+        protected += [client.token, encoded]
         adb('shell', f"run-as {APP_ID} sh -c 'echo {encoded} | base64 -d > files/heisuca-bancada-config.json'",
             check=True)
         if adb('exec-out', 'run-as', APP_ID, 'cat', 'files/heisuca-bancada-config.json').stdout != config:
             raise BancadaIndisponivel('Configuração privada não chegou ao emulador.')
         adb('exec-out', 'run-as', APP_ID, 'chmod', '600', 'files/heisuca-bancada-config.json', check=True)
         env = dict(os.environ)
-        env.pop('HEISUCA_TESTE_SERVIDOR', None)
-        env.pop('HEISUCA_TESTE_CONTAS', None)
+        for segredo in ('HEISUCA_TESTE_SERVIDOR', 'HEISUCA_CI_CONTA', 'HEISUCA_CI_SENHA'):
+            env.pop(segredo, None)
         env['HEISUCA_BANCADA_EVIDENCIAS'] = str(OUT)
-        protected = names + [client.token]
         captures.start()
         playback_possible = True
         command = ['flutter', 'drive', '--driver', 'test_driver/bancada_android_test.dart',
@@ -86,7 +85,6 @@ def main():
                         if line.startswith('result {'):
                             line = 'Resposta do driver recebida.\n'
                         safe = limpar_log(line, protected, base)
-                        if 'BANCADA_OCUPADA' in safe: report['ocupada'] = True
                         if any(marker in safe for marker in ('BANCADA_RETORNO:', 'BANCADA_ROTAS_ANTES:', 'BANCADA_POP_NATIVO', 'BANCADA_FORA_DO_APP:', 'BANCADA_ATENCAO:')):
                             print(safe.strip(), flush=True)
                         log.write(safe[:2000])
@@ -106,8 +104,8 @@ def main():
                     except subprocess.TimeoutExpired: process.kill()
                 reader.join(timeout=10)
         if code:
-            result_code = 75 if report.get('ocupada') else 1
-            report['status'] = 'instável' if result_code == 75 else 'falhou'
+            result_code = 1
+            report['status'] = 'falhou'
         else:
             details = json.loads((OUT / 'resultado-teste.json').read_text())
             if not details.get('testeEncerrado') or not details.get('video', {}).get('quadroNativo'):
@@ -170,7 +168,7 @@ def main():
                 except Exception as error:
                     falha_sessao = error
                 # O estado do item volta SEMPRE, mesmo se a sessão falhou (run 40247726001 deixou contagem e data
-                # na conta do rodízio porque a falha da sessão interrompia a restauração antes de chegar aqui).
+                # na conta porque a falha da sessão interrompia a restauração antes de chegar aqui).
                 if estado(client.item(video['Id'])['UserData']) != estado(video['UserData']):
                     client.restaurar(video['Id'], video['UserData'])
                 report['restauracao'] = 'confirmada: progresso, assistido, contagem, data e preferências preservados'
@@ -183,7 +181,6 @@ def main():
                 'erro_restauracao': f'{type(error).__name__}: {detalhe}'.rstrip(': ')})
             report.update({'status': 'restauração pendente', 'restauracao': 'não confirmada',
                 'motivo': 'A bancada recusou marcar verde sem confirmar a limpeza do que criou.',
-                'conta_posicao': names.index(name) + 1 if name in names else None,
                 'item_id': video.get('Id') if video else None})
             result_code = 1
         finally:

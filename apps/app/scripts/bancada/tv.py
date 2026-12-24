@@ -27,10 +27,9 @@ from desastre import (
     parse_uiautomator,
     reconhecer_anr,
 )
-from servidor import BancadaIndisponivel, Servidor, limpar_log, selecionar
+from servidor import CONTA, SENHA, BancadaIndisponivel, abrir_conta, exigir_segredos, limpar_log
 import ui
 from ui import (
-    CONTA,
     abrir_app,
     apagar_campo,
     digitar,
@@ -228,13 +227,13 @@ def capturar_menu_de_faixas_tv(destino):
     return abriu
 
 
-def salvar_logcat(destino):
-    """Salva dump do logcat em destino sem credenciais."""
+def salvar_logcat(destino, base):
+    """Salva dump do logcat em destino sem servidor, conta nem senha: o artefato é público."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     try:
         r = subprocess.run(['adb', 'logcat', '-d'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
         if r.returncode == 0 and r.stdout:
-            destino.write_bytes(r.stdout)
+            destino.write_text(limpar_log(r.stdout.decode('utf-8', 'replace'), [CONTA, SENHA], base))
     except Exception:
         pass
 
@@ -1040,7 +1039,7 @@ def acionar_concluir_teclado_virtual(registrar=None):
         dpad_center(0.5)
 
 
-def fazer_login_tv(base, conta=CONTA, registrar=None):
+def fazer_login_tv(base, conta=CONTA, senha='', registrar=None):
     """Realiza autenticação completa na TV com fechamento de teclado e espera pelo menu lateral."""
     rec = registrar or (lambda msg: None)
     for tentativa in range(1, 26):
@@ -1059,7 +1058,8 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         return False
 
     rec('Preenchendo campos de login...')
-    for rotulo, val in [('SERVIDOR', base), ('USUÁRIO', conta)]:
+    # Sem senha, o campo SENHA nem é tocado aqui (K5a/K5b abaixo).
+    for rotulo, val in [('SERVIDOR', base), ('USUÁRIO', conta)] + ([('SENHA', senha)] if senha else []):
         nos = dump_tv()
         tela = reconhecer_tela_tv(nos)
         if tela in ('inicio', 'inicio-vazio'):
@@ -1084,7 +1084,7 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         rec(f'Tela não é mais login ({tela!r}) após preencher usuário')
         return False
 
-    # K5a: Envia o login pelo caminho que o app garante: com o foco na SENHA (vazia),
+    # K5a: Envia o login pelo caminho que o app garante: com o foco na SENHA,
     # abre o overlay e acione a tecla Concluir (✓) ou manda ENTER físico com o overlay aberto.
     rec('Preparando campo SENHA para envio do login...')
     campo_senha = campo_abaixo_do_rotulo_tv(nos, 'SENHA')
@@ -1104,8 +1104,8 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         time.sleep(0.5)
         nos = dump_tv()
 
-    # K5b: Antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
-    if not senha_esta_vazia_tv(nos):
+    # K5b: Conta sem senha: antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
+    if not senha and not senha_esta_vazia_tv(nos):
         rec('SENHA contém caractere; acionando Limpar no overlay do teclado...')
         limpar_overlay_teclado_tv(registrar=rec)
         time.sleep(0.5)
@@ -1147,7 +1147,7 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
     return False
 
 
-def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA):
+def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA, senha=''):
     """Executa o roteiro completo de TV navegando somente via controle remoto."""
     rec = registrar or (lambda msg: print(f'[TV-0] {msg}', flush=True))
     out = Path(out_dir or (DEFAULT_OUT / perfil))
@@ -1166,7 +1166,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'codigo': 'sem-leanback',
             'detalhe': f'Perfil {perfil} não possui a feature android.software.leanback (pm has-feature retornou falso)'
         })
-        salvar_logcat(out / 'logcat-tv.log')
+        salvar_logcat(out / 'logcat-tv.log', base)
         return {
             'perfil': perfil,
             'estado': VERMELHO,
@@ -1183,7 +1183,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         if res.returncode != 0 or b'Failure' in (res.stdout or b''):
             out_err = res.stdout.decode('utf-8', 'replace').strip() if res.stdout else 'código de retorno diferente de zero'
             rec(f'Falha na instalação do APK: {out_err}')
-            salvar_logcat(out / 'logcat-tv.log')
+            salvar_logcat(out / 'logcat-tv.log', base)
             achados_globais.append({
                 'gravidade': VERMELHO,
                 'codigo': 'falha-instalacao-apk',
@@ -1203,13 +1203,13 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     abrir_app_tv(registrar=rec)
     time.sleep(3)
 
-    # 3. Login pela interface com a conta escolhida (sem senha)
+    # 3. Login pela interface com a conta da bancada
     rec('Autenticando via tela com a conta de teste...')
-    sucesso_login = fazer_login_tv(base, conta=conta, registrar=rec)
+    sucesso_login = fazer_login_tv(base, conta=conta, senha=senha, registrar=rec)
     if not sucesso_login:
         cap_fail = out / '00_falha_login.png'
         capturar_png(cap_fail)
-        salvar_logcat(out / 'logcat-tv.log')
+        salvar_logcat(out / 'logcat-tv.log', base)
         achados_globais.append({
             'gravidade': VERMELHO,
             'codigo': 'falha-login',
@@ -1293,7 +1293,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'codigo': 'percurso-incompleto',
             'detalhe': 'Percurso interrompido pois a tela Início não carregou linhas de conteúdo'
         })
-        salvar_logcat(out / 'logcat-tv.log')
+        salvar_logcat(out / 'logcat-tv.log', base)
         return {
             'perfil': perfil,
             'estado': VERMELHO,
@@ -1748,7 +1748,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         'achados': achados_globais + [a for t in telas for a in t.get('achados', [])]
     }
 
-    salvar_logcat(out / 'logcat-tv.log')
+    salvar_logcat(out / 'logcat-tv.log', base)
     rec(f'Percurso concluído no perfil {perfil}. Estado: {estado_final}')
     for t in telas:
         rec(f"  - Tela {t.get('titulo', t.get('nome'))}: {t.get('estado')}")
@@ -1767,8 +1767,7 @@ def main():
     args = parser.parse_args()
 
     base = os.environ.get('HEISUCA_TESTE_SERVIDOR', '').strip()
-    contas = [c.strip() for c in os.environ.get('HEISUCA_TESTE_CONTAS', '').splitlines() if c.strip()]
-    protegidos = contas + [CONTA]
+    protegidos = [CONTA, SENHA]
 
     def limpo(valor):
         return limpar_log(valor, protegidos, base)
@@ -1776,16 +1775,15 @@ def main():
     out = Path(args.saida) if args.saida else (DEFAULT_OUT / args.perfil)
     out.mkdir(parents=True, exist_ok=True)
 
-    # A `teste-sem-senha` não tem bibliotecas (de propósito): o Início fica vazio e o percurso para.
-    # Mesma regra da bancada do celular: conta do rodízio livre e com vídeo seguro (run 41073856934).
+    # Conta sem biblioteca deixa o Início vazio e o percurso para: confere antes que ela tem vídeo (run 41073856934).
     try:
-        cliente, conta, _video = selecionar(base, contas)
+        exigir_segredos(base, CONTA, SENHA)
+        cliente, _video = abrir_conta(base, CONTA, SENHA)
         cliente.logout()
     except BancadaIndisponivel as erro:
         relatorio = {'perfil': args.perfil, 'estado': VERMELHO, 'motivo': str(erro), 'telas': [], 'achados': []}
     else:
-        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=conta)
-        relatorio['conta'] = 'dedicada' if conta.lower() == CONTA else 'rodízio'
+        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=CONTA, senha=SENHA)
 
     json_str = limpo(json.dumps(relatorio, ensure_ascii=False, indent=2))
     (out / 'relatorio.json').write_text(json_str)

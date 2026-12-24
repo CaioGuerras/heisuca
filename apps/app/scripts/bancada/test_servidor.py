@@ -3,7 +3,8 @@ import unittest
 from copy import deepcopy
 from unittest import mock
 
-from servidor import BancadaIndisponivel, RestauracaoFalhou, Servidor, estado, intacto, limpar_log, selecionar
+from servidor import (BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado, exigir_segredos,
+                      intacto, limpar_log)
 
 PRISTINO = {'Played': False, 'PlaybackPositionTicks': 0, 'PlayCount': 0, 'LastPlayedDate': None,
             'IsFavorite': True, 'Likes': True, 'Key': 'filme'}
@@ -53,30 +54,39 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertEqual('adequado', Videos().escolher_video()['Id'])
         self.assertEqual([0, 200], offsets)
 
-    def test_rodizio_nao_autentica_kids_e_pula_conta_ocupada(self):
-        authenticated, logged_out = [], []
+    def test_abre_a_conta_do_ci_com_a_senha_e_escolhe_o_video(self):
+        entradas = []
         class Fake:
-            def __init__(self, base): self.token = None
-            def autenticar(self, name):
-                self.name, self.token = name, 'token'
-                authenticated.append(name)
-            def ocupado(self): return self.name == 'ocupada'
-            def logout(self): logged_out.append(self.name)
+            token = None
+            def __init__(self, base): self.base = base
+            def autenticar(self, name, senha=''):
+                entradas.append((name, senha))
+                self.token = 'token'
+            # Outro trabalho do CI pode estar tocando com a mesma conta: isso não impede a abertura.
+            def ocupado(self, **_): raise AssertionError('não é para perguntar se a conta está ocupada')
+            def logout(self): raise AssertionError('sessão boa não sai')
             def escolher_video(self): return {'Id': 'filme', 'UserData': PRISTINO}
-        client, name, video = selecionar('https://exemplo.invalid', ['crianca-kids', 'ocupada', 'livre'], Fake)
-        self.assertEqual(authenticated, ['ocupada', 'livre'])
-        self.assertEqual(logged_out, ['ocupada'])
-        self.assertEqual(name, 'livre')
+        client, video = abrir_conta('https://exemplo.invalid', 'conta', 'segredo', Fake)
+        self.assertEqual(entradas, [('conta', 'segredo')])
+        self.assertEqual(client.base, 'https://exemplo.invalid')
         self.assertEqual(video['Id'], 'filme')
 
-    def test_falha_na_sondagem_nao_significa_conta_livre(self):
-        class Fake:
-            token = 'token'
-            def __init__(self, base): pass
-            def autenticar(self, name): pass
-            def ocupado(self): raise BancadaIndisponivel('Sem resposta')
-            def logout(self): pass
-        with self.assertRaises(BancadaIndisponivel): selecionar('https://exemplo.invalid', ['teste'], Fake)
+    def test_senha_vai_no_corpo_do_login_e_continua_vazia_por_padrao(self):
+        for argumentos, esperado in ((('conta', 'segredo'), 'segredo'), (('conta',), '')):
+            servidor = Servidor('https://exemplo.invalid')
+            with mock.patch.object(servidor, 'request',
+                                   return_value={'AccessToken': 't', 'User': {'Id': 'u'}}) as pedido:
+                servidor.autenticar(*argumentos)
+            pedido.assert_called_once_with('POST', '/Users/AuthenticateByName', {'Username': 'conta', 'Pw': esperado})
+
+    def test_sem_servidor_conta_ou_senha_a_bancada_nem_comeca(self):
+        for base, conta, senha in (('', 'conta', 'segredo'), ('https://exemplo.invalid', '', 'segredo'),
+                                   ('https://exemplo.invalid', 'conta', '')):
+            with self.assertRaises(BancadaIndisponivel) as erro:
+                exigir_segredos(base, conta, senha)
+            self.assertIn('Segredos da bancada', str(erro.exception))
+            self.assertNotIn('segredo', str(erro.exception))
+        exigir_segredos('https://exemplo.invalid', 'conta', 'segredo')
 
     def test_token_vai_no_authorization_porque_o_servidor_recusa_o_cabecalho_legado(self):
         # 30/10: EnableLegacyAuthorization=false; só X-Emby-Token dava 401 em todas as contas.
@@ -100,19 +110,22 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertNotIn('Token=', enviados[0]['Authorization'])
         self.assertNotIn('X-emby-token', enviados[0])
 
-    def test_rodizio_esgotado_mostra_o_ultimo_erro_do_servidor(self):
+    def test_conta_que_nao_abre_mostra_o_erro_do_servidor_e_sai(self):
+        saidas = []
         class Fake:
-            token = 'token'
+            token = None
             def __init__(self, base): self.ultimo_erro = None
-            def autenticar(self, name): pass
-            def ocupado(self):
-                self.ultimo_erro = 'GET /Sessions -> HTTP 401'
+            def autenticar(self, name, senha=''): self.token = 'token'
+            def escolher_video(self):
+                self.ultimo_erro = 'GET /Users -> HTTP 401'
                 raise BancadaIndisponivel('Sem resposta')
-            def logout(self): pass
+            def logout(self): saidas.append(self.token)
         with self.assertRaises(BancadaIndisponivel) as erro:
-            selecionar('https://exemplo.invalid', ['teste'], Fake)
-        self.assertIn('GET /Sessions -> HTTP 401', str(erro.exception))
-        self.assertNotIn('token', str(erro.exception))
+            abrir_conta('https://exemplo.invalid', 'conta', 'segredo', Fake)
+        self.assertEqual(saidas, ['token'])
+        self.assertIn('GET /Users -> HTTP 401', str(erro.exception))
+        for privado in ('token', 'segredo', 'conta-'):
+            self.assertNotIn(privado, str(erro.exception))
 
     def test_sessao_pausada_tambem_faz_conta_ser_poupada(self):
         client = ServidorFalso(sessions=[{'UserId': 'ABCDEF', 'DeviceId': 'outro',

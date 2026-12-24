@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usuário desastrado: caixa-preta por adb. Login pela interface, monkey restrito ao pacote, detectores sobre os textos.
 
-Só usa a conta `teste-sem-senha` (senha vazia). A etapa de senha errada usa usuários INEXISTENTES gerados: nunca conta real. Nada de credencial em log ou artifact:
+Só usa a conta da bancada, que vem dos segredos do repositório (servidor.py). A etapa de senha errada usa usuários INEXISTENTES gerados: nunca conta real. Nada de credencial em log ou artifact:
 tudo que sai passa por limpar_log. A classificação final é verde / ATENÇÃO / vermelho, como a bancada.
 """
 import json
@@ -10,14 +10,15 @@ import shlex
 import subprocess
 import sys
 import time
+import uuid
 from pathlib import Path
 
 from capturas import APP_ID, adb
 from desastre import (VERMELHO, ATENCAO, analisar_logcat, analisar_monkey, classificar, eventos_injetados,
                       filtrar_pid, listar_visivel, marco, tela_conhecida, pids_do_app, texto_tecnico_na_ui)
-from servidor import BancadaIndisponivel, Servidor, limpar_log
+from servidor import CONTA, SENHA, BancadaIndisponivel, Servidor, exigir_segredos, limpar_log
 import ui
-from ui import (passo_visivel, CONTA, abrir_app, dump, esperar_launcher, ligar_achados, entrar_pela_interface, pid_do_app, recuperar, sair_pela_interface, texto)
+from ui import (passo_visivel, abrir_app, dump, esperar_launcher, ligar_achados, entrar_pela_interface, pid_do_app, recuperar, sair_pela_interface, texto)
 import caos
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -27,16 +28,23 @@ EVENTOS = 5000
 APK = ROOT / 'build/app/outputs/flutter-apk/app-debug.apk'
 
 
-def sessoes_restantes(base):
-    """Autentica de novo com a conta dedicada, conta sessões do app e encerra a própria. None = não deu para ver."""
+def sessoes_do_app(cliente, aparelho):
+    """Sessões do app abertas por este emulador: a conta é a mesma em todos os jobs do CI.
+
+    O app se anuncia como "CGFLIX <plataforma>" (lib/services/jellyfin_auth_header.dart, jellyfinClientName) e leva
+    o nome do aparelho, que main() troca por um código único antes de abrir o app.
+    """
+    return [s for s in cliente.request('GET', '/Sessions') or []
+            if (s.get('Client') or '').lower().startswith('cgflix') and s.get('DeviceId') != cliente.device
+            and aparelho.lower() in (s.get('DeviceName') or '').lower()]
+
+
+def sessoes_restantes(base, aparelho):
+    """Autentica de novo com a conta da bancada, conta as sessões deste emulador e encerra a própria. None = não deu para ver."""
     cliente = Servidor(base)
     try:
-        cliente.autenticar(CONTA)
-        sessoes = cliente.request('GET', '/Sessions') or []
-        # O app se anuncia como "CGFLIX <plataforma>" (lib/services/jellyfin_auth_header.dart, jellyfinClientName).
-        restantes = sum(1 for s in sessoes if (s.get('Client') or '').lower().startswith('cgflix')
-                        and s.get('DeviceId') != cliente.device)
-        return restantes
+        cliente.autenticar(CONTA, SENHA)
+        return len(sessoes_do_app(cliente, aparelho))
     except (BancadaIndisponivel, KeyError, TypeError):
         return None
     finally:
@@ -47,20 +55,24 @@ def sessoes_restantes(base):
                 pass
 
 
-def encerrar_sessao_do_app_por_api(base):
-    """Último recurso: com a conta dedicada, tenta encerrar a(s) sessão(ões) do app pelo que o Jellyfin permite.
+def conferir_medidor(contagem):
+    """Logo depois do login tem de haver uma sessão deste emulador; sem ela, o zero do fim não prova nada."""
+    if contagem:
+        return []
+    return [(ATENCAO, 'medidor-de-sessoes', f'depois do login a contagem deu {contagem}: a conferência do fim não vale')]
 
-    `DELETE /Devices?id=` exige administrador: se der 403, só registra (o DeviceId sai truncado). Nunca outra conta.
+
+def encerrar_sessao_do_app_por_api(base, aparelho):
+    """Último recurso: tenta encerrar a(s) sessão(ões) deste emulador pelo que o Jellyfin permite.
+
+    `DELETE /Devices?id=` exige administrador: se der 403, só registra (o DeviceId sai truncado). Nunca outro aparelho.
     Devolve (sessões restantes, resumo).
     """
     cliente = Servidor(base)
     resumo = []
     try:
-        cliente.autenticar(CONTA)
-        sessoes = cliente.request('GET', '/Sessions') or []
-        minhas = [s for s in sessoes if (s.get('Client') or '').lower().startswith('cgflix')
-                  and s.get('DeviceId') != cliente.device]
-        for sessao in minhas:
+        cliente.autenticar(CONTA, SENHA)
+        for sessao in sessoes_do_app(cliente, aparelho):
             device = str(sessao.get('DeviceId') or '')
             rotulo = (device[:4] + '…') if device else '?'
             try:
@@ -68,9 +80,7 @@ def encerrar_sessao_do_app_por_api(base):
                 resumo.append(f'DELETE /Devices ok ({rotulo})')
             except BancadaIndisponivel:
                 resumo.append(f'{cliente.ultimo_erro} ({rotulo})')
-        restantes = sum(1 for s in (cliente.request('GET', '/Sessions') or [])
-                        if (s.get('Client') or '').lower().startswith('cgflix') and s.get('DeviceId') != cliente.device)
-        return restantes, resumo
+        return len(sessoes_do_app(cliente, aparelho)), resumo
     except (BancadaIndisponivel, KeyError, TypeError):
         return None, resumo + [cliente.ultimo_erro or 'sem resposta']
     finally:
@@ -84,8 +94,8 @@ def encerrar_sessao_do_app_por_api(base):
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     base = os.environ.get('HEISUCA_TESTE_SERVIDOR', '').strip()
-    contas = [c.strip() for c in os.environ.get('HEISUCA_TESTE_CONTAS', '').splitlines() if c.strip()]
-    protegidos = contas + [CONTA]
+    protegidos = [CONTA, SENHA]
+    aparelho = f'Desastrado {uuid.uuid4().hex[:8]}'
 
     def limpo(valor):
         return limpar_log(valor, protegidos, base)
@@ -97,8 +107,7 @@ def main():
     relatorio['visivel_sem_marco'], relatorio['saida_passos'] = sem_marco, saida_passos
     relatorio['login_passos'] = passos
     try:
-        if not base.startswith(('https://', 'http://')) or CONTA.lower() not in [c.lower() for c in contas]:
-            raise BancadaIndisponivel('Segredos ou a conta dedicada não foram disponibilizados ao job.')
+        exigir_segredos(base.startswith(('https://', 'http://')), CONTA, SENHA)
         if adb('get-state').stdout.strip() != b'device':
             raise BancadaIndisponivel('Emulador não ficou pronto.')
         adb('install', '-r', str(APK), check=True)
@@ -112,6 +121,8 @@ def main():
         ligar_achados(achados)
         ui.SANEAR = lambda nos: listar_visivel(nos, base, protegidos)
         adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
+        # O app manda este nome ao servidor (MainActivity.getDeviceName): separa as sessões deste emulador das outras.
+        adb('shell', f"settings put global device_name '{aparelho}'")
         esperar_launcher(60)
         adb('logcat', '-G', '16M')
         adb('logcat', '-c')
@@ -123,6 +134,8 @@ def main():
         if not entrar_pela_interface(base, registrar):
             raise RuntimeError('Login pela interface não chegou à tela inicial.')
         relatorio['login_pela_interface'] = True
+        relatorio['sessoes_depois_do_login'] = sessoes_restantes(base, aparelho)
+        achados += conferir_medidor(relatorio['sessoes_depois_do_login'])
         png = adb('exec-out', 'screencap', '-p').stdout
         (OUT / '01-inicio.png').write_bytes(png)
 
@@ -170,9 +183,9 @@ def main():
         # Sessão: sair pela interface (se o monkey não deixou deslogado) e conferir no servidor.
         if marco(dump()) != 'login' and not sair_pela_interface(saida_passos):
             achados.append((ATENCAO, 'sair-pela-ui', 'não consegui sair pela interface'))
-        restantes = sessoes_restantes(base)
+        restantes = sessoes_restantes(base, aparelho)
         if restantes:
-            restantes, motivo_api = encerrar_sessao_do_app_por_api(base)
+            restantes, motivo_api = encerrar_sessao_do_app_por_api(base, aparelho)
             relatorio['encerrar_por_api'] = motivo_api
         relatorio['sessoes_do_app_restantes'] = restantes
         if restantes:

@@ -14,7 +14,7 @@ from desastre import (tela_conhecida, aba_voce, VERMELHO, ATENCAO, EtapaAmbiente
                       marco, mensagem_pt, nos_sem_rotulo, pids_do_app, tamanho_da_tela, texto_tecnico_na_ui,
                       usuario_inexistente)
 from servidor import Servidor, BancadaIndisponivel
-from ui import (passo_visivel, preencher_campo, CONTA, abrir_app, achar_texto, campos_login, dump, em_primeiro_plano, entrar_pela_interface,
+from ui import (passo_visivel, preencher_campo, CONTA, SENHA, abrir_app, achar_texto, campos_login, dump, em_primeiro_plano, entrar_pela_interface,
                 esperar_marco, pid_do_app, recuperar, sair_pela_interface, texto, tocar, digitar)
 
 PRAZO_TOTAL = 50 * 60  # segundos para todas as etapas; o job tem 90 min.
@@ -182,7 +182,7 @@ def e05_rede_no_video(ctx):
     def etapa():
         cli = Servidor(ctx.base)
         estado['cli'] = cli
-        passo('autenticar', lambda: cli.autenticar(CONTA))
+        passo('autenticar', lambda: cli.autenticar(CONTA, SENHA))
         info = passo('System/Info/Public', lambda: cli.request('GET', '/System/Info/Public')) or {}
         sid = info.get('Id')
         if not sid:

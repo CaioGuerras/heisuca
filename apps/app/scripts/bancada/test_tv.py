@@ -783,22 +783,72 @@ class TestTvBancada(unittest.TestCase):
         self.assertEqual(res['achados'][0]['codigo'], 'sem-leanback')
 
     @patch('tv.percorrer_tv')
-    @patch('tv.selecionar')
-    def test_main_percorre_com_conta_do_rodizio(self, mock_selecionar, mock_percorrer):
-        # A teste-sem-senha não tem bibliotecas: o percurso usa a conta livre com vídeo (run 41073856934).
+    @patch('tv.abrir_conta')
+    def test_main_percorre_com_a_conta_do_ci_e_nao_publica_nome_nem_senha(self, mock_abrir, mock_percorrer):
         cliente = Mock()
-        mock_selecionar.return_value = (cliente, 'conta-rodizio', {'Id': 'x'})
-        mock_percorrer.return_value = {'perfil': 'googletv-36', 'estado': VERDE, 'telas': [], 'achados': []}
-        ambiente = {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096', 'HEISUCA_TESTE_CONTAS': 'teste-sem-senha\nconta-rodizio'}
+        mock_abrir.return_value = (cliente, {'Id': 'x'})
+        mock_percorrer.return_value = {'perfil': 'googletv-36', 'estado': VERDE, 'telas': ['conta-ci', 'segredo-ci'],
+                                       'achados': []}
+        ambiente = {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096'}
         with tempfile.TemporaryDirectory() as pasta, patch.dict('os.environ', ambiente), \
+                patch('tv.CONTA', 'conta-ci'), patch('tv.SENHA', 'segredo-ci'), \
+                patch('sys.argv', ['tv.py', '--saida', pasta]), patch('tv.ROOT', Path(pasta)):
+            tv.main()
+            relatorio = (Path(pasta) / 'relatorio.json').read_text()
+        mock_abrir.assert_called_once_with('http://teste:8096', 'conta-ci', 'segredo-ci')
+        cliente.logout.assert_called_once()
+        self.assertEqual(mock_percorrer.call_args.kwargs['conta'], 'conta-ci')
+        self.assertEqual(mock_percorrer.call_args.kwargs['senha'], 'segredo-ci')
+        self.assertNotIn('conta-ci', relatorio)
+        self.assertNotIn('segredo-ci', relatorio)
+
+    @patch('tv.percorrer_tv')
+    @patch('tv.abrir_conta')
+    def test_main_sem_os_segredos_fica_vermelho_sem_abrir_o_app(self, mock_abrir, mock_percorrer):
+        with tempfile.TemporaryDirectory() as pasta, \
+                patch.dict('os.environ', {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096'}), patch('tv.SENHA', ''), \
                 patch('sys.argv', ['tv.py', '--saida', pasta]), patch('tv.ROOT', Path(pasta)):
             tv.main()
             relatorio = json.loads((Path(pasta) / 'relatorio.json').read_text())
-        mock_selecionar.assert_called_once_with('http://teste:8096', ['teste-sem-senha', 'conta-rodizio'])
-        cliente.logout.assert_called_once()
-        self.assertEqual(mock_percorrer.call_args.kwargs['conta'], 'conta-rodizio')
-        self.assertEqual(relatorio['conta'], 'rodízio')
-        self.assertNotIn('conta-rodizio', json.dumps(relatorio))
+        mock_abrir.assert_not_called()
+        mock_percorrer.assert_not_called()
+        self.assertEqual(relatorio['estado'], VERMELHO)
+        self.assertIn('Segredos da bancada', relatorio['motivo'])
+
+    @patch('subprocess.run')
+    def test_logcat_da_tv_sai_sem_servidor_conta_nem_senha(self, mock_run):
+        mock_run.return_value = Mock(returncode=0, stdout='I/flutter: conta-ci segredo-ci http://meu.servidor:8096/x ção'.encode())
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.CONTA', 'conta-ci'), patch('tv.SENHA', 'segredo-ci'):
+            destino = Path(pasta) / 'logcat-tv.log'
+            tv.salvar_logcat(destino, 'http://meu.servidor:8096')
+            texto = destino.read_text()
+        self.assertIn('I/flutter:', texto)
+        for privado in ('conta-ci', 'segredo-ci', 'meu.servidor'):
+            self.assertNotIn(privado, texto)
+
+    @patch('tv.time.sleep')
+    @patch('tv.acionar_concluir_teclado_virtual')
+    @patch('tv.limpar_overlay_teclado_tv')
+    @patch('tv.teclado_virtual_tv_aberto', return_value=False)
+    @patch('tv.dpad_center')
+    @patch('tv.tocar')
+    @patch('tv.preencher_campo_tv', return_value=True)
+    @patch('tv.reconhecer_tela_tv')
+    @patch('tv.dump_tv')
+    def test_login_com_senha_preenche_o_campo_e_nao_aciona_limpar(self, mock_dump, mock_tela, mock_preencher, _tocar,
+                                                                _centro, _aberto, mock_limpar, mock_concluir, _sono):
+        senha = {'text': '•' * 20, 'desc': '', 'cls': 'android.widget.EditText', 'centro': (5, 5), 'bounds': (0, 0, 9, 9),
+                 'focused': True}
+        mock_dump.return_value = [senha]
+        mock_tela.side_effect = lambda _nos: 'inicio' if mock_concluir.called else 'login'
+        passos = []
+        with patch('tv.campo_abaixo_do_rotulo_tv', return_value=senha):
+            self.assertTrue(tv.fazer_login_tv('http://10.0.2.2:8096', 'conta-ci', 'segredo-ci', registrar=passos.append))
+        self.assertEqual([c.args[:2] for c in mock_preencher.call_args_list],
+                         [('SERVIDOR', 'http://10.0.2.2:8096'), ('USUÁRIO', 'conta-ci'), ('SENHA', 'segredo-ci')])
+        mock_limpar.assert_not_called()
+        mock_concluir.assert_called_once()
+        self.assertNotIn('segredo-ci', ' '.join(passos))
 
     @patch('tv.checar_leanback')
     @patch('tv.achar_apk')
@@ -853,7 +903,7 @@ class TestTvBancada(unittest.TestCase):
         mock_run.return_value = Mock(returncode=0, stdout=b'log de teste\n')
         destino = Path('/tmp/test_tv_logcat.log')
         try:
-            tv.salvar_logcat(destino)
+            tv.salvar_logcat(destino, 'http://10.0.2.2:8096')
             self.assertTrue(destino.exists())
             self.assertEqual(destino.read_bytes(), b'log de teste\n')
         finally:

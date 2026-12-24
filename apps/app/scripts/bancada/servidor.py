@@ -1,5 +1,6 @@
 """Sessão temporária da bancada. Sem nomes/tokens em mensagens de erro ou logs."""
 import json
+import os
 import re
 import urllib.error
 import urllib.parse
@@ -13,6 +14,17 @@ class BancadaIndisponivel(Exception):
 
 class RestauracaoFalhou(Exception):
     pass
+
+
+# Conta só da bancada, com senha, vinda dos segredos do repositório: as capturas e os registros são públicos e
+# podem mostrar o nome dela. O padrão sem senha é o do servidor falso (abertura.py) e dos testes.
+CONTA = os.environ.get('HEISUCA_CI_CONTA', '').strip() or 'teste-sem-senha'
+SENHA = os.environ.get('HEISUCA_CI_SENHA', '').strip()
+
+
+def exigir_segredos(base, conta, senha):
+    if not (base and conta and senha):
+        raise BancadaIndisponivel('Segredos da bancada não foram disponibilizados ao job.')
 
 
 CAMPOS = ('Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate', 'IsFavorite', 'Likes', 'Rating', 'Key')
@@ -72,8 +84,8 @@ class Servidor:
             self.ultimo_erro = f'{method} /{"/".join(re.sub(r"[0-9a-fA-F-]{20,}", "<id>", x) for x in secoes)} -> {motivo}'
             raise BancadaIndisponivel('Servidor não respondeu à operação da bancada.') from None
 
-    def autenticar(self, name):
-        result = self.request('POST', '/Users/AuthenticateByName', {'Username': name, 'Pw': ''})
+    def autenticar(self, name, senha=''):
+        result = self.request('POST', '/Users/AuthenticateByName', {'Username': name, 'Pw': senha})
         self.token, self.user = result['AccessToken'], result['User']['Id']
 
     def ocupado(self, exceto_device=None, item=None):
@@ -165,26 +177,18 @@ class Servidor:
                     pass
 
 
-def selecionar(base, names, factory=Servidor):
-    ultimo = None  # 'GET /Sessions -> HTTP 401': sem isto a causa some atrás de "nenhuma conta livre"
-    for name in names:
-        name = name.strip()
-        if not name or name.lower().endswith('-kids'):
-            continue
-        client = factory(base)
-        try:
-            client.autenticar(name)
-            if client.ocupado():
+def abrir_conta(base, conta, senha, factory=Servidor):
+    """Entra com a conta da bancada e escolhe o vídeo. Outro job do CI pode estar tocando com a mesma conta."""
+    client = factory(base)
+    try:
+        client.autenticar(conta, senha)
+        return client, client.escolher_video()
+    except BancadaIndisponivel as erro:
+        if client.token:
+            try:
                 client.logout()
-                continue
-            video = client.escolher_video()
-            return client, name, video
-        except BancadaIndisponivel:
-            ultimo = getattr(client, 'ultimo_erro', None) or ultimo
-            if client.token:
-                try:
-                    client.logout()
-                except BancadaIndisponivel:
-                    pass
-    motivo = f' Último erro do servidor: {ultimo}.' if ultimo else ''
-    raise BancadaIndisponivel('Nenhuma conta livre com vídeo seguro disponível.' + motivo)
+            except BancadaIndisponivel:
+                pass
+        ultimo = getattr(client, 'ultimo_erro', None)  # sem isto a causa some atrás da mensagem genérica
+        motivo = f' Último erro do servidor: {ultimo}.' if ultimo else ''
+        raise BancadaIndisponivel(f'A conta da bancada não abriu: {erro}{motivo}') from None

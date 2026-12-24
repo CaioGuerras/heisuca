@@ -28,7 +28,6 @@ import 'package:heisuca/providers/multi_server_provider.dart';
 import 'package:heisuca/profiles/active_profile_provider.dart';
 import 'package:heisuca/profiles/profile_registry.dart';
 import 'package:heisuca/screens/video_player_screen.dart';
-import 'package:heisuca/services/jellyfin_auth_header.dart';
 import 'package:heisuca/services/jellyfin_client.dart';
 import 'package:heisuca/utils/pointer_scroll_axis.dart';
 import 'package:heisuca/utils/semantics_tree_gate.dart';
@@ -38,7 +37,9 @@ import 'package:heisuca/widgets/video_controls/video_controls.dart';
 import 'package:heisuca/mpv/video.dart';
 
 class _BancadaBinding extends IntegrationTestWidgetsFlutterBinding with PointerScrollAxisLock, SemanticsTreeGate {
-  _BancadaBinding() { configureBancadaFrames(this); }
+  _BancadaBinding() {
+    configureBancadaFrames(this);
+  }
 
   // Em debug o app abre um handle de semântica que dura a sessão (main.dart). Iniciado dentro do caso, ele
   // contaria como vazamento no fim do teste; a bancada guarda os handles abertos durante app.main() e os solta.
@@ -104,7 +105,12 @@ void main() {
     final steps = <String>[];
     final warnings = <Map<String, Object?>>[];
     var pipPhase = 'fora';
-    binding.reportData = {'passos': steps, 'testeEncerrado': false, 'avisos': warnings, 'capturasNativas': <String, dynamic>{}};
+    binding.reportData = {
+      'passos': steps,
+      'testeEncerrado': false,
+      'avisos': warnings,
+      'capturasNativas': <String, dynamic>{},
+    };
     FlutterError.onError = (details) {
       final view = binding.platformDispatcher.views.first;
       final size = view.physicalSize / view.devicePixelRatio;
@@ -143,9 +149,17 @@ void main() {
       }
       final seq = ++sequence;
       final pending = File('${support.path}/heisuca-bancada-event.tmp');
-      await pending.writeAsString(jsonEncode({'seq': seq, 'name': name, 'back': back, if (action != null) 'action': action,
-        if (decodedFrame) 'decodedFrame': true,
-        if (geometry != null) 'geometriaVideo': geometry}), flush: true);
+      await pending.writeAsString(
+        jsonEncode({
+          'seq': seq,
+          'name': name,
+          'back': back,
+          if (action != null) 'action': action,
+          if (decodedFrame) 'decodedFrame': true,
+          if (geometry != null) 'geometriaVideo': geometry,
+        }),
+        flush: true,
+      );
       await pending.rename('${support.path}/heisuca-bancada-event.json');
       final deadline = DateTime.now().add(const Duration(seconds: 45));
       final ack = File('${support.path}/heisuca-bancada-ack.json');
@@ -183,7 +197,7 @@ void main() {
     await shot('01-login');
     await tester.enterText(field('server'), server);
     await tester.enterText(field('user'), user);
-    await tester.enterText(field('password'), '');
+    await tester.enterText(field('password'), config['password'] as String? ?? '');
     await tester.ensureVisible(find.text('Iniciar sessão'));
     await tester.tap(find.text('Iniciar sessão'));
     await until(() => find.byType(LigacaoDoInicio).evaluate().isNotEmpty, 'Início');
@@ -237,8 +251,12 @@ void main() {
         'cicloFlutter': binding.lifecycleState?.name,
         'servicoMidiaForeground': await PipService.isMediaPlaybackServiceActive(),
         if (find.byType(VideoPlayerScreen).evaluate().isNotEmpty) ...{
-          'continuarOuvindo': tester.state<VideoPlayerScreenState>(find.byType(VideoPlayerScreen).first).debugContinueListeningEnabled,
-          'audioForaDaTela': tester.state<VideoPlayerScreenState>(find.byType(VideoPlayerScreen).first).debugBackgroundAudioActive,
+          'continuarOuvindo': tester
+              .state<VideoPlayerScreenState>(find.byType(VideoPlayerScreen).first)
+              .debugContinueListeningEnabled,
+          'audioForaDaTela': tester
+              .state<VideoPlayerScreenState>(find.byType(VideoPlayerScreen).first)
+              .debugBackgroundAudioActive,
         },
       };
       binding.reportData!['diagnosticoRetorno'] = state;
@@ -264,41 +282,8 @@ void main() {
     await tester.ensureVisible(card.first);
     await shot('03-busca');
     await tester.tap(card.first);
-    await until(
-      () => find.byType(LigacaoDoTitulo).evaluate().isNotEmpty && assistir.evaluate().isNotEmpty,
-      'ficha',
-    );
+    await until(() => find.byType(LigacaoDoTitulo).evaluate().isNotEmpty && assistir.evaluate().isNotEmpty, 'ficha');
     await shot('04-ficha');
-    // Sonda novamente imediatamente antes do play: não disputa uma sessão que começou depois do login.
-    final http = HttpClient();
-    try {
-      final request = await http.getUrl(Uri.parse('${connection.baseUrl.replaceFirst(RegExp(r'/$'), '')}/Sessions'));
-      // O servidor recusa X-Emby-Token sozinho (EnableLegacyAuthorization=false desde 30/10).
-      request.headers.set(
-        'Authorization',
-        buildJellyfinAuthHeader(
-          clientName: 'Heisuca bancada',
-          clientVersion: '1',
-          deviceName: 'Bancada Android',
-          deviceId: connection.deviceId,
-          accessToken: connection.accessToken,
-        ),
-      );
-      request.headers.set('X-Emby-Token', connection.accessToken);
-      final response = await request.close();
-      if (response.statusCode != 200) throw StateError('Não foi possível conferir as sessões antes do vídeo.');
-      final sessions = jsonDecode(await utf8.decoder.bind(response).join()) as List;
-      if (sessions.any(
-        (dynamic s) =>
-            (s['UserId'] as String? ?? '').replaceAll('-', '').toLowerCase() ==
-                connection.userId.replaceAll('-', '').toLowerCase() &&
-            s['NowPlayingItem'] != null,
-      )) {
-        throw StateError('BANCADA_OCUPADA: a conta ficou ocupada antes do vídeo.');
-      }
-    } finally {
-      http.close(force: true);
-    }
     await until(
       () => assistir.evaluate().isNotEmpty && (assistir.evaluate().first.widget as Botao).aoTocar != null,
       'botão Assistir habilitado',
@@ -337,8 +322,11 @@ void main() {
           math.max(view.viewPadding.left, view.systemGestureInsets.left),
           math.max(view.viewPadding.top, view.systemGestureInsets.top),
           math.max(view.viewPadding.right, view.systemGestureInsets.right),
-          math.max(view.viewPadding.bottom, view.systemGestureInsets.bottom)),
-        videoParams: params, boxFitMode: controls.boxFitMode, zoom: controls.videoZoomScale,
+          math.max(view.viewPadding.bottom, view.systemGestureInsets.bottom),
+        ),
+        videoParams: params,
+        boxFitMode: controls.boxFitMode,
+        zoom: controls.videoZoomScale,
         hudHidden: !chrome.controlsPresented,
       );
     };
@@ -346,20 +334,38 @@ void main() {
     await player.setLogLevel('v');
     Future<Map<String, Object?>> videoProbe() async {
       final values = <String, Object?>{};
-      for (final key in ['vid', 'pause', 'vo-configured', 'current-vo', 'hwdec-current',
-        'video-params/w', 'video-params/h', 'video-dec-params/pixelformat', 'current-tracks/video/id',
-        'avsync', 'decoder-frame-drop-count', 'frame-drop-count', 'video-out-params/w', 'video-out-params/h']) {
-        try { values[key] = await player.getProperty(key); }
-        catch (_) { values[key] = 'indisponível'; }
+      for (final key in [
+        'vid',
+        'pause',
+        'vo-configured',
+        'current-vo',
+        'hwdec-current',
+        'video-params/w',
+        'video-params/h',
+        'video-dec-params/pixelformat',
+        'current-tracks/video/id',
+        'avsync',
+        'decoder-frame-drop-count',
+        'frame-drop-count',
+        'video-out-params/w',
+        'video-out-params/h',
+      ]) {
+        try {
+          values[key] = await player.getProperty(key);
+        } catch (_) {
+          values[key] = 'indisponível';
+        }
       }
       return values;
     }
+
     Future<bool> decodedFrame(Map<String, Object?> probe) async {
       // No Android o FFmpeg do libmpv não possui codificadores de imagem integrados;
       // a prova visual é realizada pela análise do screencap nativo (adb exec-out screencap -p).
       probe['capturaDecodificada'] = 'analisada via screencap nativo';
       return false;
     }
+
     await until(
       () =>
           player.state.hasRenderedFrame && player.state.playing && player.currentPosition >= const Duration(seconds: 1),
@@ -396,10 +402,17 @@ void main() {
     outsideApp['pipPadrao'] = true;
     pipPhase = 'saída';
     await shot('14-voltar-do-pip', action: 'reopen');
-    await until(() => !PipService().isPipActive.value && binding.lifecycleState == AppLifecycleState.resumed,
-        'retorno do PiP');
-    await until(() => binding.platformDispatcher.views.first.physicalSize.width /
-      binding.platformDispatcher.views.first.devicePixelRatio > 320, 'janela expandida após PiP');
+    await until(
+      () => !PipService().isPipActive.value && binding.lifecycleState == AppLifecycleState.resumed,
+      'retorno do PiP',
+    );
+    await until(
+      () =>
+          binding.platformDispatcher.views.first.physicalSize.width /
+              binding.platformDispatcher.views.first.devicePixelRatio >
+          320,
+      'janela expandida após PiP',
+    );
     pipPhase = 'fora';
     await settings.write(SettingsService.continueListening, true);
     final playerScreen = tester.state<VideoPlayerScreenState>(find.byType(VideoPlayerScreen));
@@ -411,8 +424,7 @@ void main() {
       await waitBancada(binding, const Duration(milliseconds: 200));
     }
     await shot('15-home-so-som', action: 'home');
-    await until(() => playerScreen.debugBackgroundAudioActive && !PipService().isPipActive.value,
-        'só som fora do app');
+    await until(() => playerScreen.debugBackgroundAudioActive && !PipService().isPipActive.value, 'só som fora do app');
     position = player.currentPosition;
     await until(() => player.currentPosition >= position + const Duration(seconds: 3), 'áudio fora do app avança');
     expect(await player.getProperty('vid'), 'no');
@@ -423,11 +435,16 @@ void main() {
     await shot('17-tocar-na-sessao', action: 'media_play');
     await until(() => player.state.playing, 'retoma pela MediaSession');
     outsideApp['controlesDaSessao'] = true;
-    await restoreVideoForBancada(restarts: player.streams.playbackRestart, restore: () async {
-      await shot('18-voltar-do-audio', action: 'reopen');
-      await until(() => binding.lifecycleState == AppLifecycleState.resumed && !playerScreen.debugBackgroundAudioActive,
-          'imagem restaurada depois do áudio');
-    });
+    await restoreVideoForBancada(
+      restarts: player.streams.playbackRestart,
+      restore: () async {
+        await shot('18-voltar-do-audio', action: 'reopen');
+        await until(
+          () => binding.lifecycleState == AppLifecycleState.resumed && !playerScreen.debugBackgroundAudioActive,
+          'imagem restaurada depois do áudio',
+        );
+      },
+    );
     print('BANCADA_RESTART_CONFIRMADO: 18-voltar-do-audio');
     expect(await player.getProperty('vid'), isNot('no'));
     position = player.currentPosition;
@@ -448,19 +465,31 @@ void main() {
     pipPhase = 'ativo';
     await shot('19-fechar-pip', action: 'pip_close');
     pipPhase = 'saída';
-    await until(() => !PipService().isPipActive.value && playerScreen.debugBackgroundAudioActive,
-        'fechar PiP mantém só o som');
+    await until(
+      () => !PipService().isPipActive.value && playerScreen.debugBackgroundAudioActive,
+      'fechar PiP mantém só o som',
+    );
     position = player.currentPosition;
     await until(() => player.currentPosition >= position + const Duration(seconds: 2), 'áudio após fechar PiP avança');
     expect(await PipService.isMediaPlaybackServiceActive(), isTrue);
     outsideApp['audioAposFecharPip'] = true;
-    await restoreVideoForBancada(restarts: player.streams.playbackRestart, restore: () async {
-      await shot('20-restaurar-imagem', action: 'reopen');
-      await until(() => binding.lifecycleState == AppLifecycleState.resumed && !playerScreen.debugBackgroundAudioActive,
-          'imagem restaurada antes do Back');
-      await until(() => binding.platformDispatcher.views.first.physicalSize.width /
-        binding.platformDispatcher.views.first.devicePixelRatio > 320, 'janela expandida antes do Back');
-    });
+    await restoreVideoForBancada(
+      restarts: player.streams.playbackRestart,
+      restore: () async {
+        await shot('20-restaurar-imagem', action: 'reopen');
+        await until(
+          () => binding.lifecycleState == AppLifecycleState.resumed && !playerScreen.debugBackgroundAudioActive,
+          'imagem restaurada antes do Back',
+        );
+        await until(
+          () =>
+              binding.platformDispatcher.views.first.physicalSize.width /
+                  binding.platformDispatcher.views.first.devicePixelRatio >
+              320,
+          'janela expandida antes do Back',
+        );
+      },
+    );
     print('BANCADA_RESTART_CONFIRMADO: 20-restaurar-imagem');
     binding.reportData!['restaurosNativos'] = {'18-voltar-do-audio': true, '20-restaurar-imagem': true};
     pipPhase = 'fora';

@@ -6,8 +6,7 @@ import time
 from capturas import APP_ID, adb
 from desastre import (tela_conhecida, VERMELHO, campo_abaixo_do_rotulo, foco_no_campo, tamanho_do_campo, aba_voce, achados_de_anr, reconhecer_anr, achar_texto, app_em_primeiro_plano, assinatura_tela, campos_login, marco,
                       parse_uiautomator, teclado_visivel, tela_presa)
-
-CONTA = 'teste-sem-senha'
+from servidor import CONTA, SENHA
 
 
 def texto(*args, tempo=30):
@@ -183,7 +182,7 @@ def entrar_pela_interface(servidor, registrar=None):
     if campo_abaixo_do_rotulo(nos, 'SERVIDOR') is None and not campos_login(nos).get('servidor'):
         rec('campos do login não encontrados', nos)
         return False
-    for rotulo, valor in (('SERVIDOR', servidor), ('USUÁRIO', CONTA), ('SENHA', '')):
+    for rotulo, valor in (('SERVIDOR', servidor), ('USUÁRIO', CONTA), ('SENHA', SENHA)):
         if not preencher_campo(rotulo, valor, registrar):
             rec(f'falha: {rotulo} não ficou com o conteúdo certo', dump())
             return False

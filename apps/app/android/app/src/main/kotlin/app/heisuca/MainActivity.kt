@@ -1040,6 +1040,8 @@ class MainActivity : FlutterActivity() {
             finishAndRemoveTask()
           }
         }
+        // Celular: guarda a tela viva, para a volta não passar pela abertura.
+        "moveToBackground" -> result.success(moveTaskToBack(true))
         else -> result.notImplemented()
       }
     }

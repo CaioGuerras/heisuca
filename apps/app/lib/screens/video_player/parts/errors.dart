@@ -359,6 +359,10 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
       isCurrent: isCurrent,
       hasRendered: () => currentPlayer.state.hasRenderedFrame || _firstFrame.rendered,
       allowSoftwareRecovery: Platform.isAndroid && PlatformDetector.isTV() && !widget.isLive,
+      // Só no celular: na janela flutuante ninguém alcança os botões, e o aviso taparia o filme.
+      adiar: PlatformDetector.isTvOrDesktopOS()
+          ? null
+          : () => PipService().isPipActive.value || _androidAutoPipTransitionInFlight,
       onDecision: (decision, inputs) => unawaited(diagnostics?.watchdog(decision: decision, inputs: inputs)),
       onStall: () async {
         if (!isCurrent()) return;

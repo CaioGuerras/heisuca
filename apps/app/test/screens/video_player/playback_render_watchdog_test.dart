@@ -42,11 +42,12 @@ class _Player with PlayerStreamControllersMixin implements Player {
 }
 
 class _Case {
-  _Case({bool allowRecovery = true}) {
+  _Case({bool allowRecovery = true, bool podeAdiar = false}) {
     watchdog = PlaybackRenderWatchdog(
       player: player,
       isCurrent: () => current,
       allowSoftwareRecovery: allowRecovery,
+      adiar: podeAdiar ? () => janelaFlutuante : null,
       onDecision: (decision, _) => decisions.add(decision),
       onStall: () async => stalls++,
     )..start();
@@ -58,6 +59,7 @@ class _Case {
   final player = _Player();
   late final PlaybackRenderWatchdog watchdog;
   bool current = true;
+  bool janelaFlutuante = false;
   int stalls = 0;
   final decisions = <String>[];
 
@@ -117,6 +119,23 @@ void main() {
       expect(c.stalls, 1);
     });
   }
+
+  testWidgets('na janela flutuante não interrompe; de volta à tela, mede do zero', (tester) async {
+    final c = _Case(allowRecovery: false, podeAdiar: true);
+    await c.tick(tester, 0, frame: false);
+    c.janelaFlutuante = true;
+    for (var i = 0; i < 4; i++) {
+      await c.tick(tester, 0, frame: false);
+    }
+    expect(c.stalls, 0);
+    expect(c.player.controls, 0);
+
+    c.janelaFlutuante = false;
+    await c.tick(tester, 0, frame: false);
+    expect(c.stalls, 0);
+    await c.tick(tester, 0, frame: false);
+    expect(c.stalls, 1);
+  });
 
   testWidgets('ExoPlayer mantém o backend escolhido', (tester) async {
     final c = _Case();

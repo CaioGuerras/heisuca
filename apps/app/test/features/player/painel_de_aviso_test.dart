@@ -12,6 +12,7 @@ const _telas = <_Tela>[
   (nome: 'deitada baixa com letra grande', tamanho: Size(640, 320), letra: 1.3),
   (nome: 'em pé', tamanho: Size(412, 914), letra: 1),
   (nome: 'em pé pequena com letra grande', tamanho: Size(360, 640), letra: 1.3),
+  (nome: 'deitada com a maior letra', tamanho: Size(914, 412), letra: 2),
 ];
 
 void main() {
@@ -79,6 +80,45 @@ void main() {
       expect(await resposta, UnplayableMediaAction.back);
     });
   }
+
+  // A janela flutuante do Android num Pixel 6: 316×178 px a 210 dpi, com a barra de status ainda contada na transição.
+  testWidgets('janela flutuante: o aviso não estoura, e os botões voltam quando ela cresce', (tester) async {
+    final context = await abrir(tester, (nome: 'flutuante', tamanho: const Size(241, 136), letra: 1));
+    tester.view.padding = const FakeViewPadding(top: 27);
+    final resposta = lento(context, alternativa: null);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    final titulo = tester.getRect(find.text('O vídeo está chegando devagar'));
+    expect((Offset.zero & const Size(241, 136)).overlaps(titulo), isTrue);
+    expect(titulo.left, greaterThanOrEqualTo(0));
+    expect(titulo.right, lessThanOrEqualTo(241));
+
+    tester.view
+      ..padding = FakeViewPadding.zero
+      ..physicalSize = const Size(914, 412);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    for (final nome in ['Continuar assim', 'Voltar']) {
+      expect(find.text(nome).hitTestable(), findsOneWidget);
+    }
+    await tester.tap(find.text('Continuar assim'));
+    await tester.pumpAndSettle();
+    expect(await resposta, UnplayableMediaAction.tryAnyway);
+  });
+
+  testWidgets('tela dividida baixa: tudo rola e dá para tocar em cada botão', (tester) async {
+    final context = await abrir(tester, (nome: 'dividida', tamanho: const Size(412, 200), letra: 1.3));
+    final resposta = semSuporte(context);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    await tester.ensureVisible(find.text('Voltar'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Voltar'));
+    await tester.pumpAndSettle();
+    expect(await resposta, UnplayableMediaAction.back);
+  });
 
   testWidgets('deitada, fica à direita de cima a baixo e deixa a cena à vista', (tester) async {
     final context = await abrir(tester, _telas.first);

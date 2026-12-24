@@ -69,18 +69,20 @@ class _FonteDaConta implements AccountPreferencesSource {
 }
 
 class _ContaFalsa extends AccountPreferencesController {
-  _ContaFalsa(this._repositorio);
+  _ContaFalsa(this._repositorio, this._alvos);
   final AccountPreferencesRepository _repositorio;
+  final List<AccountPreferenceTarget> _alvos;
 
   @override
   AccountPreferencesRepository get repository => _repositorio;
 
   @override
   List<AccountPreferenceAccount> get accounts => [
-    AccountPreferenceAccount(
-      target: configAlvo,
-      connection: testJellyfinConnection(userName: 'caioguerras'),
-    ),
+    for (final alvo in _alvos)
+      AccountPreferenceAccount(
+        target: alvo,
+        connection: testJellyfinConnection(userName: 'caioguerras'),
+      ),
   ];
 }
 
@@ -109,6 +111,8 @@ Future<void> montarConfiguracoes(
   double escala,
   Widget home, {
   Size? tamanho,
+  AccountPreferencesSource? fonte,
+  List<AccountPreferenceTarget> alvos = const [configAlvo],
 }) async {
   // Bem alta para caber a lista inteira; 200% precisa do dobro.
   final tela = tamanho ?? Size(412, escala > 1 ? 3600 : 2000);
@@ -135,7 +139,7 @@ Future<void> montarConfiguracoes(
   );
   final ocultas = HiddenLibrariesProvider(storageService: _SemBibliotecasOcultas());
   await ocultas.ensureInitialized();
-  final repositorio = AccountPreferencesRepository(sourceFor: (_) async => _FonteDaConta());
+  final repositorio = AccountPreferencesRepository(sourceFor: (_) async => fonte ?? _FonteDaConta());
   final settingsService = SettingsService.instance;
   await tester.runAsync(() => DownloadStorageService.instance.initialize(settingsService));
   final downloads = DownloadManagerService(
@@ -164,7 +168,7 @@ Future<void> montarConfiguracoes(
             ChangeNotifierProvider<DownloadProvider>.value(
               value: DownloadProvider.forTesting(downloadManager: downloads, database: database),
             ),
-            ChangeNotifierProvider<AccountPreferencesController>.value(value: _ContaFalsa(repositorio)),
+            ChangeNotifierProvider<AccountPreferencesController>.value(value: _ContaFalsa(repositorio, alvos)),
             Provider<AccountPreferencesRepository>.value(value: repositorio),
           ],
           child: MaterialApp(

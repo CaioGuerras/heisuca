@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heisuca/features/player/painel_de_aviso.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/services/settings_service.dart' as settings;
@@ -78,8 +79,10 @@ void main() {
                 await tester.tap(find.text('Abrir'));
                 for (var i = 0; i < 5; i++) { await tester.pump(const Duration(milliseconds: 100)); }
                 if (scene != 'carregando') {
-                  expect(find.byType(AlertDialog), findsOneWidget);
-                  final rect = tester.getRect(find.byType(AlertDialog));
+                  // No celular, o aviso do vídeo é um painel; os outros continuam diálogos.
+                  final aviso = find.byType(scene == 'erro' ? PainelDeAviso : AlertDialog);
+                  expect(aviso, findsOneWidget);
+                  final rect = tester.getRect(aviso);
                   final window = tester.view.physicalSize / dpr;
                   if (rect.left < 0 || rect.top < 0 || rect.right > window.width || rect.bottom > window.height) {
                     errors.add('O diálogo fica fora da janela: $rect / $window.');

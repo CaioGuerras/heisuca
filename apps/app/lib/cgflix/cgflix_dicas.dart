@@ -14,6 +14,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../heisuca/tv/heisuca_tv_area_segura.dart';
 import '../services/settings_service.dart';
 import '../widgets/app_icon.dart';
+import 'cgflix_configuracoes.dart';
 import 'cgflix_palette.dart';
 import 'cgflix_style.dart';
 
@@ -224,6 +225,8 @@ class CgflixComDica extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No celular a frase da linha já explica, e as mesmas dicas estão em Ajuda.
+    if (cgflixAjustesNoCelular(context)) return child;
     return Row(
       children: [
         Expanded(child: child),

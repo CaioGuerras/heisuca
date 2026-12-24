@@ -122,11 +122,11 @@ class CgflixAppLanguageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = LocaleSettings.currentLocale;
-    return SettingNavigationTile(
+    return SettingValueTile(
       key: const ValueKey('cgflix-config-idioma-app'),
       icon: Symbols.language_rounded,
       title: 'Idioma do app',
-      subtitle: cgflixAppLocaleName(current),
+      valor: cgflixAppLocaleName(current),
       onTap: () async {
         // Português primeiro; os outros na ordem do upstream.
         final locales = [AppLocale.pt, ...AppLocale.values.where((l) => l != AppLocale.pt)];

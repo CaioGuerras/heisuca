@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import '../cgflix/cgflix_configuracoes.dart';
+import '../design/componentes/botao.dart';
+import '../design/componentes/topo_de_tela.dart';
+import '../design/forma.dart';
+import '../design/tema.dart';
+import '../design/tipo.dart';
 import '../utils/desktop_window_padding.dart';
 import '../services/fullscreen_state_manager.dart';
 import 'app_bar_back_button.dart';
@@ -50,16 +56,8 @@ class DesktopSliverAppBar extends StatelessWidget {
       context: context,
     );
 
-    // CGFLIX (refino 2b): Configurações do celular com a barra grande do M3, que recolhe ao rolar.
-    if (cgflixUsesLargeAppBar(context)) {
-      return SliverAppBar.large(
-        title: title,
-        actions: actions,
-        leading: _impliedLeading(context),
-        automaticallyImplyLeading: false,
-        pinned: true,
-      );
-    }
+    // CGFLIX: Configurações do celular com o topo das outras telas ([TopoDeTela]): voltar redondo e o nome ao lado.
+    if (cgflixAjustesNoCelular(context)) return _topoDoCelular(context);
     return SliverAppBar(
       title: title == null
           ? null
@@ -84,6 +82,40 @@ class DesktopSliverAppBar extends StatelessWidget {
 
   /// [SliverAppBar]'s own implied back button bypasses the traffic-light padding,
   /// so imply it here and route it through [DesktopAppBarHelper] like any other leading.
+  Widget _topoDoCelular(BuildContext context) {
+    final tema = TemaHeisuca.de(context);
+    final podeVoltar = leading == null && automaticallyImplyLeading && (ModalRoute.of(context)?.canPop ?? false);
+    final inicio = podeVoltar
+        ? BotaoDeIcone(
+            icone: Symbols.arrow_back_rounded,
+            rotulo: 'Voltar',
+            aoTocar: () => Navigator.of(context).maybePop(),
+          )
+        : leading;
+    return SliverAppBar(
+      pinned: true,
+      toolbarHeight: TopoDeTela.altura,
+      leadingWidth: Forma.espaco3 + Forma.toqueMinimo,
+      leading: inicio == null
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(left: Forma.espaco3),
+              child: Center(child: inicio),
+            ),
+      automaticallyImplyLeading: false,
+      title: title,
+      titleSpacing: inicio == null ? Forma.espaco4 : Forma.espaco3,
+      titleTextStyle: Tipo.subtitulo(tema),
+      centerTitle: false,
+      actions: actions,
+      backgroundColor: tema.fundo,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      bottom: bottom,
+    );
+  }
+
   Widget? _impliedLeading(BuildContext context) {
     if (leading != null || !automaticallyImplyLeading) return leading;
     if (!(ModalRoute.of(context)?.canPop ?? false)) return null;

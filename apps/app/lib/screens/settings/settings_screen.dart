@@ -209,10 +209,10 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               ExcludeFocus(
                 child: CustomAppBar(
                   title: Text(switch (widget.heisucaSection) {
-                    HeisucaSettingsSection.downloads => "Downloads",
-                    HeisucaSettingsSection.subtitles => "Áudio e legendas",
+                    HeisucaSettingsSection.downloads => cgflixNoCelular(context) ? 'Onde guardar' : "Downloads",
+                    HeisucaSettingsSection.subtitles => cgflixNoCelular(context) ? 'Som e legenda' : "Áudio e legendas",
                     HeisucaSettingsSection.diagnostics => "Diagnóstico e backup",
-                    HeisucaSettingsSection.sources => "Fontes e conexões",
+                    HeisucaSettingsSection.sources => cgflixNoCelular(context) ? 'Servidores' : "Fontes e conexões",
                     null => t.settings.title,
                   }),
                   pinned: true,
@@ -222,6 +222,20 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
                 delegate: SliverChildListDelegate([
                   ...switch (widget.heisucaSection) {
                     HeisucaSettingsSection.downloads => _cgflixDownloadsChildren(),
+                    // No celular, idioma e aparência já estão na tela de Configurações.
+                    HeisucaSettingsSection.subtitles when cgflixNoCelular(sheetContext) => <Widget>[
+                      SettingsGroup(
+                        children: [
+                          const SettingSwitchTile(
+                            pref: settings.SettingsService.heisucaPreferPortugueseAudio,
+                            icon: Symbols.record_voice_over_rounded,
+                            title: 'Preferir áudio em português',
+                            subtitle: 'Neste aparelho, toca a faixa em português sempre que houver uma.',
+                          ),
+                          ...cgflixSubtitleTechTiles(),
+                        ],
+                      ),
+                    ],
                     HeisucaSettingsSection.subtitles => <Widget>[
                       if (accounts.isNotEmpty) _buildAccountPreferencesTile(sheetContext),
                       const CgflixSubtitleStyleTile(),
@@ -509,6 +523,8 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   Widget _buildDownloadsSection() {
     final storageService = DownloadStorageService.instance;
     final isCustom = storageService.isUsingCustomPath();
+    // No celular as duas chaves já estão na tela de Configurações; aqui fica só o lugar.
+    final soOLugar = cgflixNoCelular(context) && widget.heisucaSection != null;
 
     return SettingsGroup(
       title: cgflixSettingsDebugInline ? t.settings.downloads : null, // CGFLIX: a subtela já se chama Baixados
@@ -521,30 +537,42 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               return FocusableListTile(
                 focusNode: _focusTracker.get(_kDownloadLocation),
                 leading: const AppIcon(Symbols.folder_rounded, fill: 1),
-                title: Text(isCustom ? t.settings.downloadLocationCustom : t.settings.downloadLocationDefault),
-                subtitle: Text(currentPath, maxLines: 2, overflow: .ellipsis),
+                title: Text(
+                  soOLugar
+                      ? 'Pasta dos vídeos baixados'
+                      : isCustom
+                      ? t.settings.downloadLocationCustom
+                      : t.settings.downloadLocationDefault,
+                ),
+                subtitle: Text(
+                  soOLugar && !isCustom ? 'Memória do aplicativo' : currentPath,
+                  maxLines: 2,
+                  overflow: .ellipsis,
+                ),
                 trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
                 onTap: () => _showDownloadLocationDialog(),
               );
             },
           ),
-        CgflixComDica(
-          dica: CgflixDica.downloads, // CGFLIX
-          child: SettingSwitchTile(
-            focusNode: _focusTracker.get(_kDownloadOnWifiOnly),
-            pref: settings.SettingsService.downloadOnWifiOnly,
-            icon: Symbols.wifi_rounded,
-            title: t.settings.downloadOnWifiOnly,
-            subtitle: t.settings.downloadOnWifiOnlyDescription,
+        if (!soOLugar)
+          CgflixComDica(
+            dica: CgflixDica.downloads, // CGFLIX
+            child: SettingSwitchTile(
+              focusNode: _focusTracker.get(_kDownloadOnWifiOnly),
+              pref: settings.SettingsService.downloadOnWifiOnly,
+              icon: Symbols.wifi_rounded,
+              title: t.settings.downloadOnWifiOnly,
+              subtitle: t.settings.downloadOnWifiOnlyDescription,
+            ),
           ),
-        ),
-        SettingSwitchTile(
-          focusNode: _focusTracker.get(_kAutoRemoveWatchedDownloads),
-          pref: settings.SettingsService.autoRemoveWatchedDownloads,
-          icon: Symbols.delete_sweep_rounded,
-          title: t.settings.autoRemoveWatchedDownloads,
-          subtitle: t.settings.autoRemoveWatchedDownloadsDescription,
-        ),
+        if (!soOLugar)
+          SettingSwitchTile(
+            focusNode: _focusTracker.get(_kAutoRemoveWatchedDownloads),
+            pref: settings.SettingsService.autoRemoveWatchedDownloads,
+            icon: Symbols.delete_sweep_rounded,
+            title: t.settings.autoRemoveWatchedDownloads,
+            subtitle: t.settings.autoRemoveWatchedDownloadsDescription,
+          ),
         if (_backgroundWorkDiagnostics.isSupported) _buildBackgroundDownloadsTile(),
         // TODO: "Remove orphaned downloads" toggle (#1413) goes here, next to
         // autoRemoveWatchedDownloads.

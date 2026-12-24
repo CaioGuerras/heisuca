@@ -1485,7 +1485,7 @@
     "title": "Live TV",
     "guide": "Guide",
     "noChannels": "No channels available",
-    "noDvr": "No DVR configured on any server",
+    "noDvr": "Your server has no live TV yet.",
     "serverUnavailable": "Live TV server is not available.",
     "serverNotConnected": "Live TV server is not connected.",
     "noPrograms": "No program data available",

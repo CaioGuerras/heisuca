@@ -469,7 +469,7 @@ class CgflixSeerrRequests implements CgflixRequestsBackend, CgflixPersonCreditsB
     final message = data is Map && data['message'] is String ? data['message'] as String : null;
     appLogger.w('CGFLIX: pedido recusado (${res.statusCode}): $message');
     throw CgflixRequestRejected(switch (res.statusCode) {
-      403 => 'Sua conta não tem permissão para pedir. Fale com o Caio.',
+      403 => 'Sua conta não tem permissão para pedir. Fale com o responsável pelo servidor.',
       409 => 'Esse título já foi pedido.',
       _ when (message ?? '').toLowerCase().contains('quota') => 'Você chegou ao limite de pedidos por agora.',
       _ => 'Não deu para fazer o pedido agora. Tente de novo mais tarde.',
@@ -521,7 +521,6 @@ class CgflixSeerrRequests implements CgflixRequestsBackend, CgflixPersonCreditsB
   }
 }
 
-
 /// Créditos de atuação; equipe técnica não significa "atuou em".
 List<CgflixRequestable> cgflixParsePersonCredits(Object? data) {
   final cast = data is Map ? data['cast'] : null;
@@ -535,10 +534,15 @@ List<CgflixRequestable> cgflixParsePersonCredits(Object? data) {
     if (state == null) continue;
     final title = raw['title'] ?? raw['name'] ?? raw['originalTitle'] ?? raw['originalName'];
     if (title is! String || title.trim().isEmpty) continue;
-    result['$type:$id'] = CgflixRequestable(tmdbId: id, isMovie: type == 'movie', title: title,
+    result['$type:$id'] = CgflixRequestable(
+      tmdbId: id,
+      isMovie: type == 'movie',
+      title: title,
       year: _yearOf(raw['releaseDate'] ?? raw['release_date'] ?? raw['firstAirDate'] ?? raw['first_air_date']),
       posterUrl: cgflixTmdbPoster(raw['posterPath'] ?? raw['poster_path']),
-      overview: raw['overview'] is String ? raw['overview'] as String : null, state: state);
+      overview: raw['overview'] is String ? raw['overview'] as String : null,
+      state: state,
+    );
   }
   return result.values.toList()..sort((a, b) => (b.year ?? 0).compareTo(a.year ?? 0));
 }

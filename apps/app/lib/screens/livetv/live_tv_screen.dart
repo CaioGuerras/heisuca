@@ -77,6 +77,9 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   bool _isLoading = true;
   String? _error;
 
+  /// Nenhum servidor conectado tem TV ao vivo: é vazio, não erro.
+  bool _semTvAoVivo = false;
+
   // Favorites
   bool _showFavoritesOnly = false;
   Set<String> _favoriteKeys = {};
@@ -353,6 +356,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     setState(() {
       _isLoading = true;
       _error = null;
+      _semTvAoVivo = false;
     });
 
     try {
@@ -362,7 +366,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       if (liveTvServers.isEmpty) {
         setState(() {
           _isLoading = false;
-          _error = t.liveTv.noDvr;
+          _semTvAoVivo = true;
         });
         return;
       }
@@ -865,6 +869,17 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   Widget _buildLiveTvBody(bool useSideNav) {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator());
+    }
+    if (_semTvAoVivo) {
+      return StateMessageWidget(
+        message: t.liveTv.noChannels,
+        subtitle: t.liveTv.noDvr,
+        icon: Symbols.live_tv_rounded,
+        onAction: _loadChannels,
+        actionLabel: t.common.retry,
+        actionAutofocus: true,
+        actionUseBackgroundFocus: true,
+      );
     }
     if (_error != null) {
       return ErrorStateWidget(

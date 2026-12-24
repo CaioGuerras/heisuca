@@ -43,6 +43,14 @@ void main() {
     }
   });
 
+  test('a dica de navegação cita as abas que existem na barra', () {
+    final dica = CgflixDica.navegacao;
+    for (final aba in ['Início', 'Explorar', 'Minha lista', 'Baixados']) {
+      expect(dica.texto, contains(aba), reason: aba);
+    }
+    expect('${dica.resumo} ${dica.texto}', isNot(contains('Biblioteca')));
+  });
+
   test('F8: dica de filtros de imagem existe, sem jargão e com orientações claras', () {
     final dica = CgflixDica.values.firstWhere(
       (d) => d.name == 'filtrosImagem',

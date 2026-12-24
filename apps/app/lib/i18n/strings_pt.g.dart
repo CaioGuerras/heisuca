@@ -976,7 +976,7 @@ class _Translations$messages$pt extends Translations$messages$en {
 	@override String failedPlayback({required Object action, required Object error}) => 'Não deu para ${action}: ${error}';
 	@override String get switchingToCompatiblePlayer => 'Trocando para outro reprodutor que funciona com este vídeo...';
 	@override String get serverLimitTitle => 'Não deu para tocar agora';
-	@override String get serverLimitBody => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o Caio.';
+	@override String get serverLimitBody => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.';
 	@override String get mediaUnreadableTitle => 'Arquivo indisponível';
 	@override String get mediaUnreadableBody => 'O servidor achou este título, mas não conseguiu abrir o arquivo (erro 404). Ele pode ter sido movido ou apagado, ou o disco do servidor está desligado. Avise o responsável pelo servidor.';
 	@override String get serverBusyTitle => 'Vídeo indisponível agora';
@@ -1506,7 +1506,7 @@ class _Translations$liveTv$pt extends Translations$liveTv$en {
 	@override String get title => 'TV ao vivo';
 	@override String get guide => 'Guia';
 	@override String get noChannels => 'Nenhum canal disponível';
-	@override String get noDvr => 'Nenhum servidor tem gravador de TV (DVR) configurado';
+	@override String get noDvr => 'Seu servidor ainda não tem TV ao vivo.';
 	@override String get serverUnavailable => 'O servidor de TV ao vivo está fora do ar. Tente de novo daqui a pouco.';
 	@override String get serverNotConnected => 'O servidor de TV ao vivo não está conectado.';
 	@override String get noPrograms => 'Sem programação disponível';
@@ -3791,7 +3791,7 @@ extension on TranslationsPt {
 			'messages.failedPlayback' => ({required Object action, required Object error}) => 'Não deu para ${action}: ${error}',
 			'messages.switchingToCompatiblePlayer' => 'Trocando para outro reprodutor que funciona com este vídeo...',
 			'messages.serverLimitTitle' => 'Não deu para tocar agora',
-			'messages.serverLimitBody' => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o Caio.',
+			'messages.serverLimitBody' => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.',
 			'messages.mediaUnreadableTitle' => 'Arquivo indisponível',
 			'messages.mediaUnreadableBody' => 'O servidor achou este título, mas não conseguiu abrir o arquivo (erro 404). Ele pode ter sido movido ou apagado, ou o disco do servidor está desligado. Avise o responsável pelo servidor.',
 			'messages.serverBusyTitle' => 'Vídeo indisponível agora',
@@ -4348,7 +4348,7 @@ extension on TranslationsPt {
 			'liveTv.title' => 'TV ao vivo',
 			'liveTv.guide' => 'Guia',
 			'liveTv.noChannels' => 'Nenhum canal disponível',
-			'liveTv.noDvr' => 'Nenhum servidor tem gravador de TV (DVR) configurado',
+			'liveTv.noDvr' => 'Seu servidor ainda não tem TV ao vivo.',
 			'liveTv.serverUnavailable' => 'O servidor de TV ao vivo está fora do ar. Tente de novo daqui a pouco.',
 			'liveTv.serverNotConnected' => 'O servidor de TV ao vivo não está conectado.',
 			'liveTv.noPrograms' => 'Sem programação disponível',

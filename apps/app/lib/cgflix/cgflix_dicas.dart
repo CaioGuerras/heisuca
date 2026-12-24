@@ -22,10 +22,10 @@ enum CgflixDica {
   navegacao(
     Symbols.explore_rounded,
     'Por onde começar',
-    'Use Início, Biblioteca, Baixados e Você na barra de baixo.',
-    'Na barra de baixo, Início mostra os destaques e Biblioteca abre seu acervo. '
-        'Baixados reúne os vídeos para ver sem internet. '
-        'Você reúne sua conta, os perfis e as configurações.',
+    'A barra de baixo leva a Início, Explorar, Minha lista e Baixados.',
+    'Início mostra os destaques e o que você parou no meio. Explorar abre todo o acervo, com filtros. '
+        'Minha lista guarda o que você quer ver, e Baixados toca sem internet. '
+        'Sua conta e as configurações abrem pelo seu perfil, no alto do Início.',
   ),
   pularAbertura(
     Symbols.fast_forward_rounded,

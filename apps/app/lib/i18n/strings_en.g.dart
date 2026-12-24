@@ -3646,8 +3646,8 @@ class Translations$liveTv$en {
 	/// en: 'No channels available'
 	String get noChannels => 'No channels available';
 
-	/// en: 'No DVR configured on any server'
-	String get noDvr => 'No DVR configured on any server';
+	/// en: 'Your server has no live TV yet.'
+	String get noDvr => 'Your server has no live TV yet.';
 
 	/// en: 'Live TV server is not available.'
 	String get serverUnavailable => 'Live TV server is not available.';
@@ -8437,7 +8437,7 @@ extension on Translations {
 			'liveTv.title' => 'Live TV',
 			'liveTv.guide' => 'Guide',
 			'liveTv.noChannels' => 'No channels available',
-			'liveTv.noDvr' => 'No DVR configured on any server',
+			'liveTv.noDvr' => 'Your server has no live TV yet.',
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
 			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
 			'liveTv.noPrograms' => 'No program data available',

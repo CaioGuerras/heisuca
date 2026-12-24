@@ -130,6 +130,21 @@ def sair_e_encerrar():
     adb('shell', 'am', 'kill', APP_ID)
 
 
+def sair_e_android_encerrar():
+    """O Android encerra o app sozinho, com ele já fora da tela (o `am kill` fica registrado como pedido da pessoa).
+
+    Nesse registro o WorkManager entende "forçaram a parada" e remarca os trabalhos para a hora certa (run 51687569262:
+    o trabalho adiantado voltou para +30 min e o ícone não trocou). Sinal direto no processo não deixa essa marca.
+    """
+    tecla(CASA)
+    time.sleep(3)
+    pids = pid_do_app()
+    if not pids:
+        raise RuntimeError('O app já não estava vivo antes de ser encerrado.')
+    adb('shell', 'kill', '-9', *map(str, pids), check=True)
+    time.sleep(1)
+
+
 def adiantar_trabalhos():
     """Roda já o que o app deixou marcado para depois (a troca do ícone espera 30 min)."""
     dump = texto('shell', 'dumpsys', 'jobscheduler', APP_ID, tempo=60)
@@ -141,6 +156,10 @@ def adiantar_trabalhos():
         for nome in (('-n', 'androidx.work.systemjobscheduler'), ()):
             print(texto('shell', 'cmd', 'jobscheduler', 'run', '-f', *nome, APP_ID, numero).strip(), flush=True)
     time.sleep(8)
+    # Se o ícone não trocar, estes dois dizem se o trabalho rodou, falhou ou foi remarcado.
+    (OUT / 'agendador-depois.txt').write_text(texto('shell', 'dumpsys', 'jobscheduler', APP_ID, tempo=60))
+    registro = texto('logcat', '-b', 'main', '-d', '-v', 'epoch', tempo=60)
+    (OUT / 'trabalhos.log').write_text('\n'.join(l for l in registro.splitlines() if 'WM-' in l or 'CgflixAppIcon' in l))
 
 
 def main(argumentos):
@@ -175,7 +194,7 @@ def main(argumentos):
         time.sleep(4)
 
         def sair_e_trocar_fechado():
-            sair_e_encerrar()
+            sair_e_android_encerrar()
             adiantar_trabalhos()
             relatorio['icone_com_app_fechado'] = icone_ativo()
         medidas.append(medir('troca-com-app-fechado', sair_e_trocar_fechado))

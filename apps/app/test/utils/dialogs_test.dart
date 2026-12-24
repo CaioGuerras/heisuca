@@ -365,6 +365,9 @@ void main() {
   testWidgets('media-unreadable dialog names the server-side cause and cannot be dismissed by the barrier', (
     tester,
   ) async {
+    // Na TV e no computador; o celular está em test/features/player/painel_de_aviso_test.dart.
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(() => TvDetectionService.debugSetTvOverride(null));
     final hostContext = await _pumpHost(tester);
     final result = showMediaUnreadableDialog(hostContext);
     await tester.pumpAndSettle();
@@ -387,6 +390,9 @@ void main() {
   });
 
   testWidgets('server-limit dialog stays distinct from the media-unreadable one', (tester) async {
+    // Na TV e no computador; o celular está em test/features/player/painel_de_aviso_test.dart.
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(() => TvDetectionService.debugSetTvOverride(null));
     final hostContext = await _pumpHost(tester);
     final result = showServerLimitDialog(hostContext);
     await tester.pumpAndSettle();

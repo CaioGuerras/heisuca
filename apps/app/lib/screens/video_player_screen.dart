@@ -2,6 +2,7 @@ import '../heisuca/services/heisuca_episode_attention.dart';
 import '../services/device_performance.dart';
 import '../services/playback_diagnostics.dart';
 import 'dart:async';
+import '../services/alternativa_de_reproducao.dart';
 import '../services/playback_launch_observer.dart';
 import '../media/ids.dart';
 import 'dart:io';

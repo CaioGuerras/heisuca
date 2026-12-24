@@ -855,7 +855,16 @@
     "unplayableMediaTitle": "This device cannot play this file",
     "unplayableMediaPlayVersion": "Play ${resolution} version",
     "unplayableMediaTryAnyway": "Try anyway",
-    "unplayableMediaBack": "Go back"
+    "unplayableMediaBack": "Go back",
+    "unplayableMediaSwitchTo": "Switch to ${resolution}",
+    "unsupportedFormatTitle": "This device can't open this version",
+    "unsupportedFormatOtherVersion": "There is another version of this video that it can open.",
+    "unsupportedFormatNoOther": "You can try anyway, but the video may freeze or show no picture.",
+    "unsupportedFormatDetail": "Format: ${format}",
+    "slowPlaybackTitle": "The video is loading slowly",
+    "slowPlaybackLighter": "It should play without stopping in ${resolution}.",
+    "slowPlaybackNoLighter": "It could be the internet, the server or this device.",
+    "slowPlaybackKeepGoing": "Keep going"
   },
   "subtitlingStyling": {
     "text": "Text",

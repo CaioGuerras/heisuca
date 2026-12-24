@@ -982,7 +982,7 @@ class _Translations$messages$pt extends Translations$messages$en {
 	@override String get serverBusyTitle => 'Vídeo indisponível agora';
 	@override String get serverBusyBody => 'O servidor não conseguiu enviar este vídeo (erro 503). Ele pode estar reiniciando, ocupado, ou com o disco desligado. Tente de novo daqui a pouco; se continuar, avise o responsável pelo servidor.';
 	@override String get playbackNotAllowedTitle => 'Limite de telas ou sem permissão';
-	@override String get playbackNotAllowedBody => 'O servidor não deixou tocar este título. Cada conta assiste em até 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.';
+	@override String get playbackNotAllowedBody => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.';
 	@override String get logsUploaded => 'Registros enviados';
 	@override String get logsUploadFailed => 'Não deu para enviar os registros. Confira a internet e tente de novo.';
 	@override String get logId => 'Código do registro';
@@ -998,6 +998,15 @@ class _Translations$messages$pt extends Translations$messages$en {
 	@override String unplayableMediaPlayVersion({required Object resolution}) => 'Tocar versão ${resolution}';
 	@override String get unplayableMediaTryAnyway => 'Tentar assim mesmo';
 	@override String get unplayableMediaBack => 'Voltar';
+	@override String unplayableMediaSwitchTo({required Object resolution}) => 'Trocar para ${resolution}';
+	@override String get unsupportedFormatTitle => 'Este aparelho não abre esta versão';
+	@override String get unsupportedFormatOtherVersion => 'Há outra versão deste vídeo que ele abre.';
+	@override String get unsupportedFormatNoOther => 'Dá para tentar mesmo assim, mas o vídeo pode travar ou ficar sem imagem.';
+	@override String unsupportedFormatDetail({required Object format}) => 'Formato: ${format}';
+	@override String get slowPlaybackTitle => 'O vídeo está chegando devagar';
+	@override String slowPlaybackLighter({required Object resolution}) => 'Em ${resolution} ele deve seguir sem parar.';
+	@override String get slowPlaybackNoLighter => 'Pode ser a internet, o servidor ou este aparelho.';
+	@override String get slowPlaybackKeepGoing => 'Continuar assim';
 }
 
 // Path: subtitlingStyling
@@ -3797,7 +3806,7 @@ extension on TranslationsPt {
 			'messages.serverBusyTitle' => 'Vídeo indisponível agora',
 			'messages.serverBusyBody' => 'O servidor não conseguiu enviar este vídeo (erro 503). Ele pode estar reiniciando, ocupado, ou com o disco desligado. Tente de novo daqui a pouco; se continuar, avise o responsável pelo servidor.',
 			'messages.playbackNotAllowedTitle' => 'Limite de telas ou sem permissão',
-			'messages.playbackNotAllowedBody' => 'O servidor não deixou tocar este título. Cada conta assiste em até 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.',
+			'messages.playbackNotAllowedBody' => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.',
 			'messages.logsUploaded' => 'Registros enviados',
 			'messages.logsUploadFailed' => 'Não deu para enviar os registros. Confira a internet e tente de novo.',
 			'messages.logId' => 'Código do registro',
@@ -3813,6 +3822,15 @@ extension on TranslationsPt {
 			'messages.unplayableMediaPlayVersion' => ({required Object resolution}) => 'Tocar versão ${resolution}',
 			'messages.unplayableMediaTryAnyway' => 'Tentar assim mesmo',
 			'messages.unplayableMediaBack' => 'Voltar',
+			'messages.unplayableMediaSwitchTo' => ({required Object resolution}) => 'Trocar para ${resolution}',
+			'messages.unsupportedFormatTitle' => 'Este aparelho não abre esta versão',
+			'messages.unsupportedFormatOtherVersion' => 'Há outra versão deste vídeo que ele abre.',
+			'messages.unsupportedFormatNoOther' => 'Dá para tentar mesmo assim, mas o vídeo pode travar ou ficar sem imagem.',
+			'messages.unsupportedFormatDetail' => ({required Object format}) => 'Formato: ${format}',
+			'messages.slowPlaybackTitle' => 'O vídeo está chegando devagar',
+			'messages.slowPlaybackLighter' => ({required Object resolution}) => 'Em ${resolution} ele deve seguir sem parar.',
+			'messages.slowPlaybackNoLighter' => 'Pode ser a internet, o servidor ou este aparelho.',
+			'messages.slowPlaybackKeepGoing' => 'Continuar assim',
 			'subtitlingStyling.text' => 'Texto',
 			'subtitlingStyling.border' => 'Contorno',
 			'subtitlingStyling.background' => 'Fundo',
@@ -4023,6 +4041,8 @@ extension on TranslationsPt {
 			'errors.noClientAvailable' => 'Nenhum servidor conectado',
 			'errors.pleaseEnterToken' => 'Digite o código de acesso (token)',
 			'errors.invalidToken' => 'Código de acesso (token) inválido',
+			_ => null,
+		} ?? switch (path) {
 			'errors.failedToVerifyToken' => ({required Object error}) => 'Não deu para conferir o código de acesso: ${error}',
 			'errors.failedToSwitchProfile' => ({required Object displayName}) => 'Não deu para trocar para ${displayName}',
 			'errors.failedToDeleteProfile' => ({required Object displayName}) => 'Não deu para excluir ${displayName}',
@@ -4032,8 +4052,6 @@ extension on TranslationsPt {
 			'errors.reasonRefused' => 'o servidor recusou o pedido',
 			'errors.reasonNotFound' => 'o item não está mais no servidor',
 			'errors.reasonServerError' => 'o servidor teve um problema',
-			_ => null,
-		} ?? switch (path) {
 			'errors.reasonCancelled' => 'o pedido foi cancelado',
 			'errors.reasonUnexpected' => 'aconteceu um erro inesperado',
 			'libraries.title' => 'Bibliotecas',
@@ -4537,6 +4555,8 @@ extension on TranslationsPt {
 			'downloads.resumeDownload' => 'Continuar baixando',
 			'downloads.cancelledDownload' => 'Download cancelado',
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (atualizando ${status})',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} baixado — toque para concluir',
 			'downloads.partialDownloadClickToComplete' => 'Baixado em parte — toque para concluir',
 			'downloads.deleting' => 'Apagando...',
@@ -4546,8 +4566,6 @@ extension on TranslationsPt {
 			'downloads.downloadingTooltip' => 'Baixando...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Baixando ${files}',
 			'downloads.noDownloadsTree' => 'Nada baixado',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pausar todos',
 			'downloads.resumeAll' => 'Continuar todos',
 			'downloads.deleteAll' => 'Apagar todos',

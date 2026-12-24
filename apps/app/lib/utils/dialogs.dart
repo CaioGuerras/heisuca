@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../design/componentes/botao.dart';
+import '../features/player/painel_de_aviso.dart';
 import '../focus/focusable_text_field.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/strings.g.dart';
@@ -11,6 +13,7 @@ import '../widgets/dialog_action_button.dart';
 import '../widgets/focusable_list_tile.dart';
 import '../widgets/scroll_ink_boundary.dart';
 import 'focus_utils.dart';
+import 'platform_detector.dart';
 
 const _buttonPadding = EdgeInsets.symmetric(horizontal: 18, vertical: 14);
 const _buttonShape = StadiumBorder();
@@ -25,6 +28,8 @@ Future<T?> showScopedDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  Color? barrierColor,
+  bool useSafeArea = true,
 }) {
   assert(debugCheckHasMaterialLocalizations(context));
   final navigator = Navigator.of(context);
@@ -33,8 +38,13 @@ Future<T?> showScopedDialog<T>({
     context: context,
     builder: builder,
     themes: InheritedTheme.capture(from: context, to: navigator.context),
-    barrierColor: DialogTheme.of(context).barrierColor ?? Theme.of(context).dialogTheme.barrierColor ?? Colors.black54,
+    barrierColor:
+        barrierColor ??
+        DialogTheme.of(context).barrierColor ??
+        Theme.of(context).dialogTheme.barrierColor ??
+        Colors.black54,
     barrierDismissible: barrierDismissible,
+    useSafeArea: useSafeArea,
     traversalEdgeBehavior: TraversalEdgeBehavior.closedLoop,
   );
   if (owner != null) {
@@ -210,16 +220,35 @@ class ScopedLoadingDialogController {
   }
 }
 
-/// Shows the server-side 403 modal: the server refused this account or
-/// connection. Never relay the refusal's response body: Plex's names a paid
-/// plan, which the app must not advertise (#2510).
-Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
-  await showScopedDialog<void>(
+/// No celular o aviso do player é o [PainelDeAviso]; na TV e no computador continua o diálogo.
+Future<T?> _mostrarPainelDeAviso<T>(BuildContext context, WidgetBuilder painel) => showScopedDialog<T>(
+  context: context,
+  barrierDismissible: false,
+  barrierColor: Colors.black26,
+  useSafeArea: false,
+  builder: painel,
+);
+
+/// Aviso com uma saída só: o servidor recusou ou não conseguiu tocar.
+Future<void> _avisoDoServidor(BuildContext context, {required String titulo, required String texto}) {
+  if (PlatformDetector.isMobile(context)) {
+    return _mostrarPainelDeAviso<void>(
+      context,
+      (ctx) => PainelDeAviso(
+        titulo: titulo,
+        texto: texto,
+        acoes: [
+          Botao(rotulo: t.common.close, expandido: true, focoInicial: true, aoTocar: () => Navigator.of(ctx).pop()),
+        ],
+      ),
+    );
+  }
+  return showScopedDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => AlertDialog(
-      title: Text(t.messages.playbackNotAllowedTitle),
-      content: Text(t.messages.playbackNotAllowedBody),
+      title: Text(titulo),
+      content: Text(texto),
       actions: [
         DialogActionButton(
           autofocus: true,
@@ -233,80 +262,35 @@ Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
   );
 }
 
+/// Shows the server-side 403 modal: the server refused this account or
+/// connection. Never relay the refusal's response body: Plex's names a paid
+/// plan, which the app must not advertise (#2510).
+Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
+  await _avisoDoServidor(context, titulo: t.messages.playbackNotAllowedTitle, texto: t.messages.playbackNotAllowedBody);
+}
+
 /// Shows the server-side 500 modal (bandwidth/transcoding limit rejection).
 Future<void> showServerLimitDialog(BuildContext context) async {
-  await showScopedDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.messages.serverLimitTitle),
-      content: Text(t.messages.serverLimitBody),
-      actions: [
-        DialogActionButton(
-          autofocus: true,
-          onPressed: () => Navigator.of(ctx).pop(),
-          label: t.common.close,
-          isPrimary: true,
-          style: FilledButton.styleFrom(padding: _buttonPadding, shape: _buttonShape),
-        ),
-      ],
-    ),
-  );
+  await _avisoDoServidor(context, titulo: t.messages.serverLimitTitle, texto: t.messages.serverLimitBody);
 }
 
 /// Shows the server-side 404 modal: the item exists but the server cannot read
 /// the file behind it, so nothing client-side can recover the playback.
 Future<void> showMediaUnreadableDialog(BuildContext context) async {
-  await showScopedDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.messages.mediaUnreadableTitle),
-      content: Text(t.messages.mediaUnreadableBody),
-      actions: [
-        DialogActionButton(
-          autofocus: true,
-          onPressed: () => Navigator.of(ctx).pop(),
-          label: t.common.close,
-          isPrimary: true,
-          style: FilledButton.styleFrom(padding: _buttonPadding, shape: _buttonShape),
-        ),
-      ],
-    ),
-  );
+  await _avisoDoServidor(context, titulo: t.messages.mediaUnreadableTitle, texto: t.messages.mediaUnreadableBody);
 }
 
 /// Shows the server-side 503 modal: the server kept refusing to serve the
 /// stream for the whole open-phase watchdog window, so the reconnect loop is
 /// not going to start this playback (#1830).
 Future<void> showServerBusyDialog(BuildContext context) async {
-  await showScopedDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (ctx) => AlertDialog(
-      title: Text(t.messages.serverBusyTitle),
-      content: Text(t.messages.serverBusyBody),
-      actions: [
-        DialogActionButton(
-          autofocus: true,
-          onPressed: () => Navigator.of(ctx).pop(),
-          label: t.common.close,
-          isPrimary: true,
-          style: FilledButton.styleFrom(padding: _buttonPadding, shape: _buttonShape),
-        ),
-      ],
-    ),
-  );
+  await _avisoDoServidor(context, titulo: t.messages.serverBusyTitle, texto: t.messages.serverBusyBody);
 }
 
 enum UnplayableMediaCause { unsupportedFormat, slowDeliveryOrDevice }
 
 /// Actions returned by [showUnplayableMediaDialog].
-enum UnplayableMediaAction {
-  playVersion,
-  tryAnyway,
-  back,
-}
+enum UnplayableMediaAction { playVersion, tryAnyway, back }
 
 /// Shows warning modal when a media file cannot be decoded by hardware or software.
 /// Buttons:
@@ -321,6 +305,13 @@ Future<UnplayableMediaAction> showUnplayableMediaDialog(
   UnplayableMediaCause cause = UnplayableMediaCause.unsupportedFormat,
 }) async {
   final hasAlternative = alternativeResolution != null && alternativeResolution.isNotEmpty;
+  if (PlatformDetector.isMobile(context)) {
+    final escolha = await _mostrarPainelDeAviso<UnplayableMediaAction>(
+      context,
+      (ctx) => _painelDoVideo(ctx, formatReason, hasAlternative ? alternativeResolution : null, cause),
+    );
+    return escolha ?? UnplayableMediaAction.back;
+  }
   final result = await showScopedDialog<UnplayableMediaAction>(
     context: context,
     barrierDismissible: false,
@@ -357,6 +348,50 @@ Future<UnplayableMediaAction> showUnplayableMediaDialog(
     ),
   );
   return result ?? UnplayableMediaAction.back;
+}
+
+Widget _painelDoVideo(BuildContext ctx, String formato, String? alternativa, UnplayableMediaCause causa) {
+  final textos = t.messages;
+  final lento = causa == UnplayableMediaCause.slowDeliveryOrDevice;
+  void responder(UnplayableMediaAction acao) => Navigator.of(ctx).pop(acao);
+
+  return PainelDeAviso(
+    titulo: lento ? textos.slowPlaybackTitle : textos.unsupportedFormatTitle,
+    texto: switch ((lento, alternativa)) {
+      (true, final resolucao?) => textos.slowPlaybackLighter(resolution: resolucao),
+      (true, null) => textos.slowPlaybackNoLighter,
+      (false, _?) => textos.unsupportedFormatOtherVersion,
+      (false, null) => textos.unsupportedFormatNoOther,
+    },
+    detalhe: lento ? null : textos.unsupportedFormatDetail(format: formato),
+    acoes: [
+      if (alternativa != null)
+        Botao(
+          // Sem resolução conhecida, a alternativa chega só com o número da versão.
+          rotulo: int.tryParse(alternativa) == null
+              ? textos.unplayableMediaSwitchTo(resolution: alternativa)
+              : textos.unplayableMediaPlayVersion(resolution: alternativa),
+          expandido: true,
+          focoInicial: true,
+          aoTocar: () => responder(UnplayableMediaAction.playVersion),
+        ),
+      Botao(
+        rotulo: lento ? textos.slowPlaybackKeepGoing : textos.unplayableMediaTryAnyway,
+        tipo: alternativa == null ? TipoDeBotao.principal : TipoDeBotao.secundario,
+        expandido: true,
+        focoInicial: alternativa == null,
+        aoTocar: () => responder(UnplayableMediaAction.tryAnyway),
+      ),
+      // Com versão mais leve bastam os dois: quem continua tem o voltar do próprio player.
+      if (!lento || alternativa == null)
+        Botao(
+          rotulo: textos.unplayableMediaBack,
+          tipo: TipoDeBotao.discreto,
+          expandido: true,
+          aoTocar: () => responder(UnplayableMediaAction.back),
+        ),
+    ],
+  );
 }
 
 /// Shows a delete confirmation dialog.

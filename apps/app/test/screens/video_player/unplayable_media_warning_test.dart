@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/services/media_source_ranker.dart';
 import 'package:heisuca/utils/dialogs.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:heisuca/widgets/dialog_action_button.dart';
 
 Future<BuildContext> _pumpHost(WidgetTester tester) async {
@@ -27,15 +28,15 @@ Future<BuildContext> _pumpHost(WidgetTester tester) async {
 void main() {
   setUp(() {
     LocaleSettings.setLocale(AppLocale.pt);
+    // No celular o aviso é outro: ver test/features/player/painel_de_aviso_test.dart.
+    TvDetectionService.debugSetTvOverride(true);
   });
+  tearDown(() => TvDetectionService.debugSetTvOverride(null));
 
   group('Aviso de mídia não reproduzível (TV-1 G3 / Foco D-Pad)', () {
     testWidgets('mostra aviso com formato e botões padrão com foco inicial no primeiro botão', (tester) async {
       final hostContext = await _pumpHost(tester);
-      final resultFuture = showUnplayableMediaDialog(
-        hostContext,
-        formatReason: 'HEVC 10-bit em 4K',
-      );
+      final resultFuture = showUnplayableMediaDialog(hostContext, formatReason: 'HEVC 10-bit em 4K');
       await tester.pumpAndSettle();
 
       // Title and reason
@@ -87,10 +88,7 @@ void main() {
 
     testWidgets('botão Voltar retorna UnplayableMediaAction.back', (tester) async {
       final hostContext = await _pumpHost(tester);
-      final resultFuture = showUnplayableMediaDialog(
-        hostContext,
-        formatReason: 'HEVC em 1080p',
-      );
+      final resultFuture = showUnplayableMediaDialog(hostContext, formatReason: 'HEVC em 1080p');
       await tester.pumpAndSettle();
 
       final backFinder = find.widgetWithText(DialogActionButton, t.messages.unplayableMediaBack);

@@ -840,7 +840,7 @@
     "serverBusyTitle": "Vídeo indisponível agora",
     "serverBusyBody": "O servidor não conseguiu enviar este vídeo (erro 503). Ele pode estar reiniciando, ocupado, ou com o disco desligado. Tente de novo daqui a pouco; se continuar, avise o responsável pelo servidor.",
     "playbackNotAllowedTitle": "Limite de telas ou sem permissão",
-    "playbackNotAllowedBody": "O servidor não deixou tocar este título. Cada conta assiste em até 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.",
+    "playbackNotAllowedBody": "O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.",
     "logsUploaded": "Registros enviados",
     "logsUploadFailed": "Não deu para enviar os registros. Confira a internet e tente de novo.",
     "logId": "Código do registro",
@@ -855,7 +855,16 @@
     "unplayableMediaTitle": "Este aparelho não consegue tocar este arquivo",
     "unplayableMediaPlayVersion": "Tocar versão ${resolution}",
     "unplayableMediaTryAnyway": "Tentar assim mesmo",
-    "unplayableMediaBack": "Voltar"
+    "unplayableMediaBack": "Voltar",
+    "unplayableMediaSwitchTo": "Trocar para ${resolution}",
+    "unsupportedFormatTitle": "Este aparelho não abre esta versão",
+    "unsupportedFormatOtherVersion": "Há outra versão deste vídeo que ele abre.",
+    "unsupportedFormatNoOther": "Dá para tentar mesmo assim, mas o vídeo pode travar ou ficar sem imagem.",
+    "unsupportedFormatDetail": "Formato: ${format}",
+    "slowPlaybackTitle": "O vídeo está chegando devagar",
+    "slowPlaybackLighter": "Em ${resolution} ele deve seguir sem parar.",
+    "slowPlaybackNoLighter": "Pode ser a internet, o servidor ou este aparelho.",
+    "slowPlaybackKeepGoing": "Continuar assim"
   },
   "subtitlingStyling": {
     "text": "Texto",

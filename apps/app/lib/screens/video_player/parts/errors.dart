@@ -366,33 +366,29 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         if (!isCurrent()) return;
         final version = _playbackSession?.selectedVersion;
         final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
-        MediaVersion? altVersion;
-        int? altIndex;
-        for (var i = 0; i < _availableVersions.length; i++) {
-          final candidate = _availableVersions[i];
-          if (candidate.id != version?.id && isVersionPlayable(candidate)) {
-            altVersion = candidate;
-            altIndex = i;
-            break;
-          }
-        }
-        final altRes = altVersion == null
-            ? null
-            : (altVersion.videoResolution?.trim().isNotEmpty ?? false)
-            ? altVersion.videoResolution!.trim()
-            : (altVersion.height != null ? '${altVersion.height}p' : '${altIndex! + 1}');
+        final alternativa = alternativaMaisLeve(
+          versoes: widget.isLive ? const [] : _availableVersions,
+          atual: version,
+          qualidadeAtual: _selectedQualityPreset,
+          servidorConverte: _serverSupportsTranscoding && !widget.isLive && !_isOfflinePlayback,
+        );
         if (!mounted || !isCurrent()) return;
         final action = await showUnplayableMediaDialog(
           context,
           formatReason: formatReason,
           cause: UnplayableMediaCause.slowDeliveryOrDevice,
-          alternativeResolution: altRes,
+          alternativeResolution: alternativa?.rotulo,
         );
         if (!isCurrent()) return;
         if (action == UnplayableMediaAction.back) {
           unawaited(_handleBackButton());
-        } else if (action == UnplayableMediaAction.playVersion && altIndex != null) {
-          unawaited(_switchPlaybackSource(newMediaIndex: altIndex));
+        } else if (action == UnplayableMediaAction.playVersion && alternativa != null) {
+          final resultado = await _switchPlaybackSource(
+            newMediaIndex: alternativa.indiceDaVersao,
+            newPreset: alternativa.qualidade,
+          );
+          // A troca feita volta a tocar sozinha; se ela não aconteceu, o filme ficaria parado.
+          if (resultado != PlaybackSourceChangeOutcome.applied && isCurrent()) await currentPlayer.play();
         } else if (action == UnplayableMediaAction.tryAnyway) {
           _renderWatchdogDisarmed = true;
           await currentPlayer.play();

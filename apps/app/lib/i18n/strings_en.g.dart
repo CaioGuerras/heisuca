@@ -2501,6 +2501,33 @@ class Translations$messages$en {
 
 	/// en: 'Go back'
 	String get unplayableMediaBack => 'Go back';
+
+	/// en: 'Switch to ${resolution}'
+	String unplayableMediaSwitchTo({required Object resolution}) => 'Switch to ${resolution}';
+
+	/// en: 'This device can't open this version'
+	String get unsupportedFormatTitle => 'This device can\'t open this version';
+
+	/// en: 'There is another version of this video that it can open.'
+	String get unsupportedFormatOtherVersion => 'There is another version of this video that it can open.';
+
+	/// en: 'You can try anyway, but the video may freeze or show no picture.'
+	String get unsupportedFormatNoOther => 'You can try anyway, but the video may freeze or show no picture.';
+
+	/// en: 'Format: ${format}'
+	String unsupportedFormatDetail({required Object format}) => 'Format: ${format}';
+
+	/// en: 'The video is loading slowly'
+	String get slowPlaybackTitle => 'The video is loading slowly';
+
+	/// en: 'It should play without stopping in ${resolution}.'
+	String slowPlaybackLighter({required Object resolution}) => 'It should play without stopping in ${resolution}.';
+
+	/// en: 'It could be the internet, the server or this device.'
+	String get slowPlaybackNoLighter => 'It could be the internet, the server or this device.';
+
+	/// en: 'Keep going'
+	String get slowPlaybackKeepGoing => 'Keep going';
 }
 
 // Path: subtitlingStyling
@@ -7902,6 +7929,15 @@ extension on Translations {
 			'messages.unplayableMediaPlayVersion' => ({required Object resolution}) => 'Play ${resolution} version',
 			'messages.unplayableMediaTryAnyway' => 'Try anyway',
 			'messages.unplayableMediaBack' => 'Go back',
+			'messages.unplayableMediaSwitchTo' => ({required Object resolution}) => 'Switch to ${resolution}',
+			'messages.unsupportedFormatTitle' => 'This device can\'t open this version',
+			'messages.unsupportedFormatOtherVersion' => 'There is another version of this video that it can open.',
+			'messages.unsupportedFormatNoOther' => 'You can try anyway, but the video may freeze or show no picture.',
+			'messages.unsupportedFormatDetail' => ({required Object format}) => 'Format: ${format}',
+			'messages.slowPlaybackTitle' => 'The video is loading slowly',
+			'messages.slowPlaybackLighter' => ({required Object resolution}) => 'It should play without stopping in ${resolution}.',
+			'messages.slowPlaybackNoLighter' => 'It could be the internet, the server or this device.',
+			'messages.slowPlaybackKeepGoing' => 'Keep going',
 			'subtitlingStyling.text' => 'Text',
 			'subtitlingStyling.border' => 'Border',
 			'subtitlingStyling.background' => 'Background',
@@ -8112,6 +8148,8 @@ extension on Translations {
 			'errors.noClientAvailable' => 'No client available',
 			'errors.pleaseEnterToken' => 'Please enter a token',
 			'errors.invalidToken' => 'Invalid token',
+			_ => null,
+		} ?? switch (path) {
 			'errors.failedToVerifyToken' => ({required Object error}) => 'Failed to verify token: ${error}',
 			'errors.failedToSwitchProfile' => ({required Object displayName}) => 'Failed to switch to ${displayName}',
 			'errors.failedToDeleteProfile' => ({required Object displayName}) => 'Failed to delete ${displayName}',
@@ -8121,8 +8159,6 @@ extension on Translations {
 			'errors.reasonRefused' => 'the server refused the request',
 			'errors.reasonNotFound' => 'the item is no longer on the server',
 			'errors.reasonServerError' => 'the server reported an error',
-			_ => null,
-		} ?? switch (path) {
 			'errors.reasonCancelled' => 'the request was cancelled',
 			'errors.reasonUnexpected' => 'an unexpected error occurred',
 			'libraries.title' => 'Libraries',
@@ -8626,6 +8662,8 @@ extension on Translations {
 			'downloads.resumeDownload' => 'Resume download',
 			'downloads.cancelledDownload' => 'Canceled download',
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (syncing ${status})',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => 'Downloaded ${file} - Click to complete',
 			'downloads.partialDownloadClickToComplete' => 'Partially downloaded - Click to complete',
 			'downloads.deleting' => 'Deleting...',
@@ -8635,8 +8673,6 @@ extension on Translations {
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pause all',
 			'downloads.resumeAll' => 'Resume all',
 			'downloads.deleteAll' => 'Delete all',

@@ -16,6 +16,7 @@ import '../../media/media_item_types.dart';
 import '../../models/download_models.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../providers/download_provider.dart';
+import '../../providers/multi_server_provider.dart';
 import '../../services/espaco_livre.dart';
 import '../../services/settings_service.dart';
 import '../casca/casca.dart';
@@ -382,6 +383,15 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
     return (context, tamanho) => imagem(context, tamanho, 0);
   }
 
+  /// Com o servidor no ar, o player segue a fila de episódios dele. Fora do ar,
+  /// abre só com o arquivo do aparelho: sem rede, o Plex nem registra cliente.
+  Future<void> _assistir(MediaItem item) {
+    final servidor = serverIdOrNull(item.serverId);
+    final servidores = Provider.of<MultiServerProvider?>(context, listen: false)?.serverManager;
+    final noAr = servidor != null && (servidores?.isClientOnline(servidor) ?? false);
+    return cgflixPlay(context, item, isOffline: !noAr);
+  }
+
   ItemBaixado _item(MapEntry<String, DownloadProgress> baixa, {required bool serie, required bool comTemporada}) {
     final item = _provider!.getMetadata(baixa.key);
     final estado = switch (baixa.value.status) {
@@ -417,7 +427,7 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
               }
             }),
       aoApagar: _acao(() => _apagarItem(baixa.key, item?.title ?? 'Título baixado')),
-      aoAssistir: item == null ? null : _acao(() => cgflixPlay(context, item)),
+      aoAssistir: item == null ? null : _acao(() => _assistir(item)),
     );
   }
 

@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import '../heisuca/teste_completo/sem_rastro.dart';
 import '../media/media_item.dart';
 import '../utils/app_logger.dart';
 import 'settings_service.dart';
@@ -35,6 +36,7 @@ class LocalPlaybackHistory {
   /// Record that [item] just started playing. Best-effort: playback must
   /// never fail on a preferences error.
   static Future<void> recordPlayback(MediaItem item) async {
+    if (SemRastro.ativo) return;
     final now = DateTime.now().millisecondsSinceEpoch;
     final key = item.globalKey;
     if (key == _lastRecordedKey && now - _lastRecordedAtMs < _rewriteIntervalMs) return;

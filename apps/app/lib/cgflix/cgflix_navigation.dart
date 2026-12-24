@@ -5,6 +5,7 @@
 // com Voltar (botão e gesto). TV e computador continuam com a navegação do upstream.
 // Etapa 1E: sai o ícone "Pedir": os pedidos ficam dentro da busca ("Disponível para pedir") e
 // "Meus pedidos" vai para o menu do usuário.
+import '../features/baixados/ligacao.dart';
 import '../features/busca/ligacao.dart';
 import 'dart:io' show Platform;
 
@@ -85,7 +86,10 @@ List<NavigationTab> cgflixMobileTabs(List<NavigationTab> visibleTabs) {
 abstract final class CgflixPages {
   /// No celular abre a busca da V2; na TV e no computador, a de antes.
   static WidgetBuilder search = (context) => cgflixUseYouTab(context) ? const LigacaoDaBusca() : const SearchScreen();
-  static WidgetBuilder downloads = (_) => const DownloadsScreen();
+
+  /// No celular abre os baixados da V2; na TV e no computador, os de antes.
+  static WidgetBuilder downloads = (context) =>
+      cgflixUseYouTab(context) ? const PaginaDosBaixados() : const DownloadsScreen();
 
   /// Bibliotecas do upstream (1.5.0: no menu do usuário).
   static WidgetBuilder libraries = (context) =>

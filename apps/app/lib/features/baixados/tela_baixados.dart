@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../../design/componentes/botao.dart';
 import '../../design/componentes/pilula_de_escolha.dart';
@@ -23,6 +24,7 @@ class TelaBaixados extends StatefulWidget {
     required this.aoExplorar,
     this.livres,
     this.perfil,
+    this.aoVoltar,
     this.carregando = false,
     this.aviso,
     this.cores,
@@ -30,6 +32,9 @@ class TelaBaixados extends StatefulWidget {
   });
   final List<GrupoBaixado> grupos;
   final Widget? perfil;
+
+  /// Só quando a tela abre por cima de outra; como aba não há para onde voltar.
+  final VoidCallback? aoVoltar;
   final int totalBytes;
 
   /// Espaço livre no aparelho; `null` quando o sistema não informa.
@@ -156,8 +161,20 @@ class _TelaBaixadosState extends State<TelaBaixados> {
           constraints: const BoxConstraints(minHeight: Forma.toqueMinimo),
           child: Row(
             children: [
+              if (widget.aoVoltar case final aoVoltar?) ...[
+                BotaoDeIcone(icone: Symbols.arrow_back_rounded, rotulo: 'Voltar', aoTocar: aoVoltar),
+                const SizedBox(width: Forma.espaco1),
+              ],
               Expanded(
-                child: Semantics(header: true, child: Text('Baixados', style: Tipo.titulo(tema))),
+                child: Semantics(
+                  header: true,
+                  // Letra grande em tela estreita: diminui em vez de partir a palavra.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Text('Baixados', style: Tipo.titulo(tema)),
+                  ),
+                ),
               ),
               if (!letraGrande && editar != null) widget.perfil == null ? _naMargem(editar, 1) : editar,
               ?widget.perfil,

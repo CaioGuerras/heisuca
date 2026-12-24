@@ -47,17 +47,34 @@ List<String> baixasParaApagar(
   ];
 }
 
+/// Os baixados abertos por cima da tela principal, pelo menu do topo sem conexão.
+class PaginaDosBaixados extends StatelessWidget {
+  const PaginaDosBaixados({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    void voltar() => unawaited(Navigator.of(context).maybePop());
+    // Aqui não há Scaffold acima nem a barra flutuante embaixo.
+    return Material(
+      type: MaterialType.transparency,
+      child: LigacaoDosBaixados(aoVoltar: voltar, aoExplorar: voltar, folgaInferior: Forma.espaco6),
+    );
+  }
+}
+
 /// Ponte com o downloader existente. A preferência é da série e do perfil ativo.
 class LigacaoDosBaixados extends StatefulWidget {
   const LigacaoDosBaixados({
     super.key,
     required this.aoExplorar,
     this.perfil,
+    this.aoVoltar,
     this.folgaInferior = Casca.reserva,
     this.medirEspaco = espacoLivreParaBaixar,
   });
   final VoidCallback aoExplorar;
   final Widget? perfil;
+  final VoidCallback? aoVoltar;
   final double folgaInferior;
   final Future<int?> Function() medirEspaco;
   @override
@@ -417,6 +434,7 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
         totalBytes: _provider!.downloadActivitySnapshot().downloadedBytes,
         livres: _livres,
         perfil: widget.perfil,
+        aoVoltar: widget.aoVoltar,
         carregando: _carregando,
         aviso: _aviso,
         aoExplorar: widget.aoExplorar,

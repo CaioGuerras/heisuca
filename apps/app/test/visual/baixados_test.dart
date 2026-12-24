@@ -114,6 +114,8 @@ void main() {
     'baixa_ruim130': (const Size(360, 640), 1.3, ruim, true),
     'deitada': (const Size(914, 412), 1, normal, false),
     'mini': (const Size(640, 320), 1, normal, false),
+    'pagina': (celular, 1, normal, false),
+    'pagina_baixa130': (const Size(360, 640), 1.3, ruim, true),
   };
 
   for (final MapEntry(key: nome, value: (tamanho, letra, grupos, editar)) in fotos.entries) {
@@ -146,6 +148,7 @@ void main() {
                 totalBytes: grupos.fold(0, (s, g) => s + g.bytes),
                 livres: 48 << 30,
                 aoExplorar: () {},
+                aoVoltar: nome.startsWith('pagina') ? () {} : null,
               ),
             ),
           ),

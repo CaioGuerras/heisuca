@@ -22,6 +22,7 @@ import '../../services/seerr/seerr_auth_service.dart';
 import '../../services/seerr/seerr_http_client.dart';
 import '../../utils/app_logger.dart';
 import '../../utils/log_redaction_manager.dart';
+import '../../utils/platform_detector.dart';
 import 'cgflix_secure_store.dart';
 
 // ---------------------------------------------------------------------------
@@ -468,12 +469,7 @@ class CgflixSeerrRequests implements CgflixRequestsBackend, CgflixPersonCreditsB
     final data = res.data;
     final message = data is Map && data['message'] is String ? data['message'] as String : null;
     appLogger.w('CGFLIX: pedido recusado (${res.statusCode}): $message');
-    throw CgflixRequestRejected(switch (res.statusCode) {
-      403 => 'Sua conta não tem permissão para pedir. Fale com o responsável pelo servidor.',
-      409 => 'Esse título já foi pedido.',
-      _ when (message ?? '').toLowerCase().contains('quota') => 'Você chegou ao limite de pedidos por agora.',
-      _ => 'Não deu para fazer o pedido agora. Tente de novo mais tarde.',
-    });
+    throw CgflixRequestRejected(cgflixMotivoDaRecusa(res.statusCode, message));
   }
 
   @override
@@ -520,6 +516,15 @@ class CgflixSeerrRequests implements CgflixRequestsBackend, CgflixPersonCreditsB
     );
   }
 }
+
+/// Por que o Seerr recusou o pedido, na frase que a tela mostra. A TV mantém o texto dela.
+String cgflixMotivoDaRecusa(int status, String? mensagem) => switch (status) {
+  403 when PlatformDetector.isTV() => 'Sua conta não tem permissão para pedir. Fale com o Caio.',
+  403 => 'Sua conta não tem permissão para pedir. Fale com o responsável pelo servidor.',
+  409 => 'Esse título já foi pedido.',
+  _ when (mensagem ?? '').toLowerCase().contains('quota') => 'Você chegou ao limite de pedidos por agora.',
+  _ => 'Não deu para fazer o pedido agora. Tente de novo mais tarde.',
+};
 
 /// Créditos de atuação; equipe técnica não significa "atuou em".
 List<CgflixRequestable> cgflixParsePersonCredits(Object? data) {

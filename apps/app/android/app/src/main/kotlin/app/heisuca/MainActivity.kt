@@ -332,14 +332,14 @@ class MainActivity : FlutterActivity() {
     )
   }
 
-  /** Dados do sistema para a tela Heisuca; não certificam HDR nem o decoder. */
-  @Suppress("DEPRECATION")
   /** Espaço que o app ainda pode usar no volume de [path]; null quando o sistema não informa. */
   private fun freeSpaceBytes(path: String?): Long? {
     if (path.isNullOrBlank()) return null
     return runCatching { java.io.File(path).takeIf { it.isDirectory }?.usableSpace }.getOrNull()?.takeIf { it > 0 }
   }
 
+  /** Dados do sistema para a tela Heisuca; não certificam HDR nem o decoder. */
+  @Suppress("DEPRECATION")
   private fun getHeisucaDeviceProfile(): Map<String, Any?> {
     val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
     val memoryInfo = ActivityManager.MemoryInfo()

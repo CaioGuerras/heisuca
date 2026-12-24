@@ -77,7 +77,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
   bool _isLoading = true;
   String? _error;
 
-  /// Nenhum servidor conectado tem TV ao vivo: é vazio, não erro.
+  /// Nenhum servidor conectado tem TV ao vivo: é vazio, não erro. A TV segue com a tela de erro.
   bool _semTvAoVivo = false;
 
   // Favorites
@@ -366,7 +366,11 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       if (liveTvServers.isEmpty) {
         setState(() {
           _isLoading = false;
-          _semTvAoVivo = true;
+          if (PlatformDetector.isTV()) {
+            _error = t.liveTv.noDvr;
+          } else {
+            _semTvAoVivo = true;
+          }
         });
         return;
       }
@@ -873,7 +877,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
     if (_semTvAoVivo) {
       return StateMessageWidget(
         message: t.liveTv.noChannels,
-        subtitle: t.liveTv.noDvr,
+        subtitle: t.liveTv.noLiveTv,
         icon: Symbols.live_tv_rounded,
         onAction: _loadChannels,
         actionLabel: t.common.retry,

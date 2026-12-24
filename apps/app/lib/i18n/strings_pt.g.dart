@@ -977,13 +977,15 @@ class _Translations$messages$pt extends Translations$messages$en {
 	@override String failedPlayback({required Object action, required Object error}) => 'Não deu para ${action}: ${error}';
 	@override String get switchingToCompatiblePlayer => 'Trocando para outro reprodutor que funciona com este vídeo...';
 	@override String get serverLimitTitle => 'Não deu para tocar agora';
-	@override String get serverLimitBody => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.';
+	@override String get serverLimitBody => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o Caio.';
+	@override String get serverLimitBodyMobile => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.';
 	@override String get mediaUnreadableTitle => 'Arquivo indisponível';
 	@override String get mediaUnreadableBody => 'O servidor achou este título, mas não conseguiu abrir o arquivo (erro 404). Ele pode ter sido movido ou apagado, ou o disco do servidor está desligado. Avise o responsável pelo servidor.';
 	@override String get serverBusyTitle => 'Vídeo indisponível agora';
 	@override String get serverBusyBody => 'O servidor não conseguiu enviar este vídeo (erro 503). Ele pode estar reiniciando, ocupado, ou com o disco desligado. Tente de novo daqui a pouco; se continuar, avise o responsável pelo servidor.';
 	@override String get playbackNotAllowedTitle => 'Limite de telas ou sem permissão';
-	@override String get playbackNotAllowedBody => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.';
+	@override String get playbackNotAllowedBody => 'O servidor não deixou tocar este título. Cada conta assiste em até 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.';
+	@override String get playbackNotAllowedBodyMobile => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.';
 	@override String get logsUploaded => 'Registros enviados';
 	@override String get logsUploadFailed => 'Não deu para enviar os registros. Confira a internet e tente de novo.';
 	@override String get logId => 'Código do registro';
@@ -1516,7 +1518,8 @@ class _Translations$liveTv$pt extends Translations$liveTv$en {
 	@override String get title => 'TV ao vivo';
 	@override String get guide => 'Guia';
 	@override String get noChannels => 'Nenhum canal disponível';
-	@override String get noDvr => 'Seu servidor ainda não tem TV ao vivo.';
+	@override String get noDvr => 'Nenhum servidor tem gravador de TV (DVR) configurado';
+	@override String get noLiveTv => 'Seu servidor ainda não tem TV ao vivo.';
 	@override String get serverUnavailable => 'O servidor de TV ao vivo está fora do ar. Tente de novo daqui a pouco.';
 	@override String get serverNotConnected => 'O servidor de TV ao vivo não está conectado.';
 	@override String get noPrograms => 'Sem programação disponível';
@@ -3803,13 +3806,15 @@ extension on TranslationsPt {
 			'messages.failedPlayback' => ({required Object action, required Object error}) => 'Não deu para ${action}: ${error}',
 			'messages.switchingToCompatiblePlayer' => 'Trocando para outro reprodutor que funciona com este vídeo...',
 			'messages.serverLimitTitle' => 'Não deu para tocar agora',
-			'messages.serverLimitBody' => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.',
+			'messages.serverLimitBody' => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o Caio.',
+			'messages.serverLimitBodyMobile' => 'O servidor não deixou tocar este vídeo. O mais comum é o limite de telas ao mesmo tempo: feche o Heisuca em outro aparelho (ou espere um minuto) e tente de novo. Se continuar, avise o responsável pelo servidor.',
 			'messages.mediaUnreadableTitle' => 'Arquivo indisponível',
 			'messages.mediaUnreadableBody' => 'O servidor achou este título, mas não conseguiu abrir o arquivo (erro 404). Ele pode ter sido movido ou apagado, ou o disco do servidor está desligado. Avise o responsável pelo servidor.',
 			'messages.serverBusyTitle' => 'Vídeo indisponível agora',
 			'messages.serverBusyBody' => 'O servidor não conseguiu enviar este vídeo (erro 503). Ele pode estar reiniciando, ocupado, ou com o disco desligado. Tente de novo daqui a pouco; se continuar, avise o responsável pelo servidor.',
 			'messages.playbackNotAllowedTitle' => 'Limite de telas ou sem permissão',
-			'messages.playbackNotAllowedBody' => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.',
+			'messages.playbackNotAllowedBody' => 'O servidor não deixou tocar este título. Cada conta assiste em até 2 telas ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.',
+			'messages.playbackNotAllowedBodyMobile' => 'O servidor não deixou tocar este título. Ele pode limitar quantas telas tocam ao mesmo tempo: feche o Heisuca em outro aparelho e tente de novo. Se não for isso, sua conta pode não ter acesso a este título.',
 			'messages.logsUploaded' => 'Registros enviados',
 			'messages.logsUploadFailed' => 'Não deu para enviar os registros. Confira a internet e tente de novo.',
 			'messages.logId' => 'Código do registro',
@@ -4041,10 +4046,10 @@ extension on TranslationsPt {
 			'errors.connectionTimeout' => ({required Object context}) => 'O servidor demorou demais para responder ao carregar ${context}. Tente de novo.',
 			'errors.connectionFailed' => 'Não deu para falar com o servidor. Confira a internet e tente de novo.',
 			'errors.unableToLoad' => ({required Object context}) => 'Não deu para carregar ${context}. Tente de novo.',
-			'errors.noClientAvailable' => 'Nenhum servidor conectado',
-			'errors.pleaseEnterToken' => 'Digite o código de acesso (token)',
 			_ => null,
 		} ?? switch (path) {
+			'errors.noClientAvailable' => 'Nenhum servidor conectado',
+			'errors.pleaseEnterToken' => 'Digite o código de acesso (token)',
 			'errors.invalidToken' => 'Código de acesso (token) inválido',
 			'errors.failedToVerifyToken' => ({required Object error}) => 'Não deu para conferir o código de acesso: ${error}',
 			'errors.failedToSwitchProfile' => ({required Object displayName}) => 'Não deu para trocar para ${displayName}',
@@ -4369,7 +4374,8 @@ extension on TranslationsPt {
 			'liveTv.title' => 'TV ao vivo',
 			'liveTv.guide' => 'Guia',
 			'liveTv.noChannels' => 'Nenhum canal disponível',
-			'liveTv.noDvr' => 'Seu servidor ainda não tem TV ao vivo.',
+			'liveTv.noDvr' => 'Nenhum servidor tem gravador de TV (DVR) configurado',
+			'liveTv.noLiveTv' => 'Seu servidor ainda não tem TV ao vivo.',
 			'liveTv.serverUnavailable' => 'O servidor de TV ao vivo está fora do ar. Tente de novo daqui a pouco.',
 			'liveTv.serverNotConnected' => 'O servidor de TV ao vivo não está conectado.',
 			'liveTv.noPrograms' => 'Sem programação disponível',
@@ -4554,11 +4560,11 @@ extension on TranslationsPt {
 			'downloads.deleteConfirm' => ({required Object title}) => 'Apagar "${title}" deste aparelho?',
 			'downloads.cancelledDownloadTitle' => 'Download cancelado',
 			'downloads.cancelledDownloadMessage' => 'Este download foi cancelado. O que você quer fazer?',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.allEpisodesAlreadyDownloaded' => 'Todos os episódios já foram baixados',
 			'downloads.resumeDownload' => 'Continuar baixando',
 			'downloads.cancelledDownload' => 'Download cancelado',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (atualizando ${status})',
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} baixado — toque para concluir',
 			'downloads.partialDownloadClickToComplete' => 'Baixado em parte — toque para concluir',

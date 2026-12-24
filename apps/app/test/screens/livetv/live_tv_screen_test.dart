@@ -24,6 +24,7 @@ import 'package:heisuca/screens/livetv/tabs/guide_tab.dart';
 import 'package:heisuca/services/multi_server_manager.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/theme/mono_theme.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/multi_server_fixtures.dart';
@@ -277,8 +278,22 @@ void main() {
 
     expect(find.byType(ErrorStateWidget), findsNothing);
     expect(find.text(t.liveTv.noChannels), findsOneWidget);
-    expect(find.text(t.liveTv.noDvr), findsOneWidget);
+    expect(find.text(t.liveTv.noLiveTv), findsOneWidget);
     expect(find.text(t.common.retry), findsOneWidget);
+  });
+
+  testWidgets('na TV, sem servidor com TV ao vivo segue a tela de erro', (tester) async {
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(TvDetectionService.debugReset);
+    final harness = await _pumpLiveTvScreen(tester, comServidor: false);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      harness.dispose();
+    });
+
+    expect(find.byType(ErrorStateWidget), findsOneWidget);
+    expect(find.text(t.liveTv.noDvr), findsOneWidget);
+    expect(find.text(t.liveTv.noLiveTv), findsNothing);
   });
 
   testWidgets('guide refresh reports a DVR reload failure instead of success', (tester) async {

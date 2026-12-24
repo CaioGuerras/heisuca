@@ -1,5 +1,7 @@
 // Avisos do player no celular, sobre uma cena de mentira.
 //   HEISUCA_SNAPSHOT=1 flutter test test/visual/player_aviso_test.dart --update-goldens
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/i18n/strings.g.dart';
@@ -23,7 +25,7 @@ void main() {
   for (final MapEntry(key: tela, value: (tamanho, letra)) in telas.entries) {
     for (final MapEntry(key: aviso, value: mostrar) in avisos.entries) {
       testWidgets('$aviso $tela', (tester) async {
-        LocaleSettings.setLocale(AppLocale.pt);
+        unawaited(LocaleSettings.setLocale(AppLocale.pt));
         await heisucaLoadFonts();
         tester.view
           ..devicePixelRatio = 1

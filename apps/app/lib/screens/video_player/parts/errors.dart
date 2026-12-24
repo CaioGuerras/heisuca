@@ -366,12 +366,15 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         if (!isCurrent()) return;
         final version = _playbackSession?.selectedVersion;
         final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
-        final alternativa = alternativaMaisLeve(
-          versoes: widget.isLive ? const [] : _availableVersions,
-          atual: version,
-          qualidadeAtual: _selectedQualityPreset,
-          servidorConverte: _serverSupportsTranscoding && !widget.isLive && !_isOfflinePlayback,
-        );
+        final naTv = PlatformDetector.isTV();
+        final alternativa = naTv
+            ? primeiraOutraVersao(versoes: _availableVersions, atual: version)
+            : alternativaMaisLeve(
+                versoes: widget.isLive ? const [] : _availableVersions,
+                atual: version,
+                qualidadeAtual: _selectedQualityPreset,
+                servidorConverte: _serverSupportsTranscoding && !widget.isLive && !_isOfflinePlayback,
+              );
         if (!mounted || !isCurrent()) return;
         final action = await showUnplayableMediaDialog(
           context,
@@ -383,10 +386,12 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         if (action == UnplayableMediaAction.back) {
           unawaited(_handleBackButton());
         } else if (action == UnplayableMediaAction.playVersion && alternativa != null) {
-          final resultado = await _switchPlaybackSource(
+          final troca = _switchPlaybackSource(
             newMediaIndex: alternativa.indiceDaVersao,
             newPreset: alternativa.qualidade,
           );
+          if (naTv) return unawaited(troca);
+          final resultado = await troca;
           // A troca feita volta a tocar sozinha; se ela não aconteceu, o filme ficaria parado.
           if (resultado != PlaybackSourceChangeOutcome.applied && isCurrent()) await currentPlayer.play();
         } else if (action == UnplayableMediaAction.tryAnyway) {

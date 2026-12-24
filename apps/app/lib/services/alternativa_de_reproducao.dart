@@ -70,6 +70,21 @@ AlternativaDeReproducao? outraVersaoQueToca({required List<MediaVersion> versoes
   return null;
 }
 
+/// A regra da TV, nos dois avisos: a primeira outra versão que toca, com o nome que o servidor deu.
+AlternativaDeReproducao? primeiraOutraVersao({required List<MediaVersion> versoes, required MediaVersion? atual}) {
+  for (final (indice, versao) in versoes.indexed) {
+    if (versao.id == atual?.id || !isVersionPlayable(versao)) continue;
+    final nome = versao.videoResolution?.trim() ?? '';
+    final altura = versao.height;
+    return (
+      indiceDaVersao: indice,
+      qualidade: null,
+      rotulo: nome.isNotEmpty ? nome : (altura != null ? '${altura}p' : '${indice + 1}'),
+    );
+  }
+  return null;
+}
+
 int? _menor(int? a, int? b) => a == null || b == null ? a ?? b : min(a, b);
 
 bool _pesaMais(MediaVersion versao, int? kbps) => kbps != null && (versao.bitrate ?? 0) > kbps;

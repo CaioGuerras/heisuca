@@ -8,6 +8,7 @@ import '../focus/focusable_text_field.dart';
 import '../focus/input_mode_tracker.dart';
 import '../i18n/strings.g.dart';
 import '../mixins/controller_disposer_mixin.dart';
+import '../services/playback_initialization_types.dart' show textoDeReproducaoRecusada;
 import '../widgets/app_icon.dart';
 import '../widgets/dialog_action_button.dart';
 import '../widgets/focusable_list_tile.dart';
@@ -266,12 +267,16 @@ Future<void> _avisoDoServidor(BuildContext context, {required String titulo, req
 /// connection. Never relay the refusal's response body: Plex's names a paid
 /// plan, which the app must not advertise (#2510).
 Future<void> showPlaybackNotAllowedDialog(BuildContext context) async {
-  await _avisoDoServidor(context, titulo: t.messages.playbackNotAllowedTitle, texto: t.messages.playbackNotAllowedBody);
+  await _avisoDoServidor(context, titulo: t.messages.playbackNotAllowedTitle, texto: textoDeReproducaoRecusada());
 }
 
 /// Shows the server-side 500 modal (bandwidth/transcoding limit rejection).
 Future<void> showServerLimitDialog(BuildContext context) async {
-  await _avisoDoServidor(context, titulo: t.messages.serverLimitTitle, texto: t.messages.serverLimitBody);
+  await _avisoDoServidor(
+    context,
+    titulo: t.messages.serverLimitTitle,
+    texto: PlatformDetector.isTV() ? t.messages.serverLimitBody : t.messages.serverLimitBodyMobile,
+  );
 }
 
 /// Shows the server-side 404 modal: the item exists but the server cannot read

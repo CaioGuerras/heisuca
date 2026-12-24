@@ -130,7 +130,9 @@ class _ToqueState extends State<Toque> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tema = TemaHeisuca.de(context);
     final reduzido = _reduzido;
-    final opacidade = !widget.ativo ? Toque.opacidadeInativo : (reduzido && _apertado ? Toque.opacidadeApertado : 1.0);
+    // A aba ou pílula escolhida não tem ação de toque, mas não está indisponível: fica com a tinta cheia.
+    final apagado = !widget.ativo && widget.selecionado != true;
+    final opacidade = apagado ? Toque.opacidadeInativo : (reduzido && _apertado ? Toque.opacidadeApertado : 1.0);
 
     Widget filho = AnimatedOpacity(
       opacity: opacidade,

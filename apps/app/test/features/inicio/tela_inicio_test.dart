@@ -6,9 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/design/cor_poster/cor_poster_cache.dart';
 import 'package:heisuca/design/cor_poster/paleta_poster.dart';
 import 'package:heisuca/design/cor_poster/temas_cor_poster.dart';
+import 'package:heisuca/design/componentes/cartao.dart';
 import 'package:heisuca/design/componentes/pilula_de_perfil.dart';
 import 'package:heisuca/design/tema.dart';
+import 'package:heisuca/features/casca/casca.dart';
 import 'package:heisuca/features/inicio/destaque.dart';
+import 'package:heisuca/features/inicio/fileira.dart';
 import 'package:heisuca/features/inicio/modelo.dart';
 import 'package:heisuca/features/inicio/tela_inicio.dart';
 
@@ -89,7 +92,42 @@ void main() {
     expect(tester.widget<Text>(find.text('A Viagem')).style!.color, TemaHeisuca.shikkoku.texto);
   });
 
-  testWidgets('o destaque ocupa 74% da altura da tela, dentro dos limites', (tester) async {
+  testWidgets('a primeira fileira cabe inteira entre o destaque e a barra de baixo', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final tela in const [Size(412, 914), Size(393, 852), Size(360, 800)]) {
+      tester.view.physicalSize = tela;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+      await tester.pumpWidget(
+        naTela(
+          TelaInicio(
+            key: ValueKey(tela),
+            destaques: const [_viagem],
+            folgaInferior: Casca.reserva,
+            cores: CorPosterCache(),
+            fileiras: const [
+              Fileira(
+                dados: FileiraDoInicio(
+                  chave: 'continuar',
+                  titulo: 'Continuar assistindo',
+                  formato: FormatoDoCartao.paisagem,
+                  itens: [
+                    ItemDaFileira(chave: '1', titulo: 'O Farol', subtitulo: 'T1:E2', progresso: 0.4, tempo: '32 min'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final topoDaBarra = tela.height - 24 - Casca.reserva;
+      expect(tester.getBottomLeft(find.byType(Cartao)).dy, lessThanOrEqualTo(topoDaBarra), reason: '$tela');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('o destaque respeita os limites em tela muito baixa e muito alta', (tester) async {
     Future<double> alturaEm(Size tela) async {
       tester.view.physicalSize = tela;
       tester.view.devicePixelRatio = 1;
@@ -101,7 +139,7 @@ void main() {
     }
 
     addTearDown(tester.view.reset);
-    expect(await alturaEm(const Size(400, 900)), closeTo(900 * TelaInicio.fracaoDoDestaque, 0.01));
+    expect(await alturaEm(const Size(400, 900)), lessThan(900 * TelaInicio.fracaoDoDestaque));
     expect(await alturaEm(const Size(400, 560)), TelaInicio.destaqueMinimo);
     expect(await alturaEm(const Size(400, 1400)), TelaInicio.destaqueMaximo);
   });

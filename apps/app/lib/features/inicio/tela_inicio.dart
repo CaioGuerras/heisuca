@@ -1,13 +1,17 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../design/componentes/botao.dart';
+import '../../design/componentes/cartao.dart';
 import '../../design/cor_poster/cor_poster_cache.dart';
 import '../../design/forma.dart';
 import '../../design/tema.dart';
 import '../fundo_tingido.dart';
 import '../veu_do_topo.dart';
 import 'destaque.dart';
+import 'fileira.dart';
 import 'modelo.dart';
 
 /// A tela Início da V2: destaque no topo, fileiras embaixo e o fundo tingido pelo destaque.
@@ -58,9 +62,9 @@ class TelaInicio extends StatefulWidget {
   /// Espaço no fim da lista para a barra flutuante não cobrir a última fileira.
   final double folgaInferior;
 
-  /// Fração da altura da tela que o destaque ocupa, e os limites em telas muito baixas ou altas.
+  /// Fração da altura da tela que o destaque ocupa no máximo, e os limites em telas muito baixas ou altas.
   static const double fracaoDoDestaque = 0.74;
-  static const double destaqueMinimo = 480;
+  static const double destaqueMinimo = 420;
   static const double destaqueMaximo = 780;
 
   /// Altura do topo quando não há destaque: só o lugar do botão de busca.
@@ -89,6 +93,17 @@ class _TelaInicioState extends State<TelaInicio> {
 
   void _juntarHashes() => _hashes = [for (final titulo in widget.destaques) ?titulo.hash];
 
+  /// O destaque cede altura para a primeira fileira aparecer inteira acima da barra de baixo.
+  double _alturaDoDestaque(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final fileira = MedidaDaFileira.de(context, FormatoDoCartao.paisagem, comSubtitulo: true).altura;
+    final sobra =
+        media.size.height - media.padding.bottom - widget.folgaInferior - fileira - Forma.toqueMinimo - Forma.espaco2;
+    return math
+        .min(media.size.height * TelaInicio.fracaoDoDestaque, sobra)
+        .clamp(TelaInicio.destaqueMinimo, TelaInicio.destaqueMaximo);
+  }
+
   @override
   Widget build(BuildContext context) {
     final base = TemaHeisuca.de(context);
@@ -96,10 +111,7 @@ class _TelaInicioState extends State<TelaInicio> {
     final hash = destaques.isEmpty ? null : destaques[_atual.clamp(0, destaques.length - 1)].hash;
 
     final media = MediaQuery.of(context);
-    final alturaDoDestaque = (media.size.height * TelaInicio.fracaoDoDestaque).clamp(
-      TelaInicio.destaqueMinimo,
-      TelaInicio.destaqueMaximo,
-    );
+    final alturaDoDestaque = _alturaDoDestaque(context);
     final temDestaque = destaques.isNotEmpty || widget.destaqueCarregando;
 
     final lista = CustomScrollView(

@@ -79,7 +79,7 @@ class CartaoBaixado extends StatelessWidget {
 
   Widget _rodape(BuildContext context, ItemBaixado? item, ItemBaixado? assistir) {
     final botao = _botao(item, assistir);
-    final resumo = Text(dados.resumo, style: Tipo.pequeno(sobreArte).copyWith(color: const Color(0xFFDCD8E4)));
+    final resumo = Text(dados.resumo, style: Tipo.pequeno(sobreArte).copyWith(color: sobreArte.texto));
     // Com letra muito grande ou cartão muito estreito, o resumo não divide a linha com o botão.
     final empilhado = largura < 260 || MediaQuery.textScalerOf(context).scale(16) > 16 * 1.3;
     return Padding(

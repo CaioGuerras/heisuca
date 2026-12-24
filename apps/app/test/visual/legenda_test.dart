@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/features/configuracoes/cena_da_previa.dart';
 import 'package:heisuca/features/configuracoes/tela_legenda.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/services/settings_service.dart';
@@ -34,6 +35,7 @@ void main() {
       ..viewPadding = folga;
     addTearDown(tester.view.reset);
     await montarConfiguracoes(tester, tema, letra, const TelaLegenda(), tamanho: tamanho);
+    await tester.runAsync(() => precacheImage(CenaDaPrevia.imagem, tester.element(find.byType(TelaLegenda))));
     for (final MapEntry(key: ajuste, value: valor) in ajustes.entries) {
       await SettingsService.instance.write(ajuste, valor);
     }

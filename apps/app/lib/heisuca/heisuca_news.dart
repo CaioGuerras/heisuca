@@ -12,7 +12,7 @@ import 'heisuca_logo.dart';
 import 'heisuca_theme.dart';
 import 'tv/heisuca_tv_area_segura.dart';
 
-const heisucaNewsVersion = '2.0.56';
+const heisucaNewsVersion = '2.0.57';
 const heisucaNewsAsset = 'assets/heisuca/CHANGELOG_USUARIO.md';
 
 bool heisucaNewsAvailable(BuildContext context) {

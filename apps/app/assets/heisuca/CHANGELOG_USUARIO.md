@@ -1,3 +1,17 @@
+## 2.0.57 — O que mudou
+
+### Novo
+- Celular: Configurações com visual novo e tudo em uma lista só, por assunto.
+- Celular: a aparência da legenda mostra o resultado na hora, em cima de uma cena.
+- Celular: Baixados com a capa de cada título, os episódios e o espaço livre do aparelho.
+- Celular: um campo só para adicionar o servidor. O app descobre se é Jellyfin, Plex ou Emby.
+- Celular: se o vídeo falhar ou travar, o aviso traz a saída pronta, como tocar uma versão mais leve.
+- Celular: com o app aberto, aparecem as mensagens do seu servidor Jellyfin.
+
+### Corrigido
+- Celular: baixar de um servidor Plex da rede de casa passa a funcionar.
+- Celular: sem internet, o menu abre direto os seus baixados.
+
 ## 2.0.56 — O que mudou
 
 ### Novo

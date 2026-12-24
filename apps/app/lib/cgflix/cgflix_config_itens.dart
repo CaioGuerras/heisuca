@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../features/configuracoes/tela_legenda.dart';
 import '../i18n/strings.g.dart';
 import '../media/account_preferences.dart';
 import '../media/account_preferences_target.dart';
@@ -22,6 +23,7 @@ import '../utils/quality_preset_labels.dart';
 import '../widgets/setting_tile.dart';
 import '../widgets/settings_builder.dart';
 import '../widgets/settings_page.dart';
+import 'cgflix_configuracoes.dart';
 import 'cgflix_idiomas.dart';
 import 'conta/cgflix_conta.dart';
 import 'conta/cgflix_minha_conta_screen.dart';
@@ -230,7 +232,18 @@ const cgflixSubtitleColors = <String, String>{
   '#00FF00': 'Verde',
 };
 
-String cgflixSubtitleColorName(String hex) => cgflixSubtitleColors[hex.toUpperCase()] ?? 'Personalizada';
+/// As cores da tela da legenda no celular: tons claros, que se leem em qualquer cena sem gritar.
+const cgflixCoresDaLegenda = <String, String>{
+  '#FFFFFF': 'Branco',
+  '#F3DE7A': 'Amarelo',
+  '#A9DDF0': 'Azul',
+  '#B9E3B4': 'Verde',
+};
+
+String cgflixSubtitleColorName(String hex) {
+  final cor = hex.toUpperCase();
+  return cgflixCoresDaLegenda[cor] ?? cgflixSubtitleColors[cor] ?? 'Personalizada';
+}
 
 /// "Estilo das legendas": resumo com o tamanho e a cor atuais.
 class CgflixSubtitleStyleTile extends StatelessWidget {
@@ -250,7 +263,7 @@ class CgflixSubtitleStyleTile extends StatelessWidget {
           icon: Symbols.subtitles_rounded,
           title: t.settings.subtitleStyling,
           subtitle: 'Tamanho $size · Texto ${color.toLowerCase()}',
-          destinationBuilder: (_) => const SubtitleStylingScreen(),
+          destinationBuilder: (_) => cgflixNoCelular(context) ? const TelaLegenda() : const SubtitleStylingScreen(),
         ),
       );
     },

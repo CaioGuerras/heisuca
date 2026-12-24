@@ -25,12 +25,18 @@ import '../../widgets/settings_builder.dart';
 /// ([SettingsService.heisucaPreferPortugueseAudio]), que passa na frente da conta. A linha mostra quem
 /// está valendo, e escolher outro idioma desliga essa preferência; ligá-la fica em "Mais opções".
 class LinhaDeIdioma extends StatelessWidget {
-  const LinhaDeIdioma(this.qual, {super.key})
+  const LinhaDeIdioma(this.qual, {super.key, this.titulo, this.aoSaber})
     : assert(
         qual == AccountPreferenceKey.preferredAudioLanguage || qual == AccountPreferenceKey.preferredSubtitleLanguage,
       );
 
   final AccountPreferenceKey qual;
+
+  /// O nome da linha quando a tela já diz de que idioma se trata; sem ele, "Áudio" ou "Legenda".
+  final String? titulo;
+
+  /// Recebe o código do idioma guardado na conta, ao abrir e a cada mudança; vazio quando não há um.
+  final ValueChanged<String>? aoSaber;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +51,14 @@ class LinhaDeIdioma extends StatelessWidget {
     if (repositorio == null || alvos.isEmpty) {
       return qual == AccountPreferenceKey.preferredAudioLanguage ? const _AudioDoAparelho() : const SizedBox.shrink();
     }
-    return _IdiomaDaConta(key: ValueKey(alvos.first.ref), qual: qual, alvos: alvos, repositorio: repositorio);
+    return _IdiomaDaConta(
+      key: ValueKey(alvos.first.ref),
+      qual: qual,
+      alvos: alvos,
+      repositorio: repositorio,
+      titulo: titulo,
+      aoSaber: aoSaber,
+    );
   }
 }
 
@@ -84,13 +97,22 @@ class _AudioDoAparelho extends StatelessWidget {
 }
 
 class _IdiomaDaConta extends StatefulWidget {
-  const _IdiomaDaConta({super.key, required this.qual, required this.alvos, required this.repositorio});
+  const _IdiomaDaConta({
+    super.key,
+    required this.qual,
+    required this.alvos,
+    required this.repositorio,
+    required this.titulo,
+    required this.aoSaber,
+  });
 
   final AccountPreferenceKey qual;
 
   /// As contas que guardam este idioma; o valor à vista é o da primeira.
   final List<AccountPreferenceTarget> alvos;
   final AccountPreferencesRepository repositorio;
+  final String? titulo;
+  final ValueChanged<String>? aoSaber;
 
   @override
   State<_IdiomaDaConta> createState() => _IdiomaDaContaState();
@@ -110,7 +132,14 @@ class _IdiomaDaContaState extends State<_IdiomaDaConta> {
     super.initState();
     _mudancas = widget.repositorio.changes.listen((_) => _ler());
     _guardadas = widget.repositorio.cached(widget.alvos.first.ref);
-    if (_guardadas == null) _ler();
+    if (_guardadas case final guardadas?) {
+      // Depois do quadro: quem escuta refaz a própria tela, e esta ainda está sendo montada.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.aoSaber?.call(_codigo(guardadas));
+      });
+    } else {
+      _ler();
+    }
   }
 
   @override
@@ -122,7 +151,9 @@ class _IdiomaDaContaState extends State<_IdiomaDaConta> {
   Future<void> _ler() async {
     try {
       final lidas = await widget.repositorio.load(widget.alvos.first.ref);
-      if (mounted) setState(() => _guardadas = lidas);
+      if (!mounted) return;
+      setState(() => _guardadas = lidas);
+      widget.aoSaber?.call(_codigo(lidas));
     } catch (_) {
       // Sem rede a linha fica sem valor; o toque tenta de novo e aí, sim, avisa.
     }
@@ -193,7 +224,7 @@ class _IdiomaDaContaState extends State<_IdiomaDaConta> {
       final guardadas = _guardadas;
       final codigo = _eAudio && noAparelho ? _portugues : (guardadas == null ? null : _codigo(guardadas));
       return LinhaQueAbre(
-        titulo: _titulo,
+        titulo: widget.titulo ?? _titulo,
         valor: codigo == null ? null : (codigo == _nenhum ? _semIdioma : _nomeDoIdioma(codigo)),
         aoTocar: _tocar,
       );

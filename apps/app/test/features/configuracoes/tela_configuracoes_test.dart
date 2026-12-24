@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/design/componentes/grupo_de_linhas.dart';
 import 'package:heisuca/features/configuracoes/tela_configuracoes.dart';
+import 'package:heisuca/features/configuracoes/tela_legenda.dart';
 import 'package:heisuca/heisuca/heisuca_settings_screen.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/media/account_preferences.dart';
@@ -16,7 +17,6 @@ import 'package:heisuca/navigation/settings_shortcut.dart';
 import 'package:heisuca/screens/settings/account_preferences_screen.dart';
 import 'package:heisuca/screens/settings/playback_settings_screen.dart';
 import 'package:heisuca/screens/settings/settings_screen.dart';
-import 'package:heisuca/screens/settings/subtitle_styling_screen.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/utils/platform_detector.dart';
 
@@ -243,7 +243,7 @@ void main() {
     for (final (titulo, confere) in <(String, bool Function(Widget))>[
       ('Gestos e mais opções', (w) => w is PlaybackSettingsScreen && !w.cgflixTechnical),
       ('Vídeo e som avançados', (w) => w is PlaybackSettingsScreen && w.cgflixTechnical),
-      ('Aparência da legenda', (w) => w is SubtitleStylingScreen),
+      ('Aparência da legenda', (w) => w is TelaLegenda),
       (
         'Mais opções de som e legenda',
         (w) => w is SettingsScreen && w.heisucaSection == HeisucaSettingsSection.subtitles,

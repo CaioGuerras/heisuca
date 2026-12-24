@@ -13,7 +13,6 @@ import '../../models/transcode_quality_preset.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../screens/settings/playback_settings_screen.dart';
 import '../../screens/settings/settings_screen.dart';
-import '../../screens/settings/subtitle_styling_screen.dart';
 import '../../services/device_performance.dart';
 import '../../services/settings_mutation_service.dart';
 import '../../services/settings_service.dart';
@@ -23,6 +22,7 @@ import '../../utils/snackbar_helper.dart';
 import '../../widgets/settings_builder.dart';
 import '../../widgets/settings_page.dart';
 import 'linha_de_idioma.dart';
+import 'tela_legenda.dart';
 
 /// As Configurações do celular: uma página só, com o que se mexe no dia a dia à vista e o técnico
 /// atrás de uma linha no fim. A TV e o computador seguem com a `HeisucaSettingsScreen`.
@@ -80,7 +80,7 @@ class TelaConfiguracoes extends StatelessWidget {
           linhas: [
             const LinhaDeIdioma(AccountPreferenceKey.preferredAudioLanguage),
             const LinhaDeIdioma(AccountPreferenceKey.preferredSubtitleLanguage),
-            LinhaQueAbre(titulo: 'Aparência da legenda', aoTocar: () => _abrir(context, const SubtitleStylingScreen())),
+            LinhaQueAbre(titulo: 'Aparência da legenda', aoTocar: () => _abrir(context, const TelaLegenda())),
             LinhaQueAbre(
               titulo: 'Mais opções de som e legenda',
               aoTocar: () => _abrir(context, const SettingsScreen(heisucaSection: HeisucaSettingsSection.subtitles)),

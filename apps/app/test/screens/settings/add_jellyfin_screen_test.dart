@@ -276,7 +276,7 @@ class _RouteHarness {
     );
   }
 
-  Widget app({required bool quickConnect, required ValueChanged<Future<bool?>> onRoute}) {
+  Widget app({required bool quickConnect, required ValueChanged<Future<bool?>> onRoute, bool celular = false}) {
     return MultiProvider(
       providers: [
         Provider<AppDatabase>.value(value: db),
@@ -294,10 +294,16 @@ class _RouteHarness {
             onPressed: () => onRoute(
               Navigator.of(context).push<bool>(
                 MaterialPageRoute(
-                  builder: (_) => AddJellyfinScreen(
-                    authServiceFactory: () => _successfulAuthService(quickConnect: quickConnect),
-                    localDiscoveryFactory: _noLocalServers,
-                  ),
+                  builder: (_) => celular
+                      ? AddJellyfinScreen.celular(
+                          aoUsarPlex: () {},
+                          authServiceFactory: () => _successfulAuthService(quickConnect: quickConnect),
+                          localDiscoveryFactory: _noLocalServers,
+                        )
+                      : AddJellyfinScreen(
+                          authServiceFactory: () => _successfulAuthService(quickConnect: quickConnect),
+                          localDiscoveryFactory: _noLocalServers,
+                        ),
                 ),
               ),
             ),
@@ -929,6 +935,36 @@ void main() {
     expect(bundle.joins.single.connectionId, bundle.connections.single.id);
     expect(harness.storage.getActiveProfileId(), bundle.profiles.single.id);
     expect(harness.activeProfiles.activeId, bundle.profiles.single.id);
+    expect(harness.binder.calls, 1);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await harness.dispose();
+  });
+
+  testWidgets('no celular, entrar com a senha grava a conexão e volta com true', (tester) async {
+    resetSharedPreferencesForTest();
+    CredentialVault.resetKeyForTesting();
+    final harness = await _RouteHarness.create();
+    await tester.runAsync(() => CredentialVault.protect('opaque-vault-warmup'));
+    late Future<bool?> routeResult;
+    await tester.pumpWidget(harness.app(quickConnect: false, celular: true, onRoute: (result) => routeResult = result));
+    await tester.tap(find.text('Open route'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'media.invalid');
+    await tester.pump();
+    await tester.tap(find.text('Continuar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), 'Opaque User');
+    await tester.enterText(find.byType(TextField).at(1), 'opaque-password');
+    await tester.tap(find.text('Entrar'));
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Open route'), findsOneWidget);
+    expect(await routeResult, isTrue);
+    final joins = await tester.runAsync(harness.profileConnections.listAll);
+    expect(joins, hasLength(1));
     expect(harness.binder.calls, 1);
 
     await tester.pumpWidget(const SizedBox.shrink());

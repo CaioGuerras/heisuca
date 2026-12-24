@@ -9,10 +9,15 @@ import 'package:heisuca/screens/settings/add_connection_screen.dart';
 import 'package:heisuca/screens/settings/add_jellyfin_screen.dart';
 import 'package:heisuca/screens/settings/add_plex_account_screen.dart';
 import 'package:heisuca/theme/mono_theme.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 
 /// The "Add connection" picker is the only route to a new server, so a backend
 /// missing from this list is unreachable no matter how complete its client is.
 void main() {
+  // Os três cartões são da TV e do computador; no celular há um campo só (adicionar_celular_test.dart).
+  setUp(() => TvDetectionService.debugSetTvOverride(true));
+  tearDown(() => TvDetectionService.debugSetTvOverride(null));
+
   Widget app(Widget home) => MaterialApp(
     theme: monoTheme(dark: true),
     home: InputModeTracker(child: home),

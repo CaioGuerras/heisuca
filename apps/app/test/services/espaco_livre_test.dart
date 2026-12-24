@@ -19,6 +19,13 @@ void main() {
     expect(chamada!.arguments, '/dados/baixados');
   });
 
+  test('aparelho cheio é zero, não "não sei"', () async {
+    mensageiro.setMockMethodCallHandler(canal, (_) async => 0);
+    expect(await espacoLivreEm('/dados'), 0);
+    mensageiro.setMockMethodCallHandler(canal, (_) async => -1);
+    expect(await espacoLivreEm('/dados'), isNull);
+  });
+
   test('sem resposta do sistema, não inventa número', () async {
     expect(await espacoLivreEm('/dados'), isNull);
     mensageiro.setMockMethodCallHandler(canal, (_) async => null);

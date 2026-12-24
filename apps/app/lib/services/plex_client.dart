@@ -5033,6 +5033,9 @@ class PlexClient
     final original = Uri.tryParse(videoUrl);
     if (original == null || !original.isScheme('http')) return videoUrl;
     if (const {'localhost', '127.0.0.1'}.contains(original.host)) return videoUrl;
+    // Cada endereço pode ter o seu caminho-base (`https://casa.example.com/plex`): o do atual sai e o do
+    // escolhido entra. Lido antes do laço, porque a sondagem pode trocar o endereço em uso.
+    final recurso = original.path.substring(_caminhoBaseDe(original).length);
 
     for (final endereco in _http.endpoints) {
       final candidato = Uri.tryParse(endereco);
@@ -5043,13 +5046,34 @@ class PlexClient
         appLogger.d('Plex: endereço https sem resposta para o download', error: e);
         continue;
       }
-      return original.replace(scheme: 'https', host: candidato.host, port: candidato.port).toString();
+      return original
+          .replace(
+            scheme: 'https',
+            host: candidato.host,
+            port: candidato.port,
+            path: '${_semBarraFinal(candidato.path)}$recurso',
+          )
+          .toString();
     }
     throw MediaServerUrlException(
       'Plex download needs an https endpoint and none answered',
       display: t.downloads.reasonNoSecureAddress,
     );
   }
+
+  String _caminhoBaseDe(Uri recurso) {
+    for (final endereco in {config.baseUrl, ..._http.endpoints}) {
+      final base = Uri.tryParse(endereco);
+      if (base == null || base.scheme != recurso.scheme || base.host != recurso.host || base.port != recurso.port) {
+        continue;
+      }
+      final caminho = _semBarraFinal(base.path);
+      if (caminho.isNotEmpty && recurso.path.startsWith('$caminho/')) return caminho;
+    }
+    return '';
+  }
+
+  static String _semBarraFinal(String caminho) => caminho.replaceFirst(RegExp(r'/+$'), '');
 
   /// Plex metadata rows already carry `librarySectionID`/`librarySectionTitle`,
   /// so there is nothing to resolve.

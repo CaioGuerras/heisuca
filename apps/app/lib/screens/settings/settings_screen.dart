@@ -233,6 +233,14 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
                             subtitle: 'Neste aparelho, toca a faixa em português sempre que houver uma.',
                           ),
                           ...cgflixSubtitleTechTiles(),
+                          if (accounts.isNotEmpty)
+                            SettingNavigationTile(
+                              icon: Symbols.manage_accounts_rounded,
+                              title: 'Preferências da conta',
+                              subtitle: 'Idiomas e quando a legenda aparece. Ficam salvos no servidor.',
+                              destinationBuilder: (_) =>
+                                  AccountPreferencesScreen(targets: [for (final account in accounts) account.target]),
+                            ),
                         ],
                       ),
                     ],

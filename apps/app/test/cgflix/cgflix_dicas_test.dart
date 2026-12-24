@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_dicas.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/services/settings_service.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 
 import '../test_helpers/prefs.dart';
 
@@ -44,6 +45,8 @@ void main() {
   });
 
   test('a dica de navegação cita as abas que existem na barra', () {
+    PlatformDetector.debugSetIsDesktopOSOverride(false);
+    addTearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
     final dica = CgflixDica.navegacao;
     for (final aba in ['Início', 'Explorar', 'Minha lista', 'Baixados']) {
       expect(dica.texto, contains(aba), reason: aba);

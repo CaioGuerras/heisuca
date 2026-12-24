@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:heisuca/cgflix/cgflix_config_itens.dart';
 import 'package:heisuca/cgflix/cgflix_dicas.dart';
 import 'package:heisuca/cgflix/requests/cgflix_seerr.dart';
 import 'package:heisuca/design/componentes/toque.dart';
@@ -11,34 +12,66 @@ import 'package:heisuca/services/playback_initialization_types.dart';
 import 'package:heisuca/utils/dialogs.dart';
 import 'package:heisuca/utils/platform_detector.dart';
 
-/// O celular ganhou telas e textos novos; a Android TV fica como foi publicada.
-/// Cada caso confere os dois lados, para o conserto de um não mudar o outro.
+enum _Em { tv, computador, celular }
+
+/// O celular ganhou telas e textos novos; a Android TV e o computador ficam como foram publicados.
+/// Cada caso confere os três lados, para o conserto de um não mudar o outro.
 void main() {
   setUp(() => LocaleSettings.setLocale(AppLocale.pt));
-  tearDown(TvDetectionService.debugReset);
+  tearDown(() {
+    TvDetectionService.debugReset();
+    PlatformDetector.debugSetIsDesktopOSOverride(null);
+  });
 
-  void naTv(bool valor) => TvDetectionService.debugSetTvOverride(valor);
+  void em(_Em aparelho) {
+    TvDetectionService.debugSetTvOverride(aparelho == _Em.tv);
+    PlatformDetector.debugSetIsDesktopOSOverride(aparelho == _Em.computador);
+  }
+
+  const comoAntes = [_Em.tv, _Em.computador];
+
+  test('o nome da cor da legenda só muda no celular', () {
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(cgflixSubtitleColorName('#ffff00'), 'Amarelo');
+      for (final cor in ['#F3DE7A', '#A9DDF0', '#B9E3B4']) {
+        expect(cgflixSubtitleColorName(cor), 'Personalizada', reason: '$aparelho $cor');
+      }
+    }
+    em(_Em.celular);
+    expect(['#f3de7a', '#A9DDF0', '#B9E3B4', '#FFFF00', '#123456'].map(cgflixSubtitleColorName), [
+      'Amarelo',
+      'Azul',
+      'Verde',
+      'Amarelo',
+      'Personalizada',
+    ]);
+  });
 
   test('a dica "Por onde começar" fala do menu de cada aparelho', () {
-    naTv(true);
-    expect(CgflixDica.navegacao.resumo, 'Use Início, Biblioteca, Baixados e Você na barra de baixo.');
-    expect(
-      CgflixDica.navegacao.texto,
-      'Na barra de baixo, Início mostra os destaques e Biblioteca abre seu acervo. '
-      'Baixados reúne os vídeos para ver sem internet. '
-      'Você reúne sua conta, os perfis e as configurações.',
-    );
-    naTv(false);
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(CgflixDica.navegacao.resumo, 'Use Início, Biblioteca, Baixados e Você na barra de baixo.');
+      expect(
+        CgflixDica.navegacao.texto,
+        'Na barra de baixo, Início mostra os destaques e Biblioteca abre seu acervo. '
+        'Baixados reúne os vídeos para ver sem internet. '
+        'Você reúne sua conta, os perfis e as configurações.',
+      );
+    }
+    em(_Em.celular);
     expect(CgflixDica.navegacao.resumo, 'A barra de baixo leva a Início, Explorar, Minha lista e Baixados.');
   });
 
   test('pedido recusado por falta de permissão', () {
-    naTv(true);
-    expect(cgflixMotivoDaRecusa(403, null), 'Sua conta não tem permissão para pedir. Fale com o Caio.');
-    naTv(false);
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(cgflixMotivoDaRecusa(403, null), 'Sua conta não tem permissão para pedir. Fale com o Caio.');
+    }
+    em(_Em.celular);
     expect(cgflixMotivoDaRecusa(403, null), contains('Fale com o responsável pelo servidor.'));
-    for (final tv in [true, false]) {
-      naTv(tv);
+    for (final aparelho in _Em.values) {
+      em(aparelho);
       expect(cgflixMotivoDaRecusa(409, null), 'Esse título já foi pedido.');
       expect(cgflixMotivoDaRecusa(500, 'Quota exceeded'), 'Você chegou ao limite de pedidos por agora.');
     }
@@ -46,17 +79,22 @@ void main() {
 
   test('erro 403 ao tocar', () {
     final recusa = MediaServerHttpException(type: MediaServerHttpErrorType.unknown, statusCode: 403, message: 'x');
-    naTv(true);
-    expect(classifyPlaybackFailure(recusa).message, contains('Cada conta assiste em até 2 telas ao mesmo tempo'));
-    naTv(false);
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(classifyPlaybackFailure(recusa).message, contains('Cada conta assiste em até 2 telas ao mesmo tempo'));
+    }
+    em(_Em.celular);
     expect(classifyPlaybackFailure(recusa).message, contains('Ele pode limitar quantas telas tocam ao mesmo tempo'));
   });
 
-  for (final (tv, trecho) in [(true, 'limite de 2 telas ao mesmo tempo'), (false, 'limite de telas ao mesmo tempo')]) {
-    testWidgets('aviso de limite do servidor ${tv ? 'na TV' : 'no celular'}', (tester) async {
-      naTv(tv);
+  for (final aparelho in _Em.values) {
+    final celular = aparelho == _Em.celular;
+
+    testWidgets('aviso de limite do servidor: ${aparelho.name}', (tester) async {
+      em(aparelho);
       await tester.pumpWidget(
         MaterialApp(
+          theme: ThemeData(platform: aparelho == _Em.computador ? TargetPlatform.windows : TargetPlatform.android),
           home: Builder(
             builder: (context) =>
                 TextButton(onPressed: () => showServerLimitDialog(context), child: const Text('abrir')),
@@ -65,14 +103,15 @@ void main() {
       );
       await tester.tap(find.text('abrir'));
       await tester.pumpAndSettle();
-      expect(find.textContaining(trecho), findsOneWidget);
-      expect(find.byType(AlertDialog), tv ? findsOneWidget : findsNothing);
+      expect(
+        find.textContaining(celular ? 'limite de telas ao mesmo tempo' : 'limite de 2 telas ao mesmo tempo'),
+        findsOneWidget,
+      );
+      expect(find.byType(AlertDialog), celular ? findsNothing : findsOneWidget);
     });
 
-    testWidgets('item escolhido sem ação ${tv ? 'segue apagado na TV' : 'fica com a tinta cheia no celular'}', (
-      tester,
-    ) async {
-      naTv(tv);
+    testWidgets('item escolhido sem ação só fica com a tinta cheia no celular: ${aparelho.name}', (tester) async {
+      em(aparelho);
       await tester.pumpWidget(
         const MaterialApp(
           home: Toque(forma: StadiumBorder(), selecionado: true, child: SizedBox.square(dimension: 48)),
@@ -82,11 +121,11 @@ void main() {
           .widgetList<AnimatedOpacity>(find.descendant(of: find.byType(Toque), matching: find.byType(AnimatedOpacity)))
           .first
           .opacity;
-      expect(opacidade, tv ? Toque.opacidadeInativo : 1.0);
+      expect(opacidade, celular ? 1.0 : Toque.opacidadeInativo);
     });
   }
 
-  group('outra versão no player da TV', () {
+  group('outra versão no player da TV e do computador', () {
     MediaVersion versao(String id, {String? resolucao, int? altura, String codec = 'h264'}) =>
         MediaVersion(id: id, videoCodec: codec, videoResolution: resolucao, height: altura, parts: const []);
 

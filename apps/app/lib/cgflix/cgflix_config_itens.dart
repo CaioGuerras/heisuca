@@ -19,6 +19,7 @@ import '../services/account_preferences_repository.dart';
 import '../services/settings_mutation_service.dart';
 import '../services/settings_service.dart';
 import '../utils/language_codes.dart';
+import '../utils/platform_detector.dart';
 import '../utils/quality_preset_labels.dart';
 import '../widgets/setting_tile.dart';
 import '../widgets/settings_builder.dart';
@@ -242,7 +243,9 @@ const cgflixCoresDaLegenda = <String, String>{
 
 String cgflixSubtitleColorName(String hex) {
   final cor = hex.toUpperCase();
-  return cgflixCoresDaLegenda[cor] ?? cgflixSubtitleColors[cor] ?? 'Personalizada';
+  // As cores novas só existem na tela do celular: a TV e o computador mantêm os nomes deles.
+  final doCelular = PlatformDetector.isTvOrDesktopOS() ? null : cgflixCoresDaLegenda[cor];
+  return doCelular ?? cgflixSubtitleColors[cor] ?? 'Personalizada';
 }
 
 /// "Estilo das legendas": resumo com o tamanho e a cor atuais.

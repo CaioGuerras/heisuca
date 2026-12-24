@@ -2,6 +2,7 @@
 // para os testes e as capturas do refino 2b.
 import 'dart:io';
 
+import 'package:background_downloader/background_downloader.dart' show RequireWiFi;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -113,6 +114,7 @@ Future<void> montarConfiguracoes(
   Size? tamanho,
   AccountPreferencesSource? fonte,
   List<AccountPreferenceTarget> alvos = const [configAlvo],
+  Future<bool> Function(RequireWiFi)? politicaDeWiFi,
 }) async {
   // Bem alta para caber a lista inteira; 200% precisa do dobro.
   final tela = tamanho ?? Size(412, escala > 1 ? 3600 : 2000);
@@ -150,6 +152,7 @@ Future<void> montarConfiguracoes(
     downloadPathWriter: (_) async {},
     downloadPathTypeWriter: (_) async {},
     downloadStorageRefresher: () async {},
+    requireWiFiOverride: politicaDeWiFi ?? (_) async => true,
   )..recoveryFuture = Future<void>.value();
   final theme = ThemeProvider();
   addTearDown(theme.dispose);

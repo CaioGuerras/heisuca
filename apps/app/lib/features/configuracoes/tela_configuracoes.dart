@@ -163,7 +163,18 @@ class TelaConfiguracoes extends StatelessWidget {
       for (final ajuste in recomendadas) {
         await SettingsService.instance.reset(ajuste);
       }
-      if (context.mounted) showSuccessSnackBar(context, 'Tudo de volta ao recomendado');
+      // Guardar não basta: "só no Wi-Fi", por exemplo, precisa chegar a quem já está baixando.
+      SettingsEffectFailure? falha;
+      for (final ajuste in recomendadas) {
+        if (!context.mounted) return;
+        falha = await const SettingsMutationService().applyEffects(context, ajuste, rebuildRoot: false) ?? falha;
+      }
+      if (!context.mounted) return;
+      if (falha != null) {
+        showErrorSnackBar(context, falha.display);
+      } else {
+        showSuccessSnackBar(context, 'Tudo de volta ao recomendado');
+      }
     } catch (_) {
       if (context.mounted) showErrorSnackBar(context, _naoGravou);
     }
@@ -174,9 +185,8 @@ const _naoGravou = 'Não deu para guardar a mudança. Tente de novo.';
 
 Future<void> _gravar<T>(BuildContext context, Pref<T> ajuste, T valor) async {
   try {
-    await const SettingsMutationService().write(context, ajuste, valor);
-  } on SettingsEffectFailure catch (falha) {
-    if (context.mounted) showErrorSnackBar(context, falha.display);
+    final falha = await const SettingsMutationService().write(context, ajuste, valor);
+    if (falha != null && context.mounted) showErrorSnackBar(context, falha.display);
   } catch (_) {
     if (context.mounted) showErrorSnackBar(context, _naoGravou);
   }

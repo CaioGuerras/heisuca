@@ -366,8 +366,8 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         if (!isCurrent()) return;
         final version = _playbackSession?.selectedVersion;
         final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
-        final naTv = PlatformDetector.isTV();
-        final alternativa = naTv
+        final comoAntes = PlatformDetector.isTvOrDesktopOS();
+        final alternativa = comoAntes
             ? primeiraOutraVersao(versoes: _availableVersions, atual: version)
             : alternativaMaisLeve(
                 versoes: widget.isLive ? const [] : _availableVersions,
@@ -390,7 +390,7 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
             newMediaIndex: alternativa.indiceDaVersao,
             newPreset: alternativa.qualidade,
           );
-          if (naTv) return unawaited(troca);
+          if (comoAntes) return unawaited(troca);
           final resultado = await troca;
           // A troca feita volta a tocar sozinha; se ela não aconteceu, o filme ficaria parado.
           if (resultado != PlaybackSourceChangeOutcome.applied && isCurrent()) await currentPlayer.play();

@@ -122,6 +122,29 @@ void main() {
     expect(localizedErrorReason(erro!), t.downloads.reasonNoSecureAddress);
   });
 
+  group('servidor atrás de um caminho', () {
+    test('o https com caminho próprio entra inteiro no endereço', () async {
+      const comCaminho = 'https://casa.example.com/plex';
+      final url = await baixarDe(
+        cliente(enderecos: const [local, comCaminho], quemResponde: {'https://casa.example.com': 'server-id'}),
+      );
+
+      expect(url.origin, 'https://casa.example.com');
+      expect(url.path, '/plex/library/parts/10/file.mkv');
+      expect(url.queryParameters['X-Plex-Token'], 'token');
+    });
+
+    test('o caminho do http não vai junto para o https', () async {
+      const comCaminho = 'http://192.168.0.10/plex';
+      final url = await baixarDe(
+        cliente(base: comCaminho, enderecos: const [comCaminho, seguro], quemResponde: {seguro: 'server-id'}),
+      );
+
+      expect(url.origin, seguro);
+      expect(url.path, '/library/parts/10/file.mkv');
+    });
+  });
+
   test('servidor que já está em https fica como estava, sem sondar nada', () async {
     final url = await baixarDe(cliente(base: remoto));
 

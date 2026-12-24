@@ -226,9 +226,9 @@ class PlaybackException implements Exception {
   String toString() => message;
 }
 
-/// O servidor recusou este título (403). A TV mantém o texto dela.
+/// O servidor recusou este título (403). A TV e o computador mantêm o texto deles.
 String textoDeReproducaoRecusada() =>
-    PlatformDetector.isTV() ? t.messages.playbackNotAllowedBody : t.messages.playbackNotAllowedBodyMobile;
+    PlatformDetector.isTvOrDesktopOS() ? t.messages.playbackNotAllowedBody : t.messages.playbackNotAllowedBodyMobile;
 
 /// Maps a transport-level failure raised while initializing playback onto a
 /// display-safe [PlaybackException].

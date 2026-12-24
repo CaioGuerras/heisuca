@@ -161,7 +161,16 @@ void main() {
     await abrir(tester, produto: null, achados: [_naRede('Sala', 'http://192.168.0.10:8096')]);
     await tester.tap(find.text('Conectar'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('só aceita conexão sem proteção'), findsOneWidget);
+    expect(find.textContaining('não respondeu com proteção'), findsOneWidget);
+  });
+
+  testWidgets('o caminho anunciado pelo servidor vai junto', (tester) async {
+    final pedidos = <Uri>[];
+    await abrir(tester, achados: [_naRede('Sala', 'http://casa.example.com:8096/jellyfin/')], pedidos: pedidos);
+    await tester.tap(find.text('Conectar'));
+    await tester.pumpAndSettle();
+    expect(pedidos, isNotEmpty);
+    expect(pedidos.every((u) => u.isScheme('https') && u.path.startsWith('/jellyfin/')), isTrue, reason: '$pedidos');
   });
 
   testWidgets('o voltar desfaz uma etapa por vez', (tester) async {

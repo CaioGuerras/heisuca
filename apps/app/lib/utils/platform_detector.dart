@@ -289,6 +289,9 @@ class PlatformDetector {
     return _debugIsDesktopOSOverride ?? (Platform.isWindows || Platform.isMacOS || Platform.isLinux);
   }
 
+  /// TV ou computador: os aparelhos que mantêm o texto e o comportamento de antes quando uma mudança é só do celular.
+  static bool isTvOrDesktopOS() => isTV() || isDesktopOS();
+
   static bool? _debugIsDesktopOSOverride;
 
   /// Test-only: override [isDesktopOS] so device simulations (Android TV /

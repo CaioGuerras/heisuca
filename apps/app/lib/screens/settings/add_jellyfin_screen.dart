@@ -255,12 +255,19 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
     _quickConnectEnabled = false;
   }
 
+  /// O caminho fica: atrás de um proxy o servidor pode morar em `/jellyfin`. A porta sai, porque a do
+  /// http não atende https.
+  static String _semEsquemaNemPorta(String endereco) {
+    final uri = Uri.parse(endereco);
+    return '${uri.host}${uri.path.replaceFirst(RegExp(r'/+$'), '')}';
+  }
+
   Future<void> _useDiscoveredServer(DiscoveredJellyfinServer server) async {
     if (busy) return;
     final semProtecao = widget._celular && cgflixIsCleartextRefused(server.address);
     setState(() {
       // Em casa é comum o servidor anunciar só o http://. Vale tentar o mesmo aparelho com proteção.
-      _urlController.text = semProtecao ? Uri.parse(server.address).host : server.address;
+      _urlController.text = semProtecao ? _semEsquemaNemPorta(server.address) : server.address;
       _clearResolvedServer();
     });
     _anunciouSemProtecao = semProtecao;
@@ -310,7 +317,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
         return autoStart;
       },
       errorMapper: (e) => _anunciouSemProtecao
-          ? 'Esse servidor só aceita conexão sem proteção (http://). '
+          ? 'Esse servidor não respondeu com proteção (https://). '
                 'Peça o endereço https:// a quem cuida dele.'
           : e is MediaServerUrlException
           ? e.display ?? e.message

@@ -40,6 +40,7 @@ AlternativaDeReproducao? alternativaMaisLeve({
     for (final degrau in _degraus) {
       final alturaDele = degrau.resolutionHeight!;
       if (altura != null && alturaDele >= altura) continue;
+      if (kbps != null && degrau.videoBitrateKbps! >= kbps) continue;
       return (indiceDaVersao: null, qualidade: degrau, rotulo: _rotuloDaAltura(alturaDele));
     }
   }

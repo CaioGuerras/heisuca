@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -335,7 +336,10 @@ class MainActivity : FlutterActivity() {
   /** Espaço que o app ainda pode usar no volume de [path]; null quando o sistema não informa. */
   private fun freeSpaceBytes(path: String?): Long? {
     if (path.isNullOrBlank()) return null
-    return runCatching { java.io.File(path).takeIf { it.isDirectory }?.usableSpace }.getOrNull()?.takeIf { it > 0 }
+    // StatFs falha com exceção; `usableSpace` devolve 0 na falha e esconderia o disco cheio de verdade.
+    return runCatching {
+      java.io.File(path).takeIf { it.isDirectory }?.let { StatFs(it.path).availableBytes }
+    }.getOrNull()
   }
 
   /** Dados do sistema para a tela Heisuca; não certificam HDR nem o decoder. */

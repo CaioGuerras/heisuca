@@ -1,4 +1,5 @@
 // Configurações do celular: uma página só, com o valor de hoje ao lado de cada linha.
+import 'package:background_downloader/background_downloader.dart' show RequireWiFi;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
@@ -70,7 +71,16 @@ void main() {
     AccountPreferencesSource? conta,
     List<AccountPreferenceTarget> alvos = const [configAlvo],
     Widget tela = const TelaConfiguracoes(),
-  }) => montarConfiguracoes(tester, CgflixThemeVariant.heitor, 1, tela, fonte: conta, alvos: alvos);
+    Future<bool> Function(RequireWiFi)? politicaDeWiFi,
+  }) => montarConfiguracoes(
+    tester,
+    CgflixThemeVariant.heitor,
+    1,
+    tela,
+    fonte: conta,
+    alvos: alvos,
+    politicaDeWiFi: politicaDeWiFi,
+  );
 
   Finder linha(String titulo) => find.byWidgetPredicate(
     (w) => (w is LinhaQueAbre && w.titulo == titulo) || (w is LinhaDeChave && w.titulo == titulo),
@@ -221,7 +231,14 @@ void main() {
   });
 
   testWidgets('voltar ao recomendado pergunta antes e só mexe no que promete', (tester) async {
-    await abrir(tester);
+    final politicas = <RequireWiFi>[];
+    await abrir(
+      tester,
+      politicaDeWiFi: (politica) async {
+        politicas.add(politica);
+        return true;
+      },
+    );
     final ajustes = SettingsService.instance;
     final padrao = ajustes.read(SettingsService.downloadOnWifiOnly);
     await ajustes.write(SettingsService.downloadOnWifiOnly, !padrao);
@@ -236,7 +253,16 @@ void main() {
     expect(ajustes.read(SettingsService.downloadOnWifiOnly), padrao);
     expect(ajustes.read(SettingsService.subtitleFontSize), 61);
     expect(find.text('Tudo de volta ao recomendado'), findsOneWidget);
+    // Quem já está baixando precisa saber da regra nova, não só o que está guardado.
+    expect(politicas, [padrao ? RequireWiFi.forAllTasks : RequireWiFi.forNoTasks]);
     await tester.pumpAndSettle(const Duration(seconds: 5));
+  });
+
+  testWidgets('com uma conta só, as preferências dela continuam ao alcance', (tester) async {
+    await abrir(tester, conta: _Conta());
+    await tocar(tester, linha('Mais opções de som e legenda'));
+    await tocar(tester, find.text('Preferências da conta'));
+    expect(find.byType(AccountPreferencesScreen), findsOneWidget);
   });
 
   group('cada linha leva à sua página', () {

@@ -253,7 +253,7 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
         unawaited(_playbackDiagnostics?.watchdog(decision: 'unsupportedFormat'));
         final selectedVersion = result.selectedVersion!;
         final formatReason = formatVersionReason(selectedVersion);
-        final alternativa = PlatformDetector.isTV()
+        final alternativa = PlatformDetector.isTvOrDesktopOS()
             ? primeiraOutraVersao(versoes: result.availableVersions, atual: selectedVersion)
             : outraVersaoQueToca(versoes: result.availableVersions, atual: selectedVersion);
         final altIndex = alternativa?.indiceDaVersao;

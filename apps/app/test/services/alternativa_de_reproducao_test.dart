@@ -43,6 +43,13 @@ void main() {
       expect(alternativa.rotulo, '720p');
     });
 
+    test('não pede uma conversão que pesa mais que o vídeo', () {
+      final leve = _versao('leve', largura: 1920, altura: 1080, resolucao: '1080', kbps: 1000);
+      expect(_leve([leve], leve, converte: true), isNull);
+      final medio = _versao('medio', largura: 1920, altura: 1080, resolucao: '1080', kbps: 2500);
+      expect(_leve([medio], medio, converte: true)!.qualidade, TranscodeQualityPreset.p480_1_5mbps);
+    });
+
     test('sem outra versão e sem conversão, não oferece nada', () {
       expect(_leve([v1080], v1080), isNull);
       expect(_leve(const [], null), isNull);

@@ -517,9 +517,9 @@ class CgflixSeerrRequests implements CgflixRequestsBackend, CgflixPersonCreditsB
   }
 }
 
-/// Por que o Seerr recusou o pedido, na frase que a tela mostra. A TV mantém o texto dela.
+/// Por que o Seerr recusou o pedido, na frase que a tela mostra. A TV e o computador mantêm o texto deles.
 String cgflixMotivoDaRecusa(int status, String? mensagem) => switch (status) {
-  403 when PlatformDetector.isTV() => 'Sua conta não tem permissão para pedir. Fale com o Caio.',
+  403 when PlatformDetector.isTvOrDesktopOS() => 'Sua conta não tem permissão para pedir. Fale com o Caio.',
   403 => 'Sua conta não tem permissão para pedir. Fale com o responsável pelo servidor.',
   409 => 'Esse título já foi pedido.',
   _ when (mensagem ?? '').toLowerCase().contains('quota') => 'Você chegou ao limite de pedidos por agora.',

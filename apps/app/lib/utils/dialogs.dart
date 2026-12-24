@@ -275,7 +275,7 @@ Future<void> showServerLimitDialog(BuildContext context) async {
   await _avisoDoServidor(
     context,
     titulo: t.messages.serverLimitTitle,
-    texto: PlatformDetector.isTV() ? t.messages.serverLimitBody : t.messages.serverLimitBodyMobile,
+    texto: PlatformDetector.isTvOrDesktopOS() ? t.messages.serverLimitBody : t.messages.serverLimitBodyMobile,
   );
 }
 

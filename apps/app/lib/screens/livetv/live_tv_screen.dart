@@ -366,7 +366,7 @@ class _LiveTvScreenState extends State<LiveTvScreen>
       if (liveTvServers.isEmpty) {
         setState(() {
           _isLoading = false;
-          if (PlatformDetector.isTV()) {
+          if (PlatformDetector.isTvOrDesktopOS()) {
             _error = t.liveTv.noDvr;
           } else {
             _semTvAoVivo = true;

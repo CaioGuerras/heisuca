@@ -133,12 +133,12 @@ enum CgflixDica {
   final String _resumo;
   final String _texto;
 
-  /// Só quando o menu da TV pede outra frase.
+  /// Só quando o menu da TV pede outra frase. Vale também no computador, que tem o mesmo menu.
   final String? resumoNaTv;
   final String? textoNaTv;
 
-  String get resumo => PlatformDetector.isTV() ? resumoNaTv ?? _resumo : _resumo;
-  String get texto => PlatformDetector.isTV() ? textoNaTv ?? _texto : _texto;
+  String get resumo => PlatformDetector.isTvOrDesktopOS() ? resumoNaTv ?? _resumo : _resumo;
+  String get texto => PlatformDetector.isTvOrDesktopOS() ? textoNaTv ?? _texto : _texto;
 }
 
 /// Guardado no aparelho: a dica do player já foi vista (não volta mais).

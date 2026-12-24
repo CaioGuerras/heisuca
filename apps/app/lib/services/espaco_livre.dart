@@ -21,7 +21,7 @@ Future<int?> espacoLivreParaBaixar() async {
 Future<int?> espacoLivreEm(String caminho) async {
   try {
     final bytes = await _canal.invokeMethod<int>('getFreeSpaceBytes', caminho);
-    return bytes != null && bytes > 0 ? bytes : null;
+    return bytes != null && bytes >= 0 ? bytes : null;
   } on MissingPluginException {
     return null;
   } on PlatformException {

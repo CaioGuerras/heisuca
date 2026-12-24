@@ -132,8 +132,8 @@ class _ToqueState extends State<Toque> with SingleTickerProviderStateMixin {
     final tema = TemaHeisuca.de(context);
     final reduzido = _reduzido;
     // A aba ou pílula escolhida não tem ação de toque, mas não está indisponível: fica com a tinta cheia.
-    // A TV mantém o desenho dela.
-    final escolhido = widget.selecionado == true && !PlatformDetector.isTV();
+    // A TV e o computador mantêm o desenho deles.
+    final escolhido = widget.selecionado == true && !PlatformDetector.isTvOrDesktopOS();
     final apagado = !widget.ativo && !escolhido;
     final opacidade = apagado ? Toque.opacidadeInativo : (reduzido && _apertado ? Toque.opacidadeApertado : 1.0);
 

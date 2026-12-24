@@ -270,6 +270,8 @@ void main() {
   });
 
   testWidgets('sem servidor com TV ao vivo mostra um vazio calmo, não um erro', (tester) async {
+    PlatformDetector.debugSetIsDesktopOSOverride(false);
+    addTearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
     final harness = await _pumpLiveTvScreen(tester, comServidor: false);
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());

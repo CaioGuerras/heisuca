@@ -8,7 +8,7 @@ void main() {
   test('nenhum texto do app manda falar com uma pessoa pelo nome', () {
     final pedidoComNome = RegExp(r'(avise|fale com|chame|peça a|procure) (o|a) [A-ZÀ-Ú]', caseSensitive: true);
     final pedidoNoComeco = RegExp(r'(Avise|Fale com|Chame|Peça a|Procure) (o|a) [A-ZÀ-Ú]');
-    final avisoAntigoDaTv = RegExp(r"\bserverLimitBody\b|403 when PlatformDetector\.isTV\(\)");
+    final avisoAntigoDaTv = RegExp(r"\bserverLimitBody\b|403 when PlatformDetector\.isTvOrDesktopOS\(\)");
     final achados = <String>[];
     for (final arquivo in Directory('lib').listSync(recursive: true).whereType<File>()) {
       if (!arquivo.path.endsWith('.dart') && !arquivo.path.endsWith('.i18n.json')) continue;

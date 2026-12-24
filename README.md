@@ -104,7 +104,8 @@ Plex, seu ou de alguém que compartilhou com você.
 | Celular Android | em uso — [`apps/app`](apps/app) (Flutter) |
 | Android TV e TV box | em uso — o mesmo código, com interface de controle remoto |
 | Navegador | em uso — [heisuca.docaio.com.br](https://heisuca.docaio.com.br) |
-| TVs Samsung e LG | em teste |
+| TV Samsung | em uso — app próprio, modelos de 2022 em diante; guia em [heisuca.docaio.com.br/tv](https://heisuca.docaio.com.br/tv) |
+| TV LG | disponível — modelos de 2022 em diante; ainda não testado em uma TV LG de verdade |
 | iPhone | planejado |
 
 ## Pedir ou relatar

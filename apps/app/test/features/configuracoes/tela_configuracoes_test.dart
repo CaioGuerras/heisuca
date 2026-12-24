@@ -20,6 +20,7 @@ import 'package:heisuca/screens/settings/playback_settings_screen.dart';
 import 'package:heisuca/screens/settings/settings_screen.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/utils/platform_detector.dart';
+import 'package:heisuca/widgets/setting_tile.dart';
 
 import '../../test_helpers/cgflix_config_harness.dart';
 
@@ -72,6 +73,7 @@ void main() {
     List<AccountPreferenceTarget> alvos = const [configAlvo],
     Widget tela = const TelaConfiguracoes(),
     Future<bool> Function(RequireWiFi)? politicaDeWiFi,
+    Size? tamanho,
   }) => montarConfiguracoes(
     tester,
     CgflixThemeVariant.heitor,
@@ -80,6 +82,7 @@ void main() {
     fonte: conta,
     alvos: alvos,
     politicaDeWiFi: politicaDeWiFi,
+    tamanho: tamanho,
   );
 
   Finder linha(String titulo) => find.byWidgetPredicate(
@@ -263,6 +266,61 @@ void main() {
     await tocar(tester, linha('Mais opções de som e legenda'));
     await tocar(tester, find.text('Preferências da conta'));
     expect(find.byType(AccountPreferencesScreen), findsOneWidget);
+  });
+
+  group('estilo da legenda de anime', () {
+    const avancado = PlaybackSettingsScreen(cgflixTechnical: true);
+    const titulo = 'Estilo da legenda de anime';
+
+    // Alta o bastante para a página inteira ser montada: o que está fora da tela não existe no teste.
+    Future<void> abrirInteira(WidgetTester tester) async {
+      await abrir(tester, tela: avancado, tamanho: const Size(412, 4000));
+      expect(find.text(t.settings.musicQualityTitle), findsOneWidget);
+    }
+
+    testWidgets('fica em "Vídeo e som avançados", e não em "Som e legenda"', (tester) async {
+      await abrir(tester, tela: const SettingsScreen(heisucaSection: HeisucaSettingsSection.subtitles));
+      expect(find.text('Preferir áudio em português'), findsOneWidget);
+      expect(find.text(titulo), findsNothing);
+      expect(find.text(t.subtitlingStyling.assOverride), findsNothing);
+
+      await abrirInteira(tester);
+      expect(find.text(titulo), findsOneWidget);
+    });
+
+    testWidgets('o padrão diz "Original", e nenhuma opção é "Não" ou "Sim"', (tester) async {
+      await abrirInteira(tester);
+      final linhaDoEstilo = find.ancestor(of: find.text(titulo), matching: find.byType(SettingValueTile));
+      expect(find.descendant(of: linhaDoEstilo, matching: find.text('Original')), findsOneWidget);
+
+      await tocar(tester, find.text(titulo));
+      expect(find.textContaining('Recomendado.'), findsOneWidget);
+      expect(find.text('Original, na minha altura'), findsOneWidget);
+      expect(find.text(t.common.no), findsNothing);
+      expect(find.text(t.common.yes), findsNothing);
+
+      await escolher(tester, 'Só o texto');
+      expect(SettingsService.instance.read(SettingsService.subAssOverride), SubAssOverride.strip);
+    });
+
+    // O app nunca manda o `sub-scale` ao mpv: sem isso, "ajustar o tamanho" não ajusta nada.
+    testWidgets('a opção que depende do mpv.conf só aparece para quem já a usa', (tester) async {
+      const doMpv = 'Original, no tamanho do mpv';
+      await abrirInteira(tester);
+      await tocar(tester, find.text(titulo));
+      expect(find.text(doMpv), findsNothing);
+
+      await SettingsService.instance.write(SettingsService.subAssOverride, SubAssOverride.scale);
+      await abrirInteira(tester);
+      await tocar(tester, find.text(titulo));
+      expect(find.text(doMpv), findsNWidgets(2));
+    });
+
+    testWidgets('na TV, nada muda de lugar', (tester) async {
+      TvDetectionService.debugSetAppleTVOverride(true);
+      await abrirInteira(tester);
+      expect(find.text(titulo), findsNothing);
+    });
   });
 
   group('cada linha leva à sua página', () {

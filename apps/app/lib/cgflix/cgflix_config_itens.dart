@@ -374,6 +374,10 @@ List<Widget> cgflixSubtitleTechTiles() => [
     subtitleBuilder: cgflixAssOverrideLabel,
     options: SubAssOverride.values.map((v) => DialogOption(value: v, title: cgflixAssOverrideLabel(v))).toList(),
   ),
+  ..._resolucaoDaLegenda(),
+];
+
+List<Widget> _resolucaoDaLegenda() => [
   if (Platform.isIOS || Platform.isAndroid)
     SettingSelectionTile<SubtitleRenderResolution>(
       pref: SettingsService.subtitleRenderResolution,
@@ -395,3 +399,32 @@ List<Widget> cgflixSubtitleTechTiles() => [
       ],
     ),
 ];
+
+/// As mesmas duas linhas no celular, com nomes que dizem o que cada opção faz. O padrão se chamava
+/// "Não" e parecia legenda desligada.
+List<Widget> cgflixLegendaDeAnimeNoCelular() => [
+  SettingSelectionTile<SubAssOverride>(
+    pref: SettingsService.subAssOverride,
+    icon: Symbols.subtitles_rounded,
+    title: 'Estilo da legenda de anime',
+    subtitleBuilder: (valor) => _estiloDeAnime(valor).$1,
+    options: [
+      for (final valor in SubAssOverride.values)
+        // O app não manda `sub-scale` ao mpv: esta só faz diferença com um mpv.conf próprio.
+        if (valor != SubAssOverride.scale || SettingsService.instance.read(SettingsService.subAssOverride) == valor)
+          DialogOption(value: valor, title: _estiloDeAnime(valor).$1, subtitle: _estiloDeAnime(valor).$2),
+    ],
+  ),
+  ..._resolucaoDaLegenda(),
+];
+
+(String, String) _estiloDeAnime(SubAssOverride valor) => switch (valor) {
+  SubAssOverride.no => ('Original', 'Recomendado. Cores, letras e letreiros como vieram no arquivo.'),
+  SubAssOverride.yes => ('Original, na minha altura', 'Só muda a posição na tela, a de Aparência da legenda.'),
+  SubAssOverride.scale => ('Original, no tamanho do mpv', 'Usa o tamanho escrito nas opções do mpv.'),
+  SubAssOverride.force => (
+    'O meu estilo',
+    'Usa a cor e o tamanho de Aparência da legenda. Os letreiros podem sair do lugar.',
+  ),
+  SubAssOverride.strip => ('Só o texto', 'Tira todo o estilo do arquivo. Os letreiros viram legenda comum.'),
+};

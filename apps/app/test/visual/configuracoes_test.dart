@@ -55,6 +55,16 @@ void main() {
     testWidgets('gestos', (t) => foto(t, 'i_gestos', tela: const PlaybackSettingsScreen()));
     testWidgets('avançado', (t) => foto(t, 'j_avancado', tela: const PlaybackSettingsScreen(cgflixTechnical: true)));
     testWidgets('som e legenda', (t) => foto(t, 'k_som', tela: secao(HeisucaSettingsSection.subtitles)));
+    testWidgets(
+      'legenda de anime',
+      (t) => foto(
+        t,
+        'k_anime',
+        tela: const PlaybackSettingsScreen(cgflixTechnical: true),
+        tamanho: const Size(412, 2700),
+        tocarEm: 'Estilo da legenda de anime',
+      ),
+    );
     testWidgets('baixar', (t) => foto(t, 'l_baixar', tela: secao(HeisucaSettingsSection.downloads)));
     testWidgets('diagnóstico', (t) => foto(t, 'm_diagnostico', tela: secao(HeisucaSettingsSection.diagnostics)));
     testWidgets('servidores', (t) => foto(t, 'n_servidores', tela: secao(HeisucaSettingsSection.sources)));

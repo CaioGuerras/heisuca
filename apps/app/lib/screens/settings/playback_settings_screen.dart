@@ -152,6 +152,9 @@ class PlaybackSettingsScreen extends StatelessWidget {
                 ],
               ),
 
+              // Na TV e no computador, estas linhas ficam em Avançado › Legendas (técnico).
+              if (cgflixNoCelular(context)) SettingsGroup(title: 'Legenda', children: cgflixLegendaDeAnimeNoCelular()),
+
               SettingsGroup(
                 title: t.settings.quality,
                 children: [

@@ -782,6 +782,7 @@
   },
   "userStatus": {},
   "messages": {
+    "serverMessage": "Message from the server",
     "markedAsWatched": "Marked as watched",
     "markedAsUnwatched": "Marked as unwatched",
     "markedAsWatchedOffline": "Marked as watched (will sync when online)",

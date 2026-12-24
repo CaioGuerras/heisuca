@@ -924,6 +924,7 @@ class _Translations$messages$pt extends Translations$messages$en {
 	final TranslationsPt _root; // ignore: unused_field
 
 	// Translations
+	@override String get serverMessage => 'Mensagem do servidor';
 	@override String get markedAsWatched => 'Marcado como assistido';
 	@override String get markedAsUnwatched => 'Marcado como não assistido';
 	@override String get markedAsWatchedOffline => 'Marcado como assistido (será atualizado quando voltar a internet)';
@@ -3752,6 +3753,7 @@ extension on TranslationsPt {
 			'videoControls.osdSubtitlesOff' => 'Legendas: desligadas',
 			'videoControls.osdSubtitles' => ({required Object track}) => 'Legendas: ${track}',
 			'videoControls.osdAudio' => ({required Object track}) => 'Áudio: ${track}',
+			'messages.serverMessage' => 'Mensagem do servidor',
 			'messages.markedAsWatched' => 'Marcado como assistido',
 			'messages.markedAsUnwatched' => 'Marcado como não assistido',
 			'messages.markedAsWatchedOffline' => 'Marcado como assistido (será atualizado quando voltar a internet)',
@@ -4041,9 +4043,9 @@ extension on TranslationsPt {
 			'errors.unableToLoad' => ({required Object context}) => 'Não deu para carregar ${context}. Tente de novo.',
 			'errors.noClientAvailable' => 'Nenhum servidor conectado',
 			'errors.pleaseEnterToken' => 'Digite o código de acesso (token)',
-			'errors.invalidToken' => 'Código de acesso (token) inválido',
 			_ => null,
 		} ?? switch (path) {
+			'errors.invalidToken' => 'Código de acesso (token) inválido',
 			'errors.failedToVerifyToken' => ({required Object error}) => 'Não deu para conferir o código de acesso: ${error}',
 			'errors.failedToSwitchProfile' => ({required Object displayName}) => 'Não deu para trocar para ${displayName}',
 			'errors.failedToDeleteProfile' => ({required Object displayName}) => 'Não deu para excluir ${displayName}',
@@ -4555,9 +4557,9 @@ extension on TranslationsPt {
 			'downloads.allEpisodesAlreadyDownloaded' => 'Todos os episódios já foram baixados',
 			'downloads.resumeDownload' => 'Continuar baixando',
 			'downloads.cancelledDownload' => 'Download cancelado',
-			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (atualizando ${status})',
 			_ => null,
 		} ?? switch (path) {
+			'downloads.syncingFile' => ({required Object file, required Object status}) => '${file} (atualizando ${status})',
 			'downloads.downloadedFileClickToComplete' => ({required Object file}) => '${file} baixado — toque para concluir',
 			'downloads.partialDownloadClickToComplete' => 'Baixado em parte — toque para concluir',
 			'downloads.deleting' => 'Apagando...',

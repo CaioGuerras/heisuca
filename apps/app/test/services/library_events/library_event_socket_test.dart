@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/media/ids.dart';
 import 'package:heisuca/media/library_change_event.dart';
 import 'package:heisuca/media/media_browser_dialect.dart';
+import 'package:heisuca/services/comandos_do_servidor.dart';
 import 'package:heisuca/services/library_events/library_event_socket.dart';
 import 'package:heisuca/services/library_events/media_browser_library_event_socket.dart';
 import 'package:heisuca/services/library_events/plex_library_event_socket.dart';
@@ -143,6 +144,8 @@ void main() {
     _NotificationServer server, {
     MediaBrowserDialect dialect = MediaBrowserDialect.jellyfin,
     Future<void> Function()? registerCapabilities,
+    Future<void> Function()? declararControle,
+    void Function(ComandoDoServidor comando)? aoReceberComando,
   }) => track(
     MediaBrowserLibraryEventSocket(
       serverId: ServerId('mb_1'),
@@ -151,6 +154,8 @@ void main() {
       accessToken: 'access-1',
       deviceId: 'device-1',
       registerCapabilities: registerCapabilities,
+      declararControle: declararControle,
+      aoReceberComando: aoReceberComando,
       debounce: const Duration(milliseconds: 100),
       retryBaseDelay: const Duration(milliseconds: 50),
     ),
@@ -590,6 +595,65 @@ void main() {
       channel.start();
       await server.nextConnection();
       expect(registrations, 2, reason: 'first attempt failed, retry connected');
+    });
+
+    test('declara o controle antes de cada conexão', () async {
+      final server = await startServer();
+      final conexoesNaHora = <int>[];
+      final channel = mediaBrowserSocket(
+        server,
+        declararControle: () async => conexoesNaHora.add(server.sockets.length),
+        aoReceberComando: (_) {},
+      );
+      channel.start();
+      final primeira = await server.nextConnection();
+      expect(conexoesNaHora, [0], reason: 'declarou antes de abrir o canal');
+
+      await primeira.close();
+      await _waitFor(() => conexoesNaHora.length >= 2);
+    });
+
+    test('servidor que recusa a declaração não perde o canal de novidades', () async {
+      final server = await startServer();
+      final channel = mediaBrowserSocket(
+        server,
+        declararControle: () async => throw Exception('recusado'),
+        aoReceberComando: (_) {},
+      );
+      final eventos = <LibraryChangeEvent>[];
+      final assinatura = channel.events.listen(eventos.add);
+      addTearDown(assinatura.cancel);
+      channel.start();
+      server.send(await server.nextConnection(), _libraryChangedFrame);
+      await _waitFor(() => eventos.isNotEmpty);
+      expect(server.requestUris, hasLength(1), reason: 'conectou de primeira');
+    });
+
+    test('mensagem e parar chegam na ordem; o resto é ignorado', () async {
+      final server = await startServer();
+      final comandos = <ComandoDoServidor>[];
+      final channel = mediaBrowserSocket(server, aoReceberComando: comandos.add);
+      channel.start();
+      final socket = await server.nextConnection();
+      server.send(socket, {
+        'MessageType': 'Playstate',
+        'Data': {'Command': 'Pause'},
+      });
+      server.send(socket, {
+        'MessageType': 'GeneralCommand',
+        'Data': {
+          'Name': 'DisplayMessage',
+          'Arguments': {'Header': 'Aviso', 'Text': 'O servidor reinicia às 22h.', 'TimeoutMs': '5000'},
+        },
+      });
+      server.send(socket, {
+        'MessageType': 'Playstate',
+        'Data': {'Command': 'Stop'},
+      });
+      await _waitFor(() => comandos.length >= 2);
+      expect(comandos, hasLength(2));
+      expect(comandos.first, isA<MensagemDoServidor>().having((m) => m.serverId, 'servidor', 'mb_1'));
+      expect(comandos.last, isA<PararReproducao>().having((c) => c.serverId, 'servidor', 'mb_1'));
     });
   });
 }

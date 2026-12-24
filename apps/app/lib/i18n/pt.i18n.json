@@ -782,6 +782,7 @@
   },
   "userStatus": {},
   "messages": {
+    "serverMessage": "Mensagem do servidor",
     "markedAsWatched": "Marcado como assistido",
     "markedAsUnwatched": "Marcado como não assistido",
     "markedAsWatchedOffline": "Marcado como assistido (será atualizado quando voltar a internet)",

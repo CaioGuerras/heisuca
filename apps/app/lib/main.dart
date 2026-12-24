@@ -38,6 +38,8 @@ import 'screens/profile/pin_entry_dialog.dart';
 import 'screens/profile/profile_switch_screen.dart';
 import 'services/storage_service.dart';
 import 'services/assistive_technology_service.dart';
+import 'services/atender_comando_do_servidor.dart';
+import 'services/comandos_do_servidor.dart';
 import 'services/device_performance.dart';
 import 'services/video_decode_capabilities.dart';
 import 'services/macos_window_service.dart';
@@ -1034,6 +1036,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   late final OfflineWatchSyncService _offlineWatchSyncService;
   late final AppLifecycleListener _appLifecycleListener;
   StreamSubscription<WatchStateEvent>? _watchStateSubscription;
+  StreamSubscription<ComandoDoServidor>? _comandosDoServidor;
 
   /// WiFi-reconnect sync trigger, listening on [OfflineModeProvider] — the
   /// app's single connectivity subscription lives there.
@@ -1070,6 +1073,9 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     _serverManager = MultiServerManager();
     _aggregationService = DataAggregationService(_serverManager);
     _libraryEventService = LibraryEventService(_serverManager);
+    _comandosDoServidor = ComandosDoServidorNotifier().stream.listen(
+      (comando) => unawaited(atenderComandoDoServidor(comando, videoAberto: VideoPlayerScreenState.activeGlobalKey)),
+    );
     _appDatabase = widget.appDatabase;
 
     PlexApiCache.initialize(_appDatabase);
@@ -1128,6 +1134,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
     _syncDebounce?.cancel();
     await _watchStateSubscription?.cancel();
+    await _comandosDoServidor?.cancel();
     _removeConnectivitySyncListener();
     _memoryCheckTimer?.cancel();
 
@@ -1146,6 +1153,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   void dispose() {
     _syncDebounce?.cancel();
     _watchStateSubscription?.cancel();
+    _comandosDoServidor?.cancel();
     _removeConnectivitySyncListener();
     _memoryCheckTimer?.cancel();
     _appLifecycleListener.dispose();

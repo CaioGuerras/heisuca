@@ -164,7 +164,7 @@ const cgflixSumiScheme = ColorScheme(
   inversePrimary: TemaSumi.temaCorFundo,
 );
 
-// O player usa somente os neutros do Sumi, sem seu acento dourado.
+// O player usa somente os neutros do Sumi, sem seu acento.
 const cgflixPlayerScheme = ColorScheme(
   brightness: Brightness.dark,
   primary: TemaSumi.temaCorTexto,

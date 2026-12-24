@@ -258,7 +258,7 @@ ThemeData _heitor(ThemeData branded, {ColorScheme s = cgflixHeitorScheme, Cgflix
       activeTrackColor: s.primary,
       thumbColor: s.primary,
       inactiveTrackColor: s.onSurface.withValues(alpha: 0.12),
-      // Halo do foco no controle remoto: 12 % (padrão) some com acento claro e quente (dourado 15/11).
+      // Halo do foco no controle remoto: 12 % (padrão) some com acento claro.
       overlayColor: s.primary.withValues(alpha: 0.24),
     ),
     switchTheme: cgflixSwitchTheme(s), // refino 2b: com o check no polegar (M3)

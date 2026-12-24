@@ -36,8 +36,8 @@ Campos de cada tema: `temaCorFundo`, `temaCorSuperficie`, `temaCorSuperficie2`, 
 | Borda | `3E3B44` | `D1CDC5` | `343330` | `D1CDC5` | `3E3B44` | `D1CDC5` | `3E3B44` |
 | Texto | `EAE8EE` | `1A201C` | `DBD9D5` | `1A201C` | `EAE8EE` | `1A201C` | `EAE8EE` |
 | Texto 2 | `ABA7B2` | `545E57` | `96938E` | `545E57` | `ABA7B2` | `545E57` | `ABA7B2` |
-| Primária = acento | `DCB875` | `276C4F` | `DCB875` | `BC364E` | `EE939B` | `0E6A9B` | `7FC4EC` |
-| Acento suave | `392B11` | `D3EEDF` | `392B11` | `FFDFE0` | `50282B` | `D1EBFB` | `18394B` |
+| Primária = acento | `B8ADDE` | `276C4F` | `B8ADDE` | `BC364E` | `EE939B` | `0E6A9B` | `7FC4EC` |
+| Acento suave | `2D2A38` | `D3EEDF` | `2D2A38` | `FFDFE0` | `50282B` | `D1EBFB` | `18394B` |
 | Botão (fundo) | `EAE8EE` | `1A201C` | `DBD9D5` | `1A201C` | `EAE8EE` | `1A201C` | `EAE8EE` |
 | Botão (texto) | `0F0D13` | `F8F6EF` | `000000` | `FEF3F2` | `0F0D13` | `F0F7FC` | `0F0D13` |
 | Foco | `F1EFF5` | `1A201C` | `E0DEDA` | `1A201C` | `F1EFF5` | `1A201C` | `F1EFF5` |

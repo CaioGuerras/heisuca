@@ -3,7 +3,8 @@
 
 Usa o servidor falso (servidor_falso.py): nenhuma conta, nenhum segredo. Para cada jeito de sair, conta nos eventos do
 Android as telas criadas e destruídas e os processos iniciados, e fotografa a volta.
-`--exigir`: falha se sair com o app vivo (Início, voltar duas vezes, troca de ícone) criar a tela de novo.
+`--exigir`: falha se sair com o app vivo (Início, voltar duas vezes, troca de tema) criar a tela de novo, ou se o ícone
+não acompanhar o tema nem com o app fechado.
 """
 import json
 import re
@@ -19,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / '.bancada/abertura'
 APK = ROOT / 'build/app/outputs/flutter-apk/app-debug.apk'
 PREFERENCIAS = f'/data/data/{APP_ID}/files/datastore/FlutterSharedPreferences.preferences_pb'
-TELA = 'app.heisuca.MainActivity'
+# Aberta pelo ícone, a tela aparece nos eventos com o nome do ícone (activity-alias), não como MainActivity.
+TELA = r'app\.heisuca\.(?:MainActivity|Icone\w+)'
 VOLTAR, CASA = '4', '3'
 # Nestes, o app continua vivo: a tela que estava aberta tem de ser a mesma na volta.
 SEM_RECRIAR = ('inicio', 'voltar-duas-vezes', 'troca-de-icone', 'troca-de-icone-e-voltar')
@@ -29,9 +31,9 @@ def contar(eventos):
     """Telas criadas/destruídas e processos iniciados do app no texto de `logcat -b events`."""
     def vezes(marca, alvo):
         return sum(1 for linha in eventos.splitlines()
-                   if re.search(rf'\b{marca}\s*:', linha) and re.search(rf'[\[,]{re.escape(alvo)}[,\]]', linha))
+                   if re.search(rf'\b{marca}\s*:', linha) and re.search(rf'[\[,]{alvo}[,\]]', linha))
     return {'telas_criadas': vezes('wm_on_create_called', TELA), 'telas_destruidas': vezes('wm_on_destroy_called', TELA),
-            'processos_iniciados': vezes('am_proc_start', APP_ID)}
+            'processos_iniciados': vezes('am_proc_start', re.escape(APP_ID))}
 
 
 def preferencia_texto(chave, valor):
@@ -47,6 +49,22 @@ def reprovados(medidas):
     """Jeitos de sair em que o app vivo teve a tela recriada ou não voltou ao Início."""
     return [m['caso'] for m in medidas
             if m['caso'] in SEM_RECRIAR and (m['telas_criadas'] or m['processos_iniciados'] or not m['voltou_ao_inicio'])]
+
+
+def falhas(medidas, icone_antes, icone_fechado):
+    """Tudo o que reprova: tela recriada, contador cego ou ícone que nunca chega a trocar."""
+    lista = reprovados(medidas)
+    # Processo novo sempre cria tela: se o contador não a vê, os zeros dos outros casos não provam nada.
+    if any(m['caso'] == 'processo-encerrado' and not m['telas_criadas'] for m in medidas):
+        lista.append('contador-nao-viu-a-tela-do-processo-novo')
+    if icone_antes == icone_fechado:
+        lista.append('icone-nao-trocou-com-o-app-fechado')
+    return lista
+
+
+def trabalhos_marcados(dump_do_agendador):
+    """Números dos trabalhos do WorkManager deste app no `dumpsys jobscheduler`."""
+    return re.findall(rf'^\s*JOB \S*u\d+a\d+/(\d+):.*\b{re.escape(APP_ID)}/androidx\.work', dump_do_agendador, re.M)
 
 
 def tecla(codigo):
@@ -106,6 +124,25 @@ def icone_ativo():
     return sorted(set(re.findall(r'app\.heisuca\.(Icone\w+)', saida)))
 
 
+def sair_e_encerrar():
+    tecla(CASA)
+    time.sleep(3)
+    adb('shell', 'am', 'kill', APP_ID)
+
+
+def adiantar_trabalhos():
+    """Roda já o que o app deixou marcado para depois (a troca do ícone espera 30 min)."""
+    dump = texto('shell', 'dumpsys', 'jobscheduler', APP_ID, tempo=60)
+    (OUT / 'agendador.txt').write_text(dump)
+    numeros = trabalhos_marcados(dump)
+    print(f'Trabalhos marcados: {len(numeros)}', flush=True)
+    for numero in numeros:
+        # Do Android 14 em diante o WorkManager marca com nome próprio (-n); antes dele, sem nome.
+        for nome in (('-n', 'androidx.work.systemjobscheduler'), ()):
+            print(texto('shell', 'cmd', 'jobscheduler', 'run', '-f', *nome, APP_ID, numero).strip(), flush=True)
+    time.sleep(8)
+
+
 def main(argumentos):
     OUT.mkdir(parents=True, exist_ok=True)
     relatorio = {'estado': 'vermelho', 'medidas': []}
@@ -129,16 +166,21 @@ def main(argumentos):
         adb('shell', 'cmd', 'uimode', 'night', 'no', check=True)
         time.sleep(4)
         medidas.append(medir('troca-de-icone', lambda: tecla(CASA)))
-        relatorio['icone_depois'] = icone_ativo()
+        relatorio['icone_ao_sair'] = icone_ativo()
         adb('shell', 'cmd', 'uimode', 'night', 'yes', check=True)
         time.sleep(4)
         medidas.append(medir('troca-de-icone-e-voltar', voltar_duas_vezes))
-        medidas.append(medir('processo-encerrado', lambda: (tecla(CASA), time.sleep(3), adb('shell', 'am', 'kill', APP_ID))))
-        falhas = reprovados(medidas)
-        if relatorio['icone_antes'] == relatorio['icone_depois']:
-            relatorio['aviso'] = 'O ícone não trocou: o caso "troca-de-icone" não mediu a troca.'
-        relatorio['recriou_com_o_app_vivo'] = falhas
-        relatorio['estado'] = 'vermelho' if falhas else 'verde'
+        medidas.append(medir('processo-encerrado', sair_e_encerrar))
+        adb('shell', 'cmd', 'uimode', 'night', 'no', check=True)
+        time.sleep(4)
+
+        def sair_e_trocar_fechado():
+            sair_e_encerrar()
+            adiantar_trabalhos()
+            relatorio['icone_com_app_fechado'] = icone_ativo()
+        medidas.append(medir('troca-com-app-fechado', sair_e_trocar_fechado))
+        relatorio['falhas'] = falhas(medidas, relatorio['icone_antes'], relatorio['icone_com_app_fechado'])
+        relatorio['estado'] = 'vermelho' if relatorio['falhas'] else 'verde'
     except Exception as erro:
         relatorio['erro'] = f'{type(erro).__name__}: {erro}'
         (OUT / 'falha.png').write_bytes(adb('exec-out', 'screencap', '-p').stdout)

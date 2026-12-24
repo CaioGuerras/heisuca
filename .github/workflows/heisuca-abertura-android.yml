@@ -10,7 +10,7 @@ on:
       - "apps/app/scripts/bancada/abertura.py"
       - "apps/app/scripts/bancada/servidor_falso.py"
       - "apps/app/lib/services/app_exit_service.dart"
-      - "apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIconChannel.kt"
+      - "apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIcon*.kt"
   workflow_dispatch:
 
 permissions:
@@ -30,7 +30,8 @@ jobs:
       matrix:
         versao: [antes, depois]
     env:
-      # Último commit em que "voltar" duas vezes no Início encerrava o app: prova que a medida enxerga o defeito.
+      # Último commit em que "voltar" duas vezes no Início encerrava o app e a troca de ícone derrubava a tela: prova que
+      # a medida enxerga os dois defeitos.
       COMMIT_ANTES: 6a9a1636
     defaults:
       run:
@@ -45,7 +46,10 @@ jobs:
         working-directory: .
         run: |
           git checkout "$COMMIT_ANTES" -- apps/app/lib/screens/main_screen.dart apps/app/lib/services/app_exit_service.dart \
-            apps/app/android/app/src/main/kotlin/app/heisuca/MainActivity.kt
+            apps/app/android/app/src/main/kotlin/app/heisuca/MainActivity.kt \
+            apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIconChannel.kt
+          # Nasceu depois e usa o canal novo.
+          rm -f apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIconWorker.kt
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

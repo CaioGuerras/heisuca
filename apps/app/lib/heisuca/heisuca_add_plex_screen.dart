@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../connection/connection_registry.dart';
 import '../connection/plex_account_setup.dart';
+import '../exceptions/media_server_exceptions.dart';
 import '../navigation/profile_session_screen.dart';
 import '../profiles/active_profile_binder.dart';
 import '../profiles/active_profile_provider.dart';
@@ -16,25 +17,96 @@ import '../providers/account_preferences_controller.dart';
 import '../screens/auth/plex_pin_auth_flow.dart';
 import '../screens/auth_screen.dart';
 import '../screens/profile/profile_switch_screen.dart';
+import '../services/plex_auth_service.dart';
 import '../services/settings_service.dart';
 import '../services/storage_service.dart';
 import '../utils/app_logger.dart';
+import '../utils/error_message_utils.dart';
 import '../utils/navigation_transitions.dart';
+import '../utils/platform_detector.dart';
 import 'heisuca_theme.dart';
+
+typedef CadastrarContaPlex =
+    Future<PlexAccountRegistration> Function({
+      required String token,
+      required ConnectionRegistry connections,
+      required ProfileConnectionRegistry profileConnections,
+      required StorageService storage,
+      required PlexHomeService plexHome,
+    });
 
 /// Tela de conexão com servidores Plex via PIN / QR Code do Heisuca.
 class HeisucaAddPlexScreen extends StatefulWidget {
-  const HeisucaAddPlexScreen({super.key, this.onLoginSuccess});
+  const HeisucaAddPlexScreen({
+    super.key,
+    this.onLoginSuccess,
+    this.cadastrar = registerPlexAccountFromToken,
+    this.criarServico,
+  });
 
   final VoidCallback? onLoginSuccess;
+
+  /// Troca do login autorizado pela conta com seus servidores. Os testes põem outra.
+  final CadastrarContaPlex cadastrar;
+
+  /// Serviço do PIN. Os testes põem outro.
+  final Future<PlexAuthService> Function()? criarServico;
 
   @override
   State<HeisucaAddPlexScreen> createState() => _HeisucaAddPlexScreenState();
 }
 
 class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
+  /// Na volta do navegador o Android pode levar alguns segundos para achar o
+  /// plex.tv de novo.
+  static const _esperasDaRede = [Duration(seconds: 1), Duration(seconds: 2), Duration(seconds: 4)];
+
   bool _isLoading = false;
   String? _errorMessage;
+
+  /// Login já autorizado que ainda não virou conta: tentar de novo não pede outro.
+  String? _loginAutorizado;
+
+  /// Repete só a falha de conexão, que volta na hora. O tempo esgotado já fez a
+  /// pessoa esperar, então fica para o botão. A TV mantém a tentativa única.
+  Future<PlexAccountRegistration> _comNovaTentativa(Future<PlexAccountRegistration> Function() cadastrar) async {
+    final esperas = PlatformDetector.isTV() ? const <Duration>[] : _esperasDaRede;
+    for (final espera in esperas) {
+      try {
+        return await cadastrar();
+      } on MediaServerHttpException catch (e) {
+        if (e.type != MediaServerHttpErrorType.connectionError) rethrow;
+        appLogger.w('Plex fora de alcance na volta do login; nova tentativa em ${espera.inSeconds} s');
+        await Future<void>.delayed(espera);
+        if (!mounted) rethrow;
+      }
+    }
+    return cadastrar();
+  }
+
+  static bool _loginRecusado(Object erro) =>
+      erro is MediaServerAuthException ||
+      (erro is MediaServerHttpException && (erro.statusCode == 401 || erro.statusCode == 403));
+
+  void _mostrarFalha(Object erro, String token) {
+    final String mensagem;
+    String? autorizado;
+    if (PlatformDetector.isTV()) {
+      mensagem = 'Falha ao conectar com o Plex: ${erro.toString().replaceAll('Exception:', '').trim()}';
+    } else if (_loginRecusado(erro)) {
+      mensagem = 'O Plex recusou este login. Entre outra vez.';
+    } else {
+      mensagem =
+          'Seu login foi aceito, mas a conexão com o Plex falhou: ${localizedErrorReason(erro)}. '
+          'Confira a internet e tente de novo.';
+      autorizado = token;
+    }
+    setState(() {
+      _isLoading = false;
+      _errorMessage = mensagem;
+      _loginAutorizado = autorizado;
+    });
+  }
 
   Future<void> _handleTokenReceived(String token) async {
     if (_isLoading) return;
@@ -42,6 +114,7 @@ class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
     setState(() {
       _isLoading = true;
       _errorMessage = null;
+      _loginAutorizado = null;
     });
 
     try {
@@ -50,12 +123,14 @@ class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
       final plexHome = context.read<PlexHomeService>();
       final storage = await StorageService.getInstance();
 
-      final registration = await registerPlexAccountFromToken(
-        token: token,
-        connections: connRegistry,
-        profileConnections: pcRegistry,
-        storage: storage,
-        plexHome: plexHome,
+      final registration = await _comNovaTentativa(
+        () => widget.cadastrar(
+          token: token,
+          connections: connRegistry,
+          profileConnections: pcRegistry,
+          storage: storage,
+          plexHome: plexHome,
+        ),
       );
 
       final connection = registration.connection;
@@ -120,12 +195,45 @@ class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
     } catch (e, st) {
       appLogger.e('Erro ao autenticar conta Plex', error: e, stackTrace: st);
       if (!mounted) return;
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Falha ao conectar com o Plex: ${e.toString().replaceAll('Exception:', '').trim()}';
-      });
+      _mostrarFalha(e, token);
       unawaited(HapticFeedback.vibrate());
     }
+  }
+
+  Widget _botao({required String texto, required IconData icone, required bool cheio, required VoidCallback? aoTocar}) {
+    final cores = context.cgflix;
+    final tv = PlatformDetector.isTV();
+    final icon = Icon(icone, size: 20.0);
+    final label = Text(
+      texto,
+      style: const TextStyle(fontFamily: HeisucaTheme.fonteTexto, fontSize: 15.0, fontWeight: FontWeight.w600),
+    );
+    final forma = RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0));
+    return SizedBox(
+      height: 50.0,
+      child: cheio
+          ? ElevatedButton.icon(
+              onPressed: aoTocar,
+              icon: icon,
+              label: label,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: tv ? cores.accent : cores.action,
+                foregroundColor: tv ? Colors.white : cores.onAction,
+                elevation: 0,
+                shape: forma,
+              ),
+            )
+          : OutlinedButton.icon(
+              onPressed: aoTocar,
+              icon: icon,
+              label: label,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: cores.text,
+                side: BorderSide(color: cores.divider, width: 1.2),
+                shape: forma,
+              ),
+            ),
+    );
   }
 
   @override
@@ -222,51 +330,24 @@ class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
                       PlexPinAuthFlow(
                         onTokenReceived: _handleTokenReceived,
                         autoStartQrOnTV: false,
+                        serviceFactory: widget.criarServico,
                         initialButtonsBuilder: (ctx, startBrowser, startQr, busy) {
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              SizedBox(
-                                height: 50.0,
-                                child: ElevatedButton.icon(
-                                  onPressed: busy ? null : startBrowser,
-                                  icon: const Icon(Icons.open_in_browser_rounded, size: 20.0),
-                                  label: const Text(
-                                    'Entrar pelo Navegador',
-                                    style: TextStyle(
-                                      fontFamily: HeisucaTheme.fonteTexto,
-                                      fontSize: 15.0,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: context.cgflix.accent,
-                                    foregroundColor: Colors.white,
-                                    elevation: 0,
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
-                                  ),
-                                ),
+                              // Com o login já aceito, o destaque é do "Tentar de novo".
+                              _botao(
+                                texto: 'Entrar pelo Navegador',
+                                icone: Icons.open_in_browser_rounded,
+                                cheio: _loginAutorizado == null,
+                                aoTocar: busy ? null : startBrowser,
                               ),
                               const SizedBox(height: 12.0),
-                              SizedBox(
-                                height: 50.0,
-                                child: OutlinedButton.icon(
-                                  onPressed: busy ? null : startQr,
-                                  icon: const Icon(Icons.qr_code_rounded, size: 20.0),
-                                  label: const Text(
-                                    'Exibir Código QR',
-                                    style: TextStyle(
-                                      fontFamily: HeisucaTheme.fonteTexto,
-                                      fontSize: 15.0,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: context.cgflix.text,
-                                    side: BorderSide(color: context.cgflix.divider, width: 1.2),
-                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
-                                  ),
-                                ),
+                              _botao(
+                                texto: 'Exibir Código QR',
+                                icone: Icons.qr_code_rounded,
+                                cheio: false,
+                                aoTocar: busy ? null : startQr,
                               ),
                             ],
                           );
@@ -297,6 +378,18 @@ class _HeisucaAddPlexScreenState extends State<HeisucaAddPlexScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                    ],
+                    if (_loginAutorizado case final login?) ...[
+                      const SizedBox(height: 12.0),
+                      SizedBox(
+                        width: double.infinity,
+                        child: _botao(
+                          texto: 'Tentar de novo',
+                          icone: Icons.refresh_rounded,
+                          cheio: true,
+                          aoTocar: () => unawaited(_handleTokenReceived(login)),
                         ),
                       ),
                     ],

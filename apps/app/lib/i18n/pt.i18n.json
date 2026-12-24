@@ -1793,6 +1793,7 @@
     "errorHttpStatus": "Não deu para baixar (erro ${status})",
     "errorPostProcessing": "Não deu para finalizar o arquivo baixado: ${reason}",
     "reasonFileNotSaved": "não deu para salvar o arquivo neste aparelho",
+    "reasonNoSecureAddress": "este servidor só respondeu sem conexão segura (https)",
     "reasonCannotResume": "não deu para continuar de onde parou",
     "reasonDeviceStorageFull": "o aparelho está sem espaço",
     "notificationDownloading": "Baixando...",

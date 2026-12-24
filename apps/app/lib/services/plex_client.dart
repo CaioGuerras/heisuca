@@ -67,6 +67,7 @@ import '../utils/future_extensions.dart';
 import '../utils/media_server_timeouts.dart';
 import '../utils/active_client_scope.dart';
 import '../utils/log_redaction_manager.dart';
+import '../utils/platform_detector.dart';
 import '../utils/plex_cache_parser.dart';
 import '../utils/plex_library_section_utils.dart';
 import '../utils/plex_url_helper.dart';
@@ -5017,9 +5018,36 @@ class PlexClient
       }
     }
     return DownloadResolution(
-      videoUrl: playbackData.videoUrl,
+      videoUrl: await _enderecoParaBaixar(playbackData.videoUrl),
       mediaSourceId: playbackData.mediaInfo?.mediaSourceId,
       externalSubtitles: subtitles,
+    );
+  }
+
+  /// No celular quem baixa é a pilha HTTP do Android, que só aceita https
+  /// (`network_security_config.xml`). O Plex da rede de casa costuma ficar em
+  /// `http://ip:32400`; a navegação segue nele, e o vídeo sai pelo primeiro
+  /// endereço https que se identifique como este mesmo servidor.
+  Future<String?> _enderecoParaBaixar(String? videoUrl) async {
+    if (videoUrl == null || defaultTargetPlatform != TargetPlatform.android || PlatformDetector.isTV()) return videoUrl;
+    final original = Uri.tryParse(videoUrl);
+    if (original == null || !original.isScheme('http')) return videoUrl;
+    if (const {'localhost', '127.0.0.1'}.contains(original.host)) return videoUrl;
+
+    for (final endereco in _http.endpoints) {
+      final candidato = Uri.tryParse(endereco);
+      if (candidato == null || !candidato.isScheme('https')) continue;
+      try {
+        if (!await _validateFailoverCandidate(endereco, null)) continue;
+      } catch (e) {
+        appLogger.d('Plex: endereço https sem resposta para o download', error: e);
+        continue;
+      }
+      return original.replace(scheme: 'https', host: candidato.host, port: candidato.port).toString();
+    }
+    throw MediaServerUrlException(
+      'Plex download needs an https endpoint and none answered',
+      display: t.downloads.reasonNoSecureAddress,
     );
   }
 

@@ -1800,6 +1800,7 @@ class _Translations$downloads$pt extends Translations$downloads$en {
 	@override String errorHttpStatus({required Object status}) => 'Não deu para baixar (erro ${status})';
 	@override String errorPostProcessing({required Object reason}) => 'Não deu para finalizar o arquivo baixado: ${reason}';
 	@override String get reasonFileNotSaved => 'não deu para salvar o arquivo neste aparelho';
+	@override String get reasonNoSecureAddress => 'este servidor só respondeu sem conexão segura (https)';
 	@override String get reasonCannotResume => 'não deu para continuar de onde parou';
 	@override String get reasonDeviceStorageFull => 'o aparelho está sem espaço';
 	@override String get notificationDownloading => 'Baixando...';
@@ -4648,6 +4649,7 @@ extension on TranslationsPt {
 			'downloads.errorHttpStatus' => ({required Object status}) => 'Não deu para baixar (erro ${status})',
 			'downloads.errorPostProcessing' => ({required Object reason}) => 'Não deu para finalizar o arquivo baixado: ${reason}',
 			'downloads.reasonFileNotSaved' => 'não deu para salvar o arquivo neste aparelho',
+			'downloads.reasonNoSecureAddress' => 'este servidor só respondeu sem conexão segura (https)',
 			'downloads.reasonCannotResume' => 'não deu para continuar de onde parou',
 			'downloads.reasonDeviceStorageFull' => 'o aparelho está sem espaço',
 			'downloads.notificationDownloading' => 'Baixando...',

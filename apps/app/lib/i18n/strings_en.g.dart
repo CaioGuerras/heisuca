@@ -4446,6 +4446,9 @@ class Translations$downloads$en {
 	/// en: 'the file could not be saved on this device'
 	String get reasonFileNotSaved => 'the file could not be saved on this device';
 
+	/// en: 'this server only answered without a secure connection (https)'
+	String get reasonNoSecureAddress => 'this server only answered without a secure connection (https)';
+
 	/// en: 'the partial download could not be resumed'
 	String get reasonCannotResume => 'the partial download could not be resumed';
 
@@ -8755,6 +8758,7 @@ extension on Translations {
 			'downloads.errorHttpStatus' => ({required Object status}) => 'Download failed (HTTP ${status})',
 			'downloads.errorPostProcessing' => ({required Object reason}) => 'Post-processing failed: ${reason}',
 			'downloads.reasonFileNotSaved' => 'the file could not be saved on this device',
+			'downloads.reasonNoSecureAddress' => 'this server only answered without a secure connection (https)',
 			'downloads.reasonCannotResume' => 'the partial download could not be resumed',
 			'downloads.reasonDeviceStorageFull' => 'this device is out of storage',
 			'downloads.notificationDownloading' => 'Downloading...',

@@ -41,7 +41,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
           echo "Espaco apos a limpeza:"
           df -h /
 
@@ -231,7 +232,9 @@ jobs:
       - name: Liberar espaco em disco na VM
         working-directory: /
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
           df -h /
 
       - name: Setup Java 21

@@ -59,23 +59,33 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertEqual([0, 200], offsets)
 
     def test_trabalhos_simultaneos_nunca_pegam_o_mesmo_filme(self):
-        def escolhidos(bons):
+        # Cada trabalho filtra do seu jeito e o histórico muda no meio: a lista de um nunca é igual à do outro.
+        filtros = {'bancada': {}, 'tv': {}, 'desastrado': {'min_ticks': 0, 'apenas_intacto': False}}
+        self.assertEqual(set(VEZES), set(filtros))
+        vistos = {job: set() for job in filtros}
+
+        def escolher(job, filmes):
             class Videos(ServidorFalso):
                 def request(self, method, path, body=None, query=None):
                     if path.endswith('/Items'):
-                        lista = [{'Id': f'bom-{i}', 'RunTimeTicks': (900 - i) * 10_000_000, 'UserData': PRISTINO,
-                                  'MediaStreams': [{'Type': 'Video', 'Codec': 'h264'}]} for i in range(bons)]
-                        return {'Items': lista + [{'Id': f'hevc-{i}', 'RunTimeTicks': 9000 * 10_000_000,
-                                                   'UserData': PRISTINO, 'MediaStreams': [
-                                                       {'Type': 'Video', 'Codec': 'hevc'}]} for i in range(2)]}
-                    return {'Id': path.rsplit('/', 1)[-1], 'UserData': PRISTINO}
-            vistos = []
-            for job in ('bancada', 'desastrado', 'tv'):
-                with mock.patch.dict('os.environ', {'GITHUB_JOB': job}):
-                    vistos.append(Videos().escolher_video()['Id'])
-            return vistos
-        self.assertEqual(['bom-0', 'bom-1', 'bom-2'], escolhidos(3))
-        self.assertEqual(['bom-0', 'hevc-0', 'hevc-1'], escolhidos(1))
+                        return {'Items': deepcopy(filmes)}
+                    return next(f for f in filmes if f['Id'] == path.rsplit('/', 1)[-1])
+            with mock.patch.dict('os.environ', {'GITHUB_JOB': job}):
+                return Videos().escolher_video(**filtros[job])['Id']
+
+        filmes = [{'Id': f'{i:032x}', 'RunTimeTicks': (60 if i % 4 == 0 else 900 + i) * 10_000_000,
+                   'UserData': deepcopy(PRISTINO),
+                   'MediaStreams': [{'Type': 'Video', 'Codec': 'h264' if i % 3 else 'hevc'}]} for i in range(60)]
+        for em_uso in range(12):  # quantos filmes já estavam tocando quando o trabalho leu a lista
+            agora = deepcopy(filmes)
+            for filme in agora[len(agora) - em_uso:]:
+                filme['UserData']['PlayCount'] = 1
+            for job in filtros:
+                vistos[job].add(escolher(job, agora))
+        for a, b in (('bancada', 'desastrado'), ('bancada', 'tv'), ('desastrado', 'tv')):
+            self.assertEqual(set(), vistos[a] & vistos[b], f'{a} e {b} pegaram o mesmo filme')
+        # Conta com um filme só: melhor dividir do que parar a bancada.
+        self.assertEqual(1, len({escolher(job, [dict(filmes[1], UserData=PRISTINO)]) for job in filtros}))
 
     def test_todo_trabalho_que_usa_a_conta_do_ci_tem_a_sua_vez(self):
         fluxos = Path(__file__).resolve().parents[4] / '.github/workflows'
@@ -90,7 +100,7 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertEqual(jobs, set(VEZES))
         self.assertEqual(len(VEZES), len(set(VEZES)))
 
-    def test_o_desastrado_escolhe_na_mesma_lista_de_filmes_da_bancada(self):
+    def test_o_desastrado_pede_filme_mesmo_com_historico(self):
         self.assertIn("escolher_video(min_ticks=0, tipos='Movie', apenas_intacto=False)",
                       (Path(__file__).parent / 'caos.py').read_text())
 

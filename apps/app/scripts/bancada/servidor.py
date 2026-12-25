@@ -7,6 +7,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 
 
 class BancadaIndisponivel(Exception):
@@ -32,14 +33,15 @@ def exigir_segredos(base, conta, senha):
 CAMPOS = ('Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate', 'IsFavorite', 'Likes', 'Rating', 'Key')
 
 
-# Trabalhos do CI que usam a conta ao mesmo tempo. A posição de cada um é a do filme que ele pega na lista.
-# Os dois perfis da TV rodam um depois do outro (max-parallel: 1) e dividem a mesma vez.
+# Trabalhos do CI que usam a conta ao mesmo tempo. Cada filme é de um só deles, pelo Id: a lista muda com o filtro e
+# com o histórico, então a posição nela não separa ninguém. Os dois perfis da TV rodam um depois do outro
+# (max-parallel: 1). Limite: o mesmo trabalho em dois ramos ao mesmo tempo ainda pode dividir um filme.
 VEZES = ('bancada', 'desastrado', 'tv')
 
 
-def vez_do_job():
+def de_outro_trabalho(item_id):
     job = os.environ.get('GITHUB_JOB')
-    return VEZES.index(job) if job in VEZES else 0
+    return job in VEZES and zlib.crc32(item_id.encode()) % len(VEZES) != VEZES.index(job)
 
 
 def estado(data):
@@ -150,10 +152,9 @@ class Servidor:
                     streams = row['MediaSources'][0].get('MediaStreams', [])
                 avc = any(stream.get('Type') == 'Video' and stream.get('Codec', '').lower() in ('h264', 'avc')
                           for stream in streams)
-                candidatos.append((not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
-            candidatos.sort(key=lambda choice: choice[:4])
-            vez = vez_do_job()
-            for *_, row in candidatos[vez:] + candidatos[:vez]:
+                candidatos.append((de_outro_trabalho(row['Id']), not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
+            candidatos.sort(key=lambda choice: choice[:5])
+            for *_, row in candidatos:
                 video = self.item(row['Id'])
                 if not apenas_intacto or intacto(video.get('UserData', {})):
                     return video

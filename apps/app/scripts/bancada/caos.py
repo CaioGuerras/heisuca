@@ -187,7 +187,7 @@ def e05_rede_no_video(ctx):
         sid = info.get('Id')
         if not sid:
             raise EtapaAmbiente('System/Info/Public: sem identificador do servidor')
-        # Filme, como a bancada do celular: na mesma lista, a vez de cada trabalho separa os dois (servidor.py, VEZES).
+        # Filme, como a bancada do celular. Quem separa os dois é o Id de cada filme (servidor.py, VEZES).
         # Conta sem filme: escolher_video repete a busca sem o tipo.
         video = passo('escolher_video',
                       lambda: cli.escolher_video(min_ticks=0, tipos='Movie', apenas_intacto=False))

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/design/componentes/botao.dart';
 import 'package:heisuca/design/cor_poster/cor_poster_cache.dart';
@@ -334,6 +335,31 @@ void main() {
       expect(tester.takeException(), isNull, reason: tema.nome);
     }
   });
+
+  for (final letra in [1.0, 1.15, 1.3, 1.5, 1.8, 2.0]) {
+    testWidgets('sem a imagem do logo, letra em ${(letra * 100).round()}%: as duas linhas do nome aparecem inteiras', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(411, 914);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = letra;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      const nome = 'Uma viagem para lembrar';
+      final pagina = PaginaDoTitulo(chave: 'v', titulo: nome, logo: (context, tamanho, semLogo) => semLogo);
+      await tester.pumpWidget(naTela(TelaTitulo(pagina: pagina, cores: CorPosterCache())));
+      await tester.pumpAndSettle();
+
+      final texto = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byType(CabecaDoTitulo), matching: find.text(nome)),
+      );
+      expect(
+        texto.size.height,
+        greaterThanOrEqualTo(texto.getMaxIntrinsicHeight(texto.size.width)),
+        reason: 'a caixa corta a segunda linha',
+      );
+    });
+  }
 
   group('barra do topo', () {
     const alto = SizedBox(height: 1600);

@@ -95,7 +95,11 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
        _coordinator = PlaybackCoordinator.instance,
        _queue = MusicQueueController(random: queueRandom),
        _volumePersistenceWriter = volumePersistenceWriter ?? _writePersistedVolume {
-    _coordinator.registerMusicSession(stopAndDispose: _stopForVideoClaim, emUso: () => currentTrack != null);
+    _coordinator.registerMusicSession(
+      stopAndDispose: _stopForVideoClaim,
+      emUso: () => currentTrack != null,
+      servidor: () => currentTrack?.serverId,
+    );
     // tvOS has no background-audio session in v1, so it pauses on
     // backgrounding. A car keeps observing the lifecycle only as the fallback
     // authority for vehicles that cannot report UX restrictions; where the
@@ -1051,8 +1055,6 @@ class MusicPlaybackServiceImpl extends MusicPlaybackService with WidgetsBindingO
       );
       _syncControlsAvailability();
     }
-
-
   }
 
   /// Stop tracking and fire the final `stopped` report for the current

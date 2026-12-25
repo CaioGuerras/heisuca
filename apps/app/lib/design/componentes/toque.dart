@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../utils/platform_detector.dart';
 import '../forma.dart';
 import '../movimento.dart';
 import '../tema.dart';
@@ -130,7 +131,11 @@ class _ToqueState extends State<Toque> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final tema = TemaHeisuca.de(context);
     final reduzido = _reduzido;
-    final opacidade = !widget.ativo ? Toque.opacidadeInativo : (reduzido && _apertado ? Toque.opacidadeApertado : 1.0);
+    // A aba ou pílula escolhida não tem ação de toque, mas não está indisponível: fica com a tinta cheia.
+    // A TV e o computador mantêm o desenho deles.
+    final escolhido = widget.selecionado == true && !PlatformDetector.isTvOrDesktopOS();
+    final apagado = !widget.ativo && !escolhido;
+    final opacidade = apagado ? Toque.opacidadeInativo : (reduzido && _apertado ? Toque.opacidadeApertado : 1.0);
 
     Widget filho = AnimatedOpacity(
       opacity: opacidade,

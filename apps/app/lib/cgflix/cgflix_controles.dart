@@ -18,6 +18,7 @@ import '../utils/snackbar_helper.dart';
 import '../widgets/app_icon.dart';
 import '../widgets/settings_builder.dart';
 import 'cgflix_config_itens.dart';
+import 'cgflix_configuracoes.dart';
 
 Future<void> _write<T>(BuildContext context, Pref<T> pref, T value, FutureOr<void> Function(T)? after) async {
   final failure = await const SettingsMutationService().write(context, pref, value);
@@ -61,33 +62,40 @@ class _CgflixSliderSettingState extends State<CgflixSliderSetting> {
       builder: (context, stored, _) {
         final value = (_dragging ?? stored).clamp(widget.min, widget.max);
         final label = widget.subtitleBuilder(value);
+        final noCelular = cgflixAjustesNoCelular(context);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             ExcludeSemantics(
               child: ListTile(
-                leading: AppIcon(widget.icon),
+                leading: noCelular ? null : AppIcon(widget.icon),
                 title: Text(widget.title),
                 subtitle: Text(label),
                 minTileHeight: 56,
               ),
             ),
             Padding(
-              // Alinhado com o texto (16 de margem + 24 do ícone + 16 de espaço).
-              padding: const EdgeInsetsDirectional.only(start: 40, end: 4),
-              child: Slider(
-                value: value.toDouble(),
-                min: widget.min.toDouble(),
-                max: widget.max.toDouble(),
-                divisions: widget.max - widget.min,
-                label: label,
-                semanticFormatterCallback: (v) => '${widget.title}: ${widget.subtitleBuilder(v.round())}',
-                onChanged: (v) => setState(() => _dragging = v.round()),
-                onChangeEnd: (v) async {
-                  final picked = v.round();
-                  await _write(context, widget.pref, picked, widget.onAfterWrite);
-                  if (mounted) setState(() => _dragging = null);
-                },
+              // Alinhado com o texto (16 de margem + 24 do ícone + 16 de espaço; sem ícone no celular).
+              padding: EdgeInsetsDirectional.only(start: noCelular ? 0 : 40, end: noCelular ? 0 : 4),
+              child: SliderTheme(
+                // Dezenas de pontinhos viram ruído na largura do celular.
+                data: noCelular
+                    ? SliderTheme.of(context).copyWith(tickMarkShape: SliderTickMarkShape.noTickMark)
+                    : SliderTheme.of(context),
+                child: Slider(
+                  value: value.toDouble(),
+                  min: widget.min.toDouble(),
+                  max: widget.max.toDouble(),
+                  divisions: widget.max - widget.min,
+                  label: label,
+                  semanticFormatterCallback: (v) => '${widget.title}: ${widget.subtitleBuilder(v.round())}',
+                  onChanged: (v) => setState(() => _dragging = v.round()),
+                  onChangeEnd: (v) async {
+                    final picked = v.round();
+                    await _write(context, widget.pref, picked, widget.onAfterWrite);
+                    if (mounted) setState(() => _dragging = null);
+                  },
+                ),
               ),
             ),
           ],

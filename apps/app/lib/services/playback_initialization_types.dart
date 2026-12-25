@@ -7,6 +7,7 @@ import '../media/media_version.dart';
 import '../models/audio_quality_preset.dart';
 import '../models/transcode_quality_preset.dart';
 import '../mpv/mpv.dart';
+import '../utils/platform_detector.dart';
 import 'subtitle_preference.dart';
 
 /// Inputs for [MediaServerClient.getPlaybackInitialization]. Most fields
@@ -225,6 +226,10 @@ class PlaybackException implements Exception {
   String toString() => message;
 }
 
+/// O servidor recusou este título (403). A TV e o computador mantêm o texto deles.
+String textoDeReproducaoRecusada() =>
+    PlatformDetector.isTvOrDesktopOS() ? t.messages.playbackNotAllowedBody : t.messages.playbackNotAllowedBodyMobile;
+
 /// Maps a transport-level failure raised while initializing playback onto a
 /// display-safe [PlaybackException].
 ///
@@ -232,7 +237,7 @@ class PlaybackException implements Exception {
 /// [MediaServerException] hierarchy, so both clients classify identically.
 PlaybackException classifyPlaybackFailure(Object error) {
   if (error is MediaServerHttpException && error.statusCode == 403) {
-    return PlaybackException(t.messages.playbackNotAllowedBody, reason: PlaybackFailureReason.playbackNotAllowed);
+    return PlaybackException(textoDeReproducaoRecusada(), reason: PlaybackFailureReason.playbackNotAllowed);
   }
   if (error is MediaServerAuthException || error is MediaServerHttpException && error.statusCode == 401) {
     return PlaybackException(

@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import '../../media/media_browser_dialect.dart';
+import '../../utils/app_logger.dart';
+import '../comandos_do_servidor.dart';
 import 'library_event_socket.dart';
 
 /// MediaBrowser (Jellyfin/Emby) session socket:
@@ -34,6 +36,8 @@ class MediaBrowserLibraryEventSocket extends LibraryEventSocket {
     required this.accessToken,
     required this.deviceId,
     this.registerCapabilities,
+    this.declararControle,
+    this.aoReceberComando,
     super.channelFactory,
     super.debounce = const Duration(seconds: 2),
     super.retryBaseDelay,
@@ -51,6 +55,14 @@ class MediaBrowserLibraryEventSocket extends LibraryEventSocket {
   /// `POST /Sessions/Capabilities/Full`).
   final Future<void> Function()? registerCapabilities;
 
+  /// Conta ao servidor, antes de cada conexão, que este aparelho atende
+  /// mensagem e parar. Melhor esforço: recusado, o canal segue valendo para as
+  /// novidades da biblioteca.
+  final Future<void> Function()? declararControle;
+
+  /// Recebe as mensagens e os pedidos de parar. Nulo ignora os dois.
+  final void Function(ComandoDoServidor comando)? aoReceberComando;
+
   Timer? _keepAliveTimer;
 
   @override
@@ -64,6 +76,13 @@ class MediaBrowserLibraryEventSocket extends LibraryEventSocket {
 
   @override
   Future<void> prepareConnection() async {
+    if (declararControle case final declarar?) {
+      try {
+        await declarar();
+      } catch (e, st) {
+        appLogger.w('Servidor não aceitou a declaração de controle', error: e, stackTrace: st);
+      }
+    }
     if (!dialect.requiresSessionCapabilitiesForLibraryEvents) return;
     // Without this Emby accepts the socket but never routes LibraryChanged
     // to it. A failure fails the attempt into the normal retry path.
@@ -79,6 +98,11 @@ class MediaBrowserLibraryEventSocket extends LibraryEventSocket {
         _startKeepAlive(message['Data']);
       case 'LibraryChanged':
         _handleLibraryChanged(message['Data']);
+      case 'GeneralCommand' || 'Playstate':
+        final atender = aoReceberComando;
+        if (atender == null) break;
+        final comando = lerComandoDoServidor(serverId, message);
+        if (comando != null) atender(comando);
       default:
         // KeepAlive acks, RefreshProgress, UserDataChanged (future watch-state
         // sync seam), session traffic — not library content.

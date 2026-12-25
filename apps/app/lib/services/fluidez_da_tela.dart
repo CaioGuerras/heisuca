@@ -34,6 +34,13 @@ class FluidezDaTela {
     SchedulerBinding.instance.addTimingsCallback(_aoMedir);
   }
 
+  /// Para de ouvir. O que já foi contado continua aqui.
+  void desligar() {
+    if (!_ligada) return;
+    _ligada = false;
+    SchedulerBinding.instance.removeTimingsCallback(_aoMedir);
+  }
+
   void _aoMedir(List<FrameTiming> tempos) {
     final hz = PlatformDispatcher.instance.implicitView?.display.refreshRate ?? 0;
     for (final t in tempos) {

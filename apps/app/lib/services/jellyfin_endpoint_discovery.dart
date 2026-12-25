@@ -112,9 +112,13 @@ class JellyfinEndpointUserInputCandidates {
 class JellyfinEndpointDiscovery {
   static const int defaultPort = 8096;
 
-  JellyfinEndpointDiscovery({this.dialect = MediaBrowserDialect.jellyfin, this._testHttpClientFactory});
+  JellyfinEndpointDiscovery({this.dialect = MediaBrowserDialect.jellyfin, this.produto, this._testHttpClientFactory});
 
   final MediaBrowserDialect dialect;
+
+  /// Nome dito nas mensagens de erro quando ainda não se sabe qual é o servidor ("Jellyfin ou Emby").
+  final String? produto;
+  String get _produto => produto ?? dialect.productName;
   final http.Client Function()? _testHttpClientFactory;
 
   MediaServerHttpClient _buildHttpClient({required String baseUrl}) {
@@ -154,8 +158,8 @@ class JellyfinEndpointDiscovery {
       final name = data['ServerName'] ?? data['LocalAddress'];
       if (id is! String || name is! String) {
         throw MediaServerUrlException(
-          'Server response missing Id/ServerName — not a ${dialect.productName} server?',
-          display: t.addServer.responseMissingIdentity(product: dialect.productName),
+          'Server response missing Id/ServerName — not a $_produto server?',
+          display: t.addServer.responseMissingIdentity(product: _produto),
         );
       }
       return (
@@ -205,8 +209,8 @@ class JellyfinEndpointDiscovery {
     final urls = normalizeBaseUrls(baseUrls);
     if (urls.isEmpty) {
       throw MediaServerUrlException(
-        'Enter at least one ${dialect.productName} server URL',
-        display: t.addServer.enterAtLeastOneUrl(product: dialect.productName),
+        'Enter at least one $_produto server URL',
+        display: t.addServer.enterAtLeastOneUrl(product: _produto),
       );
     }
 
@@ -231,11 +235,12 @@ class JellyfinEndpointDiscovery {
     EndpointRaceSelection<JellyfinEndpointCandidate, JellyfinEndpointProbeResult>? bestSelection;
     // A corrida de 2 s escolhe entre vários endereços (rede local × remota). Com um endereço só não há o que
     // escolher: 2 s para DNS + TCP + TLS derrubava o login em rede lenta (bancada: "connect timed out" em 2,5 s).
-    final probeTimeout =
-        candidates.length == 1 ? MediaServerTimeouts.jellyfinProbe : MediaServerTimeouts.connectionRace;
+    final probeTimeout = candidates.length == 1
+        ? MediaServerTimeouts.jellyfinProbe
+        : MediaServerTimeouts.connectionRace;
 
     await for (final selection in raceEndpointCandidates<JellyfinEndpointCandidate, JellyfinEndpointProbeResult>(
-      label: '${dialect.productName} server URL',
+      label: '$_produto server URL',
       candidates: candidates,
       preferredUrl: preferred,
       urlOf: (candidate) => candidate.url,
@@ -252,10 +257,8 @@ class JellyfinEndpointDiscovery {
         phaseOneIdentityProbes.add(identityProbe);
         return identityProbe;
       },
-      measure: (candidate) async => recordIdentity(
-        candidate,
-        await _probeWithAverageLatency(candidate.url, attempts: 2, timeout: probeTimeout),
-      ),
+      measure: (candidate) async =>
+          recordIdentity(candidate, await _probeWithAverageLatency(candidate.url, attempts: 2, timeout: probeTimeout)),
       isSuccess: (result) => result.success,
       selectBestCandidate: (results) => _selectLowestLatencyCandidate(results),
       raceTimeout: probeTimeout,
@@ -276,8 +279,8 @@ class JellyfinEndpointDiscovery {
     final selected = bestSelection ?? firstSelection;
     if (selected == null || selected.result.serverInfo == null) {
       throw MediaServerUrlException(
-        'No reachable ${dialect.productName} server found',
-        display: t.addServer.noReachableServer(product: dialect.productName),
+        'No reachable $_produto server found',
+        display: t.addServer.noReachableServer(product: _produto),
       );
     }
 
@@ -303,8 +306,8 @@ class JellyfinEndpointDiscovery {
     final selectedInfo = selectedResult.serverInfo;
     if (selectedInfo == null) {
       throw MediaServerUrlException(
-        'No reachable ${dialect.productName} server found',
-        display: t.addServer.noReachableServer(product: dialect.productName),
+        'No reachable $_produto server found',
+        display: t.addServer.noReachableServer(product: _produto),
       );
     }
 
@@ -320,8 +323,8 @@ class JellyfinEndpointDiscovery {
           final info = candidate == null ? null : groupResults[candidate]?.serverInfo;
           if (info != null && info.machineId != expected) {
             throw MediaServerUrlException(
-              'The URLs point to different ${dialect.productName} servers',
-              display: t.addServer.urlsPointToDifferentServers(product: dialect.productName),
+              'The URLs point to different $_produto servers',
+              display: t.addServer.urlsPointToDifferentServers(product: _produto),
             );
           }
         }
@@ -332,8 +335,8 @@ class JellyfinEndpointDiscovery {
         final info = entry.value.serverInfo;
         if (info != null && info.machineId != expected) {
           throw MediaServerUrlException(
-            'The URLs point to different ${dialect.productName} servers',
-            display: t.addServer.urlsPointToDifferentServers(product: dialect.productName),
+            'The URLs point to different $_produto servers',
+            display: t.addServer.urlsPointToDifferentServers(product: _produto),
           );
         }
       }
@@ -341,8 +344,8 @@ class JellyfinEndpointDiscovery {
 
     if (selectedInfo.machineId != expected) {
       throw MediaServerUrlException(
-        'The URL does not match this ${dialect.productName} server',
-        display: t.addServer.urlDoesNotMatchServer(product: dialect.productName),
+        'The URL does not match this $_produto server',
+        display: t.addServer.urlDoesNotMatchServer(product: _produto),
       );
     }
 
@@ -475,8 +478,8 @@ class JellyfinEndpointDiscovery {
     }
     if (requestedBaseUri.host.toLowerCase() != effectiveUri.host.toLowerCase()) {
       throw MediaServerUrlException(
-        'Server redirected to a different host. Enter the final ${dialect.productName} URL directly',
-        display: t.addServer.redirectDifferentHost(product: dialect.productName),
+        'Server redirected to a different host. Enter the final $_produto URL directly',
+        display: t.addServer.redirectDifferentHost(product: _produto),
       );
     }
     if (requestedBaseUri.scheme.toLowerCase() == 'https' && effectiveScheme != 'https') {
@@ -489,8 +492,8 @@ class JellyfinEndpointDiscovery {
     const publicInfoPath = '/System/Info/Public';
     if (!effectiveUri.path.endsWith(publicInfoPath)) {
       throw MediaServerUrlException(
-        'Server redirected to an unsupported URL. Enter the final ${dialect.productName} URL directly',
-        display: t.addServer.redirectUnsupportedEnterFinal(product: dialect.productName),
+        'Server redirected to an unsupported URL. Enter the final $_produto URL directly',
+        display: t.addServer.redirectUnsupportedEnterFinal(product: _produto),
       );
     }
     final basePath = effectiveUri.path.substring(0, effectiveUri.path.length - publicInfoPath.length);

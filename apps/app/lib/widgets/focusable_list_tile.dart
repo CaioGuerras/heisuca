@@ -1,9 +1,16 @@
 import 'package:flutter/material.dart';
 import '../focus/focusable_tile_mixin.dart';
 import '../cgflix/cgflix_configuracoes.dart';
+import '../design/componentes/grupo_de_linhas.dart';
 import '../heisuca/tv/heisuca_tv_painel.dart';
 import '../utils/platform_detector.dart';
+import 'app_icon.dart';
 import 'clickable_cursor.dart';
+
+/// Nas Configurações do celular a linha começa pelo nome. Fica só o desenho que diz alguma coisa: a foto da
+/// pessoa, a marca do servidor, o ícone que tem cor de estado.
+Widget? _semEnfeite(BuildContext context, Widget? lado) =>
+    lado is AppIcon && lado.color == null && cgflixAjustesNoCelular(context) ? null : lado;
 
 /// A ListTile that accepts a FocusNode for keyboard/controller navigation.
 ///
@@ -80,7 +87,7 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
       child: ListTile(
         title: widget.title,
         subtitle: widget.subtitle,
-        leading: widget.leading,
+        leading: _semEnfeite(context, widget.leading),
         trailing: widget.trailing,
         onTap: widget.onTap,
         onLongPress: widget.onLongPress,
@@ -89,9 +96,11 @@ class _FocusableListTileState extends State<FocusableListTile> with FocusableTil
         selected: widget.selected,
         contentPadding: widget.contentPadding,
         visualDensity: automotive ? VisualDensity.standard : widget.visualDensity,
-        minTileHeight: CgflixSettingsLook.of(context)
-            ? 56
-            : (automotive ? null : 48), // CGFLIX: 48 dp de toque; 56 no M3
+        minTileHeight: switch (null) {
+          _ when cgflixAjustesNoCelular(context) => GrupoDeLinhas.alturaDaLinha,
+          _ when CgflixSettingsLook.of(context) => 56, // CGFLIX: 48 dp de toque; 56 no M3
+          _ => automotive ? null : 48,
+        },
         focusNode: effectiveFocusNode,
         autofocus: widget.autofocus,
         horizontalTitleGap: widget.horizontalTitleGap,
@@ -205,7 +214,7 @@ class _FocusableSwitchListTileState extends State<FocusableSwitchListTile>
       child: SwitchListTile(
         title: widget.title,
         subtitle: widget.subtitle,
-        secondary: widget.secondary,
+        secondary: _semEnfeite(context, widget.secondary),
         value: widget.value,
         onChanged: widget.onChanged,
         dense: automotive ? false : widget.dense,

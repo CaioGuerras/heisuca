@@ -8,6 +8,7 @@ import '../../media/media_backend.dart';
 import '../../media/media_browser_dialect.dart';
 import '../../widgets/backend_badge.dart';
 import '../../profiles/profile.dart';
+import '../../utils/platform_detector.dart';
 import '../profile/borrow_connection_screen.dart';
 import 'add_jellyfin_screen.dart';
 import 'add_plex_account_screen.dart';
@@ -27,8 +28,23 @@ class AddConnectionScreen extends StatelessWidget {
 
   const AddConnectionScreen({super.key, this.targetProfile});
 
+  Future<void> _abrir(BuildContext context, WidgetBuilder tela) async {
+    final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: tela));
+    if (added == true && context.mounted) Navigator.of(context).pop(true);
+  }
+
   @override
   Widget build(BuildContext context) {
+    // No celular não se escolhe a marca do servidor antes: a pessoa diz onde ele está e o app descobre qual é.
+    if (PlatformDetector.isMobile(context)) {
+      return AddJellyfinScreen.celular(
+        targetProfile: targetProfile,
+        aoUsarPlex: () => _abrir(context, (_) => AddPlexAccountScreen(targetProfile: targetProfile)),
+        aoUsarOutroPerfil: targetProfile == null
+            ? null
+            : () => _abrir(context, (_) => BorrowConnectionScreen(targetProfile: targetProfile!)),
+      );
+    }
     final scoped = targetProfile != null;
     const jellyfinDialect = MediaBrowserDialect.jellyfin;
     const embyDialect = MediaBrowserDialect.emby;
@@ -114,10 +130,7 @@ class AddConnectionScreen extends StatelessWidget {
                     leading: option.backend == null
                         ? Icon(Icons.people_alt_outlined, color: context.cgflix.accent)
                         : BackendBadge(backend: option.backend!, size: 26, color: backendBrandColor(option.backend!)),
-                    onTap: () async {
-                      final added = await Navigator.push<bool>(context, MaterialPageRoute(builder: option.builder));
-                      if (added == true && context.mounted) Navigator.of(context).pop(true);
-                    },
+                    onTap: () => _abrir(context, option.builder),
                   ),
               ],
             ),

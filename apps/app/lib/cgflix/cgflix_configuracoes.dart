@@ -11,9 +11,16 @@
 // Os arquivos do Heisuca só ganham ganchos curtos: `SettingsGroup`, `SettingsSectionHeader`, as
 // linhas (`FocusableListTile`, `_SettingRow`), o `AppIcon` e a barra de título perguntam
 // [CgflixSettingsLook.of] e desenham no padrão M3 quando estão dentro de [CgflixSettingsScope].
+//
+// No celular ([cgflixAjustesNoCelular]) os mesmos ganchos desenham a linguagem da V2: linhas agrupadas
+// em uma superfície ([GrupoDeLinhas]), topo com o botão redondo de voltar e a chave lilás. TV e
+// computador continuam no padrão acima.
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../design/componentes/grupo_de_linhas.dart';
+import '../design/tipo.dart';
+import '../features/tema_da_v2.dart';
 import '../utils/platform_detector.dart';
 import 'cgflix_palette.dart';
 
@@ -149,16 +156,40 @@ class CgflixSettingsScope extends StatelessWidget {
   Widget build(BuildContext context) {
     if (CgflixSettingsLook.of(context)) return child;
     return Theme(
-      data: cgflixSettingsTheme(Theme.of(context)),
+      data: cgflixNoCelular(context) ? _temaDoCelular(context) : cgflixSettingsTheme(Theme.of(context)),
       child: CgflixSettingsLook(child: child),
+    );
+  }
+
+  static ThemeData _temaDoCelular(BuildContext context) {
+    final tema = temaDaPaleta(context.cgflix);
+    final base = cgflixSettingsTheme(temaDaV2(Theme.of(context), tema));
+    // Folga igual em cima e embaixo da letra, como nas linhas do celular: sem isso o texto desce da seta.
+    final texto = Tipo.texto(tema).copyWith(leadingDistribution: TextLeadingDistribution.even);
+    return base.copyWith(
+      switchTheme: temaDaChave(tema),
+      // Sem `textColor`: ele pinta o título e o detalhe da mesma cor, e o detalhe tem de ficar mais apagado.
+      listTileTheme: ListTileThemeData(
+        dense: false,
+        contentPadding: base.listTileTheme.contentPadding,
+        minVerticalPadding: base.listTileTheme.minVerticalPadding,
+        minLeadingWidth: base.listTileTheme.minLeadingWidth,
+        horizontalTitleGap: base.listTileTheme.horizontalTitleGap,
+        iconColor: base.listTileTheme.iconColor,
+        titleTextStyle: texto,
+        subtitleTextStyle: Tipo.pequeno(tema).copyWith(fontSize: 13),
+        leadingAndTrailingTextStyle: texto.copyWith(color: tema.texto2),
+      ),
     );
   }
 }
 
-/// Barra de título grande do M3 (recolhe ao rolar) nas Configurações do celular. TV e computador
-/// ficam com a barra do upstream (o foco do controle remoto e os botões da janela dependem dela).
-bool cgflixUsesLargeAppBar(BuildContext context) =>
-    CgflixSettingsLook.of(context) && PlatformDetector.isMobile(context) && !PlatformDetector.isDesktopOS();
+/// Celular de verdade: nem TV, nem janela de computador.
+bool cgflixNoCelular(BuildContext context) => PlatformDetector.isMobile(context) && !PlatformDetector.isDesktopOS();
+
+/// Dentro das Configurações do celular. TV e computador ficam com as peças de antes: o foco do
+/// controle remoto e os botões da janela dependem delas.
+bool cgflixAjustesNoCelular(BuildContext context) => CgflixSettingsLook.of(context) && cgflixNoCelular(context);
 
 /// Cabeçalho de seção: `titleSmall` na cor `primary`, 16 dp de margem, lido como cabeçalho.
 /// Os grupos se separam pelo espaço acima do cabeçalho (como nas Configurações do Android).
@@ -169,6 +200,7 @@ class CgflixSettingsHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (cgflixAjustesNoCelular(context)) return TituloDoGrupo(title);
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
@@ -197,6 +229,7 @@ class CgflixFlatGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (cgflixAjustesNoCelular(context)) return GrupoDeLinhas(titulo: title, linhas: children);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

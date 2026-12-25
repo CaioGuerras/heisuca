@@ -16,8 +16,11 @@ import '../../media/media_item_types.dart';
 import '../../models/download_models.dart';
 import '../../profiles/active_profile_provider.dart';
 import '../../providers/download_provider.dart';
+import '../../providers/multi_server_provider.dart';
+import '../../services/espaco_livre.dart';
 import '../../services/settings_service.dart';
 import '../casca/casca.dart';
+import '../inicio/modelo.dart' show FazArte;
 import '../tema_da_v2.dart';
 import 'modelo.dart';
 import 'tela_baixados.dart';
@@ -45,12 +48,36 @@ List<String> baixasParaApagar(
   ];
 }
 
+/// Os baixados abertos por cima da tela principal, pelo menu do topo sem conexão.
+class PaginaDosBaixados extends StatelessWidget {
+  const PaginaDosBaixados({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    void voltar() => unawaited(Navigator.of(context).maybePop());
+    // Aqui não há Scaffold acima nem a barra flutuante embaixo.
+    return Material(
+      type: MaterialType.transparency,
+      child: LigacaoDosBaixados(aoVoltar: voltar, aoExplorar: voltar, folgaInferior: Forma.espaco6),
+    );
+  }
+}
+
 /// Ponte com o downloader existente. A preferência é da série e do perfil ativo.
 class LigacaoDosBaixados extends StatefulWidget {
-  const LigacaoDosBaixados({super.key, required this.aoExplorar, this.perfil, this.folgaInferior = Casca.reserva});
+  const LigacaoDosBaixados({
+    super.key,
+    required this.aoExplorar,
+    this.perfil,
+    this.aoVoltar,
+    this.folgaInferior = Casca.reserva,
+    this.medirEspaco = espacoLivreParaBaixar,
+  });
   final VoidCallback aoExplorar;
   final Widget? perfil;
+  final VoidCallback? aoVoltar;
   final double folgaInferior;
+  final Future<int?> Function() medirEspaco;
   @override
   State<LigacaoDosBaixados> createState() => _LigacaoDosBaixadosState();
 }
@@ -63,6 +90,9 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
   bool _ocupado = false;
   String? _aviso;
   int _geracao = 0;
+  int? _livres;
+  int _baixasMedidas = -1;
+  final _desdeAMedida = Stopwatch();
 
   @override
   void didChangeDependencies() {
@@ -102,11 +132,24 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
     _mudou();
   }
 
+  /// O progresso avisa várias vezes por segundo: mede de novo só quando entra ou sai um item, ou a cada 5 s.
+  Future<void> _medirEspaco() async {
+    final baixas = _provider!.downloads.length;
+    if (baixas == _baixasMedidas && _desdeAMedida.elapsed < const Duration(seconds: 5)) return;
+    _baixasMedidas = baixas;
+    _desdeAMedida
+      ..reset()
+      ..start();
+    final livres = await widget.medirEspaco();
+    if (mounted && livres != _livres) setState(() => _livres = livres);
+  }
+
   void _mudou() {
     // O provider também notifica durante a composição da árvore de perfis.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() {});
+      unawaited(_medirEspaco());
       if (!_ocupado && _preferencias != null) unawaited(_limparRegras());
     });
     WidgetsBinding.instance.ensureVisualUpdate();
@@ -288,10 +331,14 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
     final primeiro = provider.getMetadata(baixas.first.key);
     final poster = provider.getMetadata(chave) ?? primeiro;
     final serie = primeiro?.isEpisode == true;
-    final thumb = poster == null ? null : cgflixPosterPath(poster);
-    final local = primeiro?.serverId == null
-        ? null
-        : provider.getArtworkLocalPath(ServerId(primeiro!.serverId!), thumb);
+    final temporadas = {for (final b in baixas) ?provider.getMetadata(b.key)?.parentIndex};
+    // A imagem larga primeiro; o pôster só entra quando ela não veio com o download.
+    final arte = _arteLocal(primeiro?.serverId, [
+      poster?.artPath,
+      primeiro?.grandparentArtPath,
+      primeiro?.artPath,
+      if (poster != null) cgflixPosterPath(poster),
+    ]);
     return GrupoBaixado(
       chave: chave,
       titulo:
@@ -301,15 +348,7 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
           'Título baixado',
       serie: serie,
       hash: heisucaArtworkHash(poster),
-      arte: local == null
-          ? null
-          : (_, tamanho) => Image.file(
-              File(local),
-              width: tamanho.width,
-              height: tamanho.height,
-              fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const SizedBox.shrink(),
-            ),
+      arte: arte,
       bytes: baixas.fold(0, (soma, b) => soma + b.value.downloadedBytes),
       manter: _manter(chave),
       aoApagarVistos: _acao(() => _apagar(chave)),
@@ -319,11 +358,41 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
               if (!mounted || geracao != _geracao) return;
               unawaited(_salvar(chave, n));
             },
-      itens: [for (final baixa in baixas) _item(baixa)],
+      itens: [for (final baixa in baixas) _item(baixa, serie: serie, comTemporada: temporadas.length > 1)],
     );
   }
 
-  ItemBaixado _item(MapEntry<String, DownloadProgress> baixa) {
+  /// Imagens guardadas junto com o download, da preferida para a reserva: a que faltar no disco cede a vez.
+  FazArte? _arteLocal(String? servidor, List<String?> caminhos) {
+    if (servidor == null) return null;
+    final locais = {
+      for (final caminho in caminhos)
+        if (caminho != null && caminho.isNotEmpty) ?_provider!.getArtworkLocalPath(ServerId(servidor), caminho),
+    }.toList();
+    if (locais.isEmpty) return null;
+    Widget imagem(BuildContext context, Size tamanho, int i) => i >= locais.length
+        ? const SizedBox.shrink()
+        : Image.file(
+            File(locais[i]),
+            width: tamanho.width,
+            height: tamanho.height,
+            fit: BoxFit.cover,
+            cacheWidth: (tamanho.width * MediaQuery.devicePixelRatioOf(context)).round(),
+            errorBuilder: (context, _, _) => imagem(context, tamanho, i + 1),
+          );
+    return (context, tamanho) => imagem(context, tamanho, 0);
+  }
+
+  /// Com o servidor no ar, o player segue a fila de episódios dele. Fora do ar,
+  /// abre só com o arquivo do aparelho: sem rede, o Plex nem registra cliente.
+  Future<void> _assistir(MediaItem item) {
+    final servidor = serverIdOrNull(item.serverId);
+    final servidores = Provider.of<MultiServerProvider?>(context, listen: false)?.serverManager;
+    final noAr = servidor != null && (servidores?.isClientOnline(servidor) ?? false);
+    return cgflixPlay(context, item, isOffline: !noAr);
+  }
+
+  ItemBaixado _item(MapEntry<String, DownloadProgress> baixa, {required bool serie, required bool comTemporada}) {
     final item = _provider!.getMetadata(baixa.key);
     final estado = switch (baixa.value.status) {
       DownloadStatus.downloading => EstadoDaBaixa.baixando,
@@ -336,6 +405,13 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
     return ItemBaixado(
       chave: baixa.key,
       titulo: item?.title ?? 'Título baixado',
+      numero: !serie || item?.index == null
+          ? null
+          : comTemporada && item!.parentIndex != null
+          ? cgflixEpisodeLabel(item)
+          : '${item!.index}',
+      visto: item?.isWatched ?? false,
+      arte: serie ? _arteLocal(item?.serverId, [item?.thumbPath, item?.grandparentArtPath]) : null,
       estado: estado,
       progresso: baixa.value.progress,
       aoPausar: _acao(() => _provider!.pauseDownload(baixa.key)),
@@ -351,7 +427,7 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
               }
             }),
       aoApagar: _acao(() => _apagarItem(baixa.key, item?.title ?? 'Título baixado')),
-      aoAssistir: item == null ? null : _acao(() => cgflixPlay(context, item)),
+      aoAssistir: item == null ? null : _acao(() => _assistir(item)),
     );
   }
 
@@ -366,7 +442,9 @@ class _LigacaoDosBaixadosState extends State<LigacaoDosBaixados> {
       child: TelaBaixados(
         grupos: [for (final grupo in grupos.entries) _grupo(grupo.key, grupo.value)],
         totalBytes: _provider!.downloadActivitySnapshot().downloadedBytes,
+        livres: _livres,
         perfil: widget.perfil,
+        aoVoltar: widget.aoVoltar,
         carregando: _carregando,
         aviso: _aviso,
         aoExplorar: widget.aoExplorar,

@@ -1,5 +1,6 @@
 import 'dart:io';
 import '../../cgflix/cgflix_config_itens.dart';
+import '../../cgflix/cgflix_configuracoes.dart';
 import '../../cgflix/cgflix_defaults.dart';
 import '../../cgflix/cgflix_dicas.dart';
 
@@ -78,7 +79,12 @@ class PlaybackSettingsScreen extends StatelessWidget {
         final common = !cgflixTechnical || cgflixSettingsDebugInline;
         final technical = cgflixTechnical || cgflixSettingsDebugInline;
         return SettingsPage(
-          title: Text(cgflixTechnical ? cgflixTechnicalTitle : t.settings.videoPlayback),
+          // No celular a página tem o nome da linha que a abre.
+          title: Text(switch (cgflixNoCelular(context)) {
+            true when cgflixTechnical => 'Vídeo e som avançados',
+            true => 'Gestos e mais opções',
+            false => cgflixTechnical ? cgflixTechnicalTitle : t.settings.videoPlayback,
+          }),
           children: [
             if (common) ...[
               _autoPlayAndSkipGroup(),
@@ -93,7 +99,8 @@ class PlaybackSettingsScreen extends StatelessWidget {
                         pref: SettingsService.continueListening,
                         icon: Symbols.headphones_rounded,
                         title: 'Continuar ouvindo ao sair',
-                        subtitle: 'Ao sair, o filme continua só com som. Controle pela notificação ou pela tela de bloqueio.',
+                        subtitle:
+                            'Ao sair, o filme continua só com som. Controle pela notificação ou pela tela de bloqueio.',
                       ),
                   ],
                 ),
@@ -144,6 +151,9 @@ class PlaybackSettingsScreen extends StatelessWidget {
                   _maxVolumeTile(),
                 ],
               ),
+
+              // Na TV e no computador, estas linhas ficam em Avançado › Legendas (técnico).
+              if (cgflixNoCelular(context)) SettingsGroup(title: 'Legenda', children: cgflixLegendaDeAnimeNoCelular()),
 
               SettingsGroup(
                 title: t.settings.quality,

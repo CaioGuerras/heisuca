@@ -41,7 +41,8 @@ jobs:
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/share/boost
-          sudo rm -rf "$AGENT_TOOLSDIRECTORY"
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
           echo "Espaco apos a limpeza:"
           df -h /
 
@@ -114,7 +115,7 @@ jobs:
       - name: Testar limites nativos do buffer mpv
         run: |
           cd android
-          ./gradlew :app:testDirectDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.avisos.AvisosWorkerTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest --tests app.heisuca.updates.* -PtargetAbi=arm64-v8a -PheisucaPreview=true
+          ./gradlew :app:testDirectDebugUnitTest --tests app.heisuca.mpv.HeisucaBufferBudgetTest --tests app.heisuca.HeisucaPipParamsTest --tests app.heisuca.CgflixAppIconTest --tests app.heisuca.HeisucaDownloadNotificationTest --tests app.heisuca.avisos.AvisosWorkerTest --tests app.heisuca.mpv.MpvPlayerBackgroundAudioTest --tests app.heisuca.ExternalFileContainmentTest --tests app.heisuca.shared.MediaCodecQueryTest --tests app.heisuca.updates.* -PtargetAbi=arm64-v8a -PheisucaPreview=true
 
       - name: Compilar APK Release (arm64-v8a)
         run: |
@@ -231,7 +232,9 @@ jobs:
       - name: Liberar espaco em disco na VM
         working-directory: /
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
           df -h /
 
       - name: Setup Java 21

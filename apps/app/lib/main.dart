@@ -18,6 +18,7 @@ import 'package:provider/provider.dart';
 import 'connection/connection.dart';
 import 'connection/connection_bootstrap.dart';
 import 'connection/connection_registry.dart';
+import 'heisuca/abertura_celular/abertura_do_celular.dart';
 import 'heisuca/heisuca_opening_splash.dart';
 import 'heisuca/heisuca_home_preloader.dart';
 import 'heisuca/heisuca_login_screen.dart';
@@ -38,6 +39,8 @@ import 'screens/profile/pin_entry_dialog.dart';
 import 'screens/profile/profile_switch_screen.dart';
 import 'services/storage_service.dart';
 import 'services/assistive_technology_service.dart';
+import 'services/atender_comando_do_servidor.dart';
+import 'services/comandos_do_servidor.dart';
 import 'services/device_performance.dart';
 import 'services/video_decode_capabilities.dart';
 import 'services/macos_window_service.dart';
@@ -88,6 +91,7 @@ import 'utils/media_server_http_client.dart';
 import 'utils/media_server_timeouts.dart';
 import 'utils/orientation_helper.dart';
 import 'utils/watch_state_notifier.dart';
+import 'cgflix/cgflix_configuracoes.dart' show cgflixNoCelular;
 import 'cgflix/cgflix_locale.dart';
 import 'cgflix/cgflix_theme.dart';
 import 'heisuca/heisuca_design_system.dart';
@@ -1034,6 +1038,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   late final OfflineWatchSyncService _offlineWatchSyncService;
   late final AppLifecycleListener _appLifecycleListener;
   StreamSubscription<WatchStateEvent>? _watchStateSubscription;
+  StreamSubscription<ComandoDoServidor>? _comandosDoServidor;
 
   /// WiFi-reconnect sync trigger, listening on [OfflineModeProvider] — the
   /// app's single connectivity subscription lives there.
@@ -1070,6 +1075,9 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
     _serverManager = MultiServerManager();
     _aggregationService = DataAggregationService(_serverManager);
     _libraryEventService = LibraryEventService(_serverManager);
+    _comandosDoServidor = ComandosDoServidorNotifier().stream.listen(
+      (comando) => unawaited(atenderComandoDoServidor(comando, videoAberto: VideoPlayerScreenState.activeGlobalKey)),
+    );
     _appDatabase = widget.appDatabase;
 
     PlexApiCache.initialize(_appDatabase);
@@ -1128,6 +1136,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
 
     _syncDebounce?.cancel();
     await _watchStateSubscription?.cancel();
+    await _comandosDoServidor?.cancel();
     _removeConnectivitySyncListener();
     _memoryCheckTimer?.cancel();
 
@@ -1146,6 +1155,7 @@ class _MainAppState extends State<MainApp> with WidgetsBindingObserver {
   void dispose() {
     _syncDebounce?.cancel();
     _watchStateSubscription?.cancel();
+    _comandosDoServidor?.cancel();
     _removeConnectivitySyncListener();
     _memoryCheckTimer?.cancel();
     _appLifecycleListener.dispose();
@@ -1788,7 +1798,11 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
   /// `true` quando o Início veio do cache ou não há o que carregar: a abertura fica com o piso de 1 s.
   final Completer<bool> _homePreloadCompleter = Completer<bool>();
-  Future<void> _aguardarAbertura() => _aberturaConcluida.future.timeout(const Duration(seconds: 4), onTimeout: () {});
+  // No celular a abertura inteira passa dos 4 s; ela mesma se encerra antes dos 9 s.
+  Future<void> _aguardarAbertura() => _aberturaConcluida.future.timeout(
+    Duration(seconds: cgflixNoCelular(context) ? 9 : 4),
+    onTimeout: () {},
+  );
   bool _enteringOffline = false;
 
   // Per-server connection status: serverId -> (name, connected?)
@@ -1814,6 +1828,10 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
     _setStatus(t.common.startingOfflineMode);
     await context.read<DownloadProvider>().ensureInitialized();
     if (!mounted) return;
+    if (cgflixNoCelular(context)) {
+      await _aguardarAbertura();
+      if (!mounted) return;
+    }
     AndroidExitDiagnostics.markStartupPhase(AndroidStartupPhase.mainScreen);
     unawaited(Navigator.pushReplacement(context, fadeRoute(const ProfileSessionScreen(isOfflineMode: true))));
   }
@@ -2004,6 +2022,11 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
     var bindingSucceeded = activeProfile.lastBindingSucceeded;
     if (shouldPrompt) {
+      if (cgflixNoCelular(context)) {
+        if (!_homePreloadCompleter.isCompleted) _homePreloadCompleter.complete(true);
+        await _aguardarAbertura();
+        if (!mounted) return;
+      }
       await Navigator.of(
         context,
       ).push(MaterialPageRoute(builder: (_) => const ProfileSwitchScreen(requireSelection: true)));
@@ -2149,11 +2172,13 @@ class _SetupScreenState extends State<SetupScreen> with MountedSetStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    return HeisucaOpeningSplash(
-      preloadFuture: _homePreloadCompleter.future,
-      onAnimationFinished: () {
-        if (!_aberturaConcluida.isCompleted) _aberturaConcluida.complete();
-      },
-    );
+    void aoTerminar() {
+      if (!_aberturaConcluida.isCompleted) _aberturaConcluida.complete();
+    }
+
+    if (cgflixNoCelular(context)) {
+      return AberturaDoCelular(preloadFuture: _homePreloadCompleter.future, onAnimationFinished: aoTerminar);
+    }
+    return HeisucaOpeningSplash(preloadFuture: _homePreloadCompleter.future, onAnimationFinished: aoTerminar);
   }
 }

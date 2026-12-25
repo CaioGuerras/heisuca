@@ -55,9 +55,14 @@ class JellyfinConnectionAuthService {
     required this.clientVersion,
     required this.deviceName,
     MediaBrowserDialect dialect = MediaBrowserDialect.jellyfin,
+    String? produto,
     @visibleForTesting this._testHttpClientFactory,
   }) : dialect = dialect,
-       _endpointDiscovery = JellyfinEndpointDiscovery(dialect: dialect, testHttpClientFactory: _testHttpClientFactory);
+       _endpointDiscovery = JellyfinEndpointDiscovery(
+         dialect: dialect,
+         produto: produto,
+         testHttpClientFactory: _testHttpClientFactory,
+       );
 
   /// App identity sent in the `MediaBrowser` Authorization header. Jellyfin
   /// and Emby use `Client`/`Device`/`DeviceId`/`Version` to populate the

@@ -1,6 +1,6 @@
 // O ícone acompanha Shikkoku, Hisui ou Sumi; Automático acompanha o sistema.
-// Aqui só avisamos o Android do tema escolhido; a troca do activity-alias acontece quando o app
-// sai da tela (CgflixAppIconChannel.kt), porque alguns aparelhos fecham o app na troca.
+// Aqui só avisamos o Android do tema escolhido; a troca do activity-alias acontece depois, sem tela viva
+// (CgflixAppIconChannel.kt), porque ela destrói a tela aberta.
 import 'dart:async';
 import 'dart:io' show Platform;
 import 'package:flutter/widgets.dart' show Brightness, WidgetsBinding;

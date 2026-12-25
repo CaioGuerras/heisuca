@@ -2,15 +2,20 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/design/cor_poster/cor_poster_cache.dart';
 import 'package:heisuca/design/cor_poster/paleta_poster.dart';
 import 'package:heisuca/design/cor_poster/temas_cor_poster.dart';
+import 'package:heisuca/design/componentes/cartao.dart';
 import 'package:heisuca/design/componentes/pilula_de_perfil.dart';
 import 'package:heisuca/design/tema.dart';
+import 'package:heisuca/features/casca/casca.dart';
 import 'package:heisuca/features/inicio/destaque.dart';
+import 'package:heisuca/features/inicio/fileira.dart';
 import 'package:heisuca/features/inicio/modelo.dart';
 import 'package:heisuca/features/inicio/tela_inicio.dart';
+import 'package:heisuca/features/veu_do_topo.dart';
 
 import '../../design/componentes/apoio.dart';
 
@@ -89,7 +94,42 @@ void main() {
     expect(tester.widget<Text>(find.text('A Viagem')).style!.color, TemaHeisuca.shikkoku.texto);
   });
 
-  testWidgets('o destaque ocupa 74% da altura da tela, dentro dos limites', (tester) async {
+  testWidgets('a primeira fileira cabe inteira entre o destaque e a barra de baixo', (tester) async {
+    addTearDown(tester.view.reset);
+    tester.view.devicePixelRatio = 1;
+    for (final tela in const [Size(412, 914), Size(393, 852), Size(360, 800)]) {
+      tester.view.physicalSize = tela;
+      tester.view.padding = const FakeViewPadding(top: 24, bottom: 24);
+      await tester.pumpWidget(
+        naTela(
+          TelaInicio(
+            key: ValueKey(tela),
+            destaques: const [_viagem],
+            folgaInferior: Casca.reserva,
+            cores: CorPosterCache(),
+            fileiras: const [
+              Fileira(
+                dados: FileiraDoInicio(
+                  chave: 'continuar',
+                  titulo: 'Continuar assistindo',
+                  formato: FormatoDoCartao.paisagem,
+                  itens: [
+                    ItemDaFileira(chave: '1', titulo: 'O Farol', subtitulo: 'T1:E2', progresso: 0.4, tempo: '32 min'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final topoDaBarra = tela.height - 24 - Casca.reserva;
+      expect(tester.getBottomLeft(find.byType(Cartao)).dy, lessThanOrEqualTo(topoDaBarra), reason: '$tela');
+      expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('o destaque respeita os limites em tela muito baixa e muito alta', (tester) async {
     Future<double> alturaEm(Size tela) async {
       tester.view.physicalSize = tela;
       tester.view.devicePixelRatio = 1;
@@ -101,7 +141,7 @@ void main() {
     }
 
     addTearDown(tester.view.reset);
-    expect(await alturaEm(const Size(400, 900)), closeTo(900 * TelaInicio.fracaoDoDestaque, 0.01));
+    expect(await alturaEm(const Size(400, 900)), lessThan(900 * TelaInicio.fracaoDoDestaque));
     expect(await alturaEm(const Size(400, 560)), TelaInicio.destaqueMinimo);
     expect(await alturaEm(const Size(400, 1400)), TelaInicio.destaqueMaximo);
   });
@@ -288,5 +328,90 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: tema.nome);
     }
+  });
+
+  // O texto do destaque (título, nota, sinopse) não pode se misturar com o nome da pessoa e a busca.
+  group('véu do topo sobre o destaque', () {
+    const comTexto = TituloEmDestaque(
+      chave: 'c',
+      titulo: 'Uma viagem para lembrar',
+      nota: '8,1',
+      anos: '2001',
+      generos: 'Animação, Fantasia',
+      sinopse: 'Uma menina atravessa um túnel e chega a uma cidade onde só os espíritos moram.',
+    );
+    const semSinopse = TituloEmDestaque(chave: 'd', titulo: 'Outro', anos: '1999');
+
+    Future<ScrollController> abrir(WidgetTester tester, {double letra = 1}) async {
+      tester.view.physicalSize = const Size(412, 914);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = letra;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controle = ScrollController();
+      addTearDown(controle.dispose);
+      await tester.pumpWidget(
+        naTela(
+          TelaInicio(
+            destaques: const [comTexto, semSinopse],
+            fileiras: const [SizedBox(height: 2000)],
+            aoBuscar: () {},
+            perfil: PilulaDePerfil(nome: 'Marina', aoTocar: () {}),
+            controle: controle,
+            cores: CorPosterCache(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return controle;
+    }
+
+    double barra(WidgetTester tester) => VeuDoTopo.forcaNaTela(tester.element(find.byType(VeuDoTopo)));
+    double fundoDosBotoes(WidgetTester tester) => tester.getRect(find.byTooltip('Buscar')).bottom;
+
+    for (final letra in [1.0, 2.0]) {
+      testWidgets('letra em ${(letra * 100).round()}%: a barra entra antes de o título chegar aos botões', (
+        tester,
+      ) async {
+        final controle = await abrir(tester, letra: letra);
+        final titulo = find.text(comTexto.titulo);
+        final ateEncostar = tester.getRect(titulo).top - fundoDosBotoes(tester);
+        expect(ateEncostar, greaterThan(100), reason: 'parada, a tela tem a arte entre os botões e o texto');
+
+        controle.jumpTo(ateEncostar - 100);
+        await tester.pumpAndSettle();
+        expect(barra(tester), 0, reason: 'só a arte passou por baixo dos botões');
+
+        controle.jumpTo(ateEncostar);
+        await tester.pump();
+        expect(barra(tester), 1, reason: 'o título encostou nos botões: nem um quadro sem a barra');
+
+        controle.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(barra(tester), 0);
+      });
+    }
+
+    testWidgets('trocou de título: o ponto da barra acompanha o texto do título à frente', (tester) async {
+      final controle = await abrir(tester);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+      await tester.pumpAndSettle();
+      final ateEncostar = tester.getRect(find.text(semSinopse.titulo)).top - fundoDosBotoes(tester);
+
+      controle.jumpTo(ateEncostar - 80);
+      await tester.pumpAndSettle();
+      expect(barra(tester), 0, reason: 'este título não tem sinopse: o texto começa mais embaixo');
+      controle.jumpTo(ateEncostar);
+      await tester.pumpAndSettle();
+      expect(barra(tester), 1);
+    });
+
+    testWidgets('letra em 200%: o título do destaque aparece em duas linhas inteiras', (tester) async {
+      await abrir(tester, letra: 2);
+      final titulo = tester.renderObject<RenderParagraph>(find.text(comTexto.titulo));
+      final linhas = titulo.getMaxIntrinsicHeight(titulo.size.width);
+      expect(titulo.size.height, greaterThanOrEqualTo(linhas), reason: 'a caixa corta a segunda linha');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

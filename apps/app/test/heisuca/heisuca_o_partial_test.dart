@@ -110,6 +110,7 @@ void main() {
     );
   });
   testWidgets('Novidades usa texto editorial e cabe em tela pequena com texto ampliado', (tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.runAsync(() => rootBundle.loadString(heisucaNewsAsset));
     tester.view.physicalSize = const Size(320, 640);
     tester.view.devicePixelRatio = 1;

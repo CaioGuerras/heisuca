@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../cgflix/cgflix_configuracoes.dart';
+import '../features/configuracoes/tela_configuracoes.dart';
 import '../screens/settings/settings_screen.dart';
 import '../utils/platform_detector.dart';
 import '../utils/video_player_navigation.dart';
@@ -16,7 +18,8 @@ const String kSettingsRouteName = '/settings';
 MaterialPageRoute<void> buildSettingsRoute() {
   return MaterialPageRoute<void>(
     settings: const RouteSettings(name: kSettingsRouteName),
-    builder: (_) => const SettingsScreen(),
+    // No celular existe uma página só de Configurações, a mesma da aba Você.
+    builder: (context) => cgflixNoCelular(context) ? const TelaConfiguracoes() : const SettingsScreen(),
   );
 }
 

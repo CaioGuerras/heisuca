@@ -100,8 +100,18 @@ class _Profiles extends ChangeNotifier implements ActiveProfileProvider {
 /// Dados locais determinísticos nas TELAS REAIS, sem conta/servidor reais.
 /// Não comprova rede, vídeo nativo, downloads nem revisão física.
 class HeisucaP3Fixture {
-  HeisucaP3Fixture({this.scenario = 'normal'});
+  HeisucaP3Fixture({this.scenario = 'normal', this.duasTemporadas = false, this.outraSerieNaBiblioteca = false});
   final String scenario;
+
+  /// A série tem uma temporada só, a menos que o teste precise trocar de temporada.
+  final bool duasTemporadas;
+
+  /// A biblioteca tem mais uma série, com duas temporadas, que não aparece no Início. Antes dela vêm uma que dá erro
+  /// e outras cinquenta de uma temporada só.
+  final bool outraSerieNaBiblioteca;
+
+  /// O pedido das temporadas de qualquer série nunca responde.
+  bool temporadasPresas = false;
   final _pendingResponses = <Completer<http.Response>>[];
   bool _released = false;
 
@@ -202,7 +212,7 @@ class HeisucaP3Fixture {
           'Type': 'Series',
           'Overview': show.summary,
           'ProductionYear': 2026,
-          'ChildCount': 1,
+          'ChildCount': duasTemporadas ? 2 : 1,
           'ImageTags': <String, String>{},
         };
         final season = {
@@ -214,6 +224,8 @@ class HeisucaP3Fixture {
           'SeriesName': show.title,
           'ChildCount': 3,
         };
+        final outra = {...rawShow, 'Id': 'outra', 'Name': 'Só na biblioteca', 'ChildCount': 2};
+        final segunda = {...season, 'Id': 'temporada2', 'Name': 'Temporada 2', 'IndexNumber': 2, 'ChildCount': 2};
         if (path.endsWith('/Views'))
           return jsonResponse({
             'Items': [
@@ -225,9 +237,53 @@ class HeisucaP3Fixture {
         if (path.endsWith('/Items/filme')) return jsonResponse(rawMovie);
         if (path.endsWith('/Items/serie')) return jsonResponse(rawShow);
         if (path.endsWith('/Items/temporada')) return jsonResponse(season);
+        final bibliotecaDeSeries = [
+          rawShow,
+          if (outraSerieNaBiblioteca) ...[
+            {...outra, 'Id': 'quebrada'},
+            for (var i = 0; i < 50; i++) {...outra, 'Id': 'simples$i', 'ChildCount': temporadasPresas ? null : 1},
+            outra,
+          ],
+        ];
+        if (temporadasPresas && parent != null && bibliotecaDeSeries.any((s) => s['Id'] == parent))
+          return Completer<http.Response>().future;
+        if (parent == 'quebrada') return http.Response('', 500);
+        if (path.endsWith('/Items/outra')) return jsonResponse(outra);
+        // A prateleira do modo infantil: só a série que já está no Início.
+        if (outraSerieNaBiblioteca && request.url.queryParameters['IncludeItemTypes'] == 'BoxSet')
+          return jsonResponse({
+            'Items': [
+              {'Id': 'colecao', 'Name': 'Desenhos', 'Type': 'BoxSet'},
+            ],
+          });
+        if (parent == 'colecao')
+          return jsonResponse({
+            'Items': [rawShow],
+          });
+        if (parent == 'outra')
+          return jsonResponse({
+            'Items': [season, segunda],
+          });
         if (parent == 'serie')
           return jsonResponse({
-            'Items': [season],
+            'Items': [season, if (duasTemporadas) segunda],
+          });
+        if (parent == 'temporada2')
+          return jsonResponse({
+            'Items': [
+              for (var n = 1; n <= 2; n++)
+                {
+                  'Id': 'episodio2$n',
+                  'Name': 'Um novo encontro $n',
+                  'Type': 'Episode',
+                  'IndexNumber': n,
+                  'ParentIndexNumber': 2,
+                  'SeriesId': 'serie',
+                  'SeriesName': show.title,
+                  'ParentId': 'temporada2',
+                  'RunTimeTicks': 18000000000,
+                },
+            ],
           });
         if (parent == 'temporada')
           return jsonResponse({
@@ -253,9 +309,17 @@ class HeisucaP3Fixture {
             path.contains('Ancestors')) {
           return jsonResponse({'Items': []});
         }
+        if (path.endsWith('/Items') && parent == 'series') {
+          final pedido = request.url.queryParameters;
+          final daqui = bibliotecaDeSeries.skip(int.parse(pedido['StartIndex'] ?? '0'));
+          return jsonResponse({
+            'Items': daqui.take(int.parse(pedido['Limit'] ?? '50')).toList(),
+            'TotalRecordCount': bibliotecaDeSeries.length,
+          });
+        }
         if (path.endsWith('/Items'))
           return jsonResponse({
-            'Items': [parent == 'series' ? rawShow : rawMovie],
+            'Items': [rawMovie],
             'TotalRecordCount': 1,
           });
         return jsonResponse({'Items': []});

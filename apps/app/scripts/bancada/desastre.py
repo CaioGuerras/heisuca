@@ -514,8 +514,8 @@ ROTULOS_PLAYER = re.compile(r'^(pausar|mostrar os botões|esconder os botões|ca
 def tela_conhecida(nos):
     """Nome da tela legítima reconhecida por rótulos estáveis do app, ou None.
 
-    'inicio' e 'login' vêm de [marco]; além deles: 'player', 'titulo' (ficha com Assistir/Continuar e Fechar),
-    'perfil' (Você, Novo perfil, PIN), 'busca' e 'configuracoes'.
+    'inicio' e 'login' vêm de [marco]; além deles: 'player', 'titulo' (ficha com Assistir/Continuar e mais um
+    controle dela), 'perfil' (Você, Trocar perfil, Novo perfil, PIN), 'busca' e 'configuracoes'.
     """
     m = marco(nos)
     if m:
@@ -525,10 +525,10 @@ def tela_conhecida(nos):
     if sum(1 for r in rotulos if ROTULOS_PLAYER.match(r)) >= 2:
         return 'player'
     tem_play = any(r.lower().split(' ')[0] in ('assistir', 'continuar') for r in rotulos)
-    if tem_play and ({'fechar', 'minha lista', 'trailer'} & baixos):
+    if tem_play and ({'fechar', 'minha lista', 'trailer', 'favoritar', 'já vi'} & baixos):
         return 'titulo'
-    if baixos & {'novo perfil', 'confirmar pin', 'definir pin', 'sair da conta', 'você'} \
-            or any(r.lower().startswith('sair da conta') for r in rotulos):
+    if baixos & {'novo perfil', 'trocar perfil', 'confirmar pin', 'definir pin', 'sair da conta', 'você'} \
+            or any(r.lower().startswith(('sair da conta', 'sair, ')) for r in rotulos):
         return 'perfil'
     if baixos & {'buscar', 'configurações'} and any(n['cls'].endswith('EditText') for n in nos):
         return 'busca'

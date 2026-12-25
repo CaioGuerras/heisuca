@@ -27,6 +27,10 @@ with zipfile.ZipFile(aab) as z:
 assert PACKAGE.encode() in manifest, 'pacote da loja ausente no manifesto'
 assert b'app.heisuca.player.teste' not in manifest, 'AAB com pacote de teste'
 assert b'br.com.docaio.cgflix' not in manifest, 'provider legado no manifesto'
+# O número é o mesmo do pubspec em todo lugar; a loja só acrescenta o "p".
+versao = re.search(r'^version: ([0-9.]+)\+', Path('pubspec.yaml').read_text(encoding='utf-8'), re.M).group(1)
+assert (versao + 'p').encode() in manifest, f'versão da loja diferente de {versao}p'
+print(f'Versão na loja: {versao}p')
 
 
 def abis(lib):

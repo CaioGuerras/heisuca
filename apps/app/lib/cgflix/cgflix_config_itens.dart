@@ -7,6 +7,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../features/configuracoes/tela_legenda.dart';
 import '../i18n/strings.g.dart';
 import '../media/account_preferences.dart';
 import '../media/account_preferences_target.dart';
@@ -18,10 +19,12 @@ import '../services/account_preferences_repository.dart';
 import '../services/settings_mutation_service.dart';
 import '../services/settings_service.dart';
 import '../utils/language_codes.dart';
+import '../utils/platform_detector.dart';
 import '../utils/quality_preset_labels.dart';
 import '../widgets/setting_tile.dart';
 import '../widgets/settings_builder.dart';
 import '../widgets/settings_page.dart';
+import 'cgflix_configuracoes.dart';
 import 'cgflix_idiomas.dart';
 import 'conta/cgflix_conta.dart';
 import 'conta/cgflix_minha_conta_screen.dart';
@@ -122,11 +125,11 @@ class CgflixAppLanguageTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = LocaleSettings.currentLocale;
-    return SettingNavigationTile(
+    return SettingValueTile(
       key: const ValueKey('cgflix-config-idioma-app'),
       icon: Symbols.language_rounded,
       title: 'Idioma do app',
-      subtitle: cgflixAppLocaleName(current),
+      valor: cgflixAppLocaleName(current),
       onTap: () async {
         // Português primeiro; os outros na ordem do upstream.
         final locales = [AppLocale.pt, ...AppLocale.values.where((l) => l != AppLocale.pt)];
@@ -230,7 +233,20 @@ const cgflixSubtitleColors = <String, String>{
   '#00FF00': 'Verde',
 };
 
-String cgflixSubtitleColorName(String hex) => cgflixSubtitleColors[hex.toUpperCase()] ?? 'Personalizada';
+/// As cores da tela da legenda no celular: tons claros, que se leem em qualquer cena sem gritar.
+const cgflixCoresDaLegenda = <String, String>{
+  '#FFFFFF': 'Branco',
+  '#F3DE7A': 'Amarelo',
+  '#A9DDF0': 'Azul',
+  '#B9E3B4': 'Verde',
+};
+
+String cgflixSubtitleColorName(String hex) {
+  final cor = hex.toUpperCase();
+  // As cores novas só existem na tela do celular: a TV e o computador mantêm os nomes deles.
+  final doCelular = PlatformDetector.isTvOrDesktopOS() ? null : cgflixCoresDaLegenda[cor];
+  return doCelular ?? cgflixSubtitleColors[cor] ?? 'Personalizada';
+}
 
 /// "Estilo das legendas": resumo com o tamanho e a cor atuais.
 class CgflixSubtitleStyleTile extends StatelessWidget {
@@ -250,7 +266,7 @@ class CgflixSubtitleStyleTile extends StatelessWidget {
           icon: Symbols.subtitles_rounded,
           title: t.settings.subtitleStyling,
           subtitle: 'Tamanho $size · Texto ${color.toLowerCase()}',
-          destinationBuilder: (_) => const SubtitleStylingScreen(),
+          destinationBuilder: (_) => cgflixNoCelular(context) ? const TelaLegenda() : const SubtitleStylingScreen(),
         ),
       );
     },
@@ -358,6 +374,10 @@ List<Widget> cgflixSubtitleTechTiles() => [
     subtitleBuilder: cgflixAssOverrideLabel,
     options: SubAssOverride.values.map((v) => DialogOption(value: v, title: cgflixAssOverrideLabel(v))).toList(),
   ),
+  ..._resolucaoDaLegenda(),
+];
+
+List<Widget> _resolucaoDaLegenda() => [
   if (Platform.isIOS || Platform.isAndroid)
     SettingSelectionTile<SubtitleRenderResolution>(
       pref: SettingsService.subtitleRenderResolution,
@@ -379,3 +399,32 @@ List<Widget> cgflixSubtitleTechTiles() => [
       ],
     ),
 ];
+
+/// As mesmas duas linhas no celular, com nomes que dizem o que cada opção faz. O padrão se chamava
+/// "Não" e parecia legenda desligada.
+List<Widget> cgflixLegendaDeAnimeNoCelular() => [
+  SettingSelectionTile<SubAssOverride>(
+    pref: SettingsService.subAssOverride,
+    icon: Symbols.subtitles_rounded,
+    title: 'Estilo da legenda de anime',
+    subtitleBuilder: (valor) => _estiloDeAnime(valor).$1,
+    options: [
+      for (final valor in SubAssOverride.values)
+        // O app não manda `sub-scale` ao mpv: esta só faz diferença com um mpv.conf próprio.
+        if (valor != SubAssOverride.scale || SettingsService.instance.read(SettingsService.subAssOverride) == valor)
+          DialogOption(value: valor, title: _estiloDeAnime(valor).$1, subtitle: _estiloDeAnime(valor).$2),
+    ],
+  ),
+  ..._resolucaoDaLegenda(),
+];
+
+(String, String) _estiloDeAnime(SubAssOverride valor) => switch (valor) {
+  SubAssOverride.no => ('Original', 'Recomendado. Cores, letras e letreiros como vieram no arquivo.'),
+  SubAssOverride.yes => ('Original, na minha altura', 'Só muda a posição na tela, a de Aparência da legenda.'),
+  SubAssOverride.scale => ('Original, no tamanho do mpv', 'Usa o tamanho escrito nas opções do mpv.'),
+  SubAssOverride.force => (
+    'O meu estilo',
+    'Usa a cor e o tamanho de Aparência da legenda. Os letreiros podem sair do lugar.',
+  ),
+  SubAssOverride.strip => ('Só o texto', 'Tira todo o estilo do arquivo. Os letreiros viram legenda comum.'),
+};

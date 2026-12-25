@@ -6,6 +6,7 @@ import '../media/ids.dart';
 import '../mpv/mpv.dart';
 
 import '../media/media_item.dart';
+import '../heisuca/teste_completo/sem_rastro.dart';
 import '../media/media_server_client.dart';
 import '../media/media_source_info.dart';
 import '../media/watch_progress.dart';
@@ -206,6 +207,10 @@ class PlaybackProgressTracker {
 
   static const Duration _progressNotifyDelta = Duration(seconds: 30);
 
+  /// CGFLIX: aberto pelo teste completo do celular. Vale para a vida toda deste vídeo, mesmo que ele feche depois
+  /// do teste: nem o servidor nem a fila de envio ficam sabendo.
+  final bool _semRastro = SemRastro.ativo;
+
   /// Built in the constructor body so the delivery callback can bind `this`.
   late final PlaybackReportSession? _reportSession;
 
@@ -251,6 +256,7 @@ class PlaybackProgressTracker {
   /// know where the item truly starts pass it here; timer ticks always read
   /// live state.
   void startTracking({Duration? initialPosition, Duration? initialDuration}) {
+    if (_semRastro) return;
     if (_progressTimer != null) {
       appLogger.w('Progress tracking already started');
       return;
@@ -328,7 +334,7 @@ class PlaybackProgressTracker {
   /// retry a failed terminal report (the TV background suspend, whose whole
   /// purpose is closing the server session, #1911) key on this instead.
   /// Offline trackers have no backend session and report `true`.
-  bool get stoppedReportDelivered => _reportSession?.isStopped ?? true;
+  bool get stoppedReportDelivered => _semRastro || (_reportSession?.isStopped ?? true);
 
   /// The server ended this item's session and no viewer action has resumed
   /// it since. Playback may still be draining its buffer; callers must not
@@ -399,6 +405,7 @@ class PlaybackProgressTracker {
   }
 
   Future<void> _sendProgress(String state, {Duration? positionOverride, Duration? durationOverride}) async {
+    if (_semRastro) return;
     Duration? attemptedPosition;
     Duration? attemptedDuration;
     try {

@@ -13,6 +13,7 @@ class PlaybackRenderWatchdog {
     required this.allowSoftwareRecovery,
     this.onDecision,
     this.hasRendered,
+    this.adiar,
   });
 
   final Player player;
@@ -20,6 +21,9 @@ class PlaybackRenderWatchdog {
   final Future<void> Function() onStall;
   final bool allowSoftwareRecovery;
   final bool Function()? hasRendered;
+
+  /// Verdadeiro enquanto não há como responder a um aviso (janela flutuante): o filme segue e a medição recomeça depois.
+  final bool Function()? adiar;
   final void Function(String, Map<String, Object?>)? onDecision;
   final _window = RenderHealthWindow();
   final List<StreamSubscription<dynamic>> _subscriptions = [];
@@ -77,6 +81,11 @@ class PlaybackRenderWatchdog {
     if (!_current) return;
     if (player.state.completed) {
       cancel();
+      return;
+    }
+    if (adiar?.call() ?? false) {
+      _resetWindow();
+      _schedule();
       return;
     }
     final epoch = _epoch;

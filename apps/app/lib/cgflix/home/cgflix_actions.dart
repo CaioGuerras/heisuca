@@ -99,8 +99,9 @@ Future<MediaItem?> cgflixResolvePlayable(MediaServerClient? client, MediaItem it
 }
 
 /// "Assistir": filme e episódio tocam direto; série toca o próximo episódio quando o
-/// servidor sabe qual é, senão abre a página (para escolher a temporada).
-Future<void> cgflixPlay(BuildContext context, MediaItem item) async {
+/// servidor sabe qual é, senão abre a página (para escolher a temporada). [isOffline]
+/// toca o arquivo baixado sem exigir servidor.
+Future<void> cgflixPlay(BuildContext context, MediaItem item, {bool isOffline = false}) async {
   unawaited(HapticFeedback.lightImpact());
   if (isLiveTvChannelItem(item)) {
     final servidores = Provider.of<MultiServerProvider>(context, listen: false);
@@ -109,7 +110,7 @@ Future<void> cgflixPlay(BuildContext context, MediaItem item) async {
   final playable = await cgflixResolvePlayable(cgflixClientFor(context, item), item);
   if (!context.mounted) return;
   if (playable != null) {
-    await navigateToVideoPlayer(context, metadata: playable);
+    await navigateToVideoPlayer(context, metadata: playable, isOffline: isOffline);
     return;
   }
   await cgflixOpenDetails(context, item);

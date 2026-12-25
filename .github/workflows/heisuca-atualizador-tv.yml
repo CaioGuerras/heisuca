@@ -32,7 +32,9 @@ jobs:
       - name: Preparar a VM descartável
         working-directory: /
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm

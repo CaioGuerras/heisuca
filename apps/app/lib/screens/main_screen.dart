@@ -1558,8 +1558,10 @@ class _MainScreenState extends State<MainScreen>
       // the root exit observer's teardown; quit the way the close button does.
       if (PlatformDetector.isDesktopOS()) {
         _requestDesktopExit();
-      } else {
+      } else if (PlatformDetector.isTV()) {
         unawaited(AppExitService.requestExit());
+      } else {
+        unawaited(AppExitService.moveToBackground());
       }
       return KeyEventResult.handled;
     }

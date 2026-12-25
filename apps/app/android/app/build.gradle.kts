@@ -281,6 +281,8 @@ android {
     }
     create("play") {
       dimension = "distribuicao"
+      // Mesmo número em todo lugar; o "p" só diz que este veio da Play Store.
+      versionNameSuffix = "p"
       buildConfigField("boolean", "HEISUCA_ATUALIZADOR", "false")
     }
   }

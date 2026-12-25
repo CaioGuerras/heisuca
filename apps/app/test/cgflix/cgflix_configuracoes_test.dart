@@ -1,3 +1,4 @@
+// Lista completa do computador (o celular tem a tela própria, em lib/features/configuracoes).
 // Refino 2b (versão 1.6.1): Configurações no padrão do Android/Material 3 — lista plana com
 // cabeçalhos na cor primary, sem sanfonas nem chevron, switch M3 com check e papel de switch,
 // "Avançado" fechado no fim, nomes de idioma em português, fonte 200% sem corte e contraste AA.
@@ -10,6 +11,7 @@ import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/screens/settings/settings_screen.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/utils/language_codes.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:heisuca/widgets/setting_tile.dart';
 import 'package:heisuca/widgets/settings_page.dart';
 import 'package:heisuca/widgets/settings_section.dart';
@@ -29,6 +31,7 @@ void main() {
   setUpAll(() => LocaleSettings.setLocale(AppLocale.pt)); // carrega o português (biblioteca adiada)
   prepararConfiguracoes();
   setUp(() => LocaleSettings.setLocaleSync(AppLocale.pt));
+  setUp(() => PlatformDetector.debugSetIsDesktopOSOverride(true)); // desfeito em prepararConfiguracoes
   tearDown(() => LocaleSettings.setLocaleSync(AppLocale.en));
 
   Future<void> principal(WidgetTester tester, {CgflixThemeVariant variante = CgflixThemeVariant.isis}) async {

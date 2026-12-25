@@ -359,6 +359,10 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
       isCurrent: isCurrent,
       hasRendered: () => currentPlayer.state.hasRenderedFrame || _firstFrame.rendered,
       allowSoftwareRecovery: Platform.isAndroid && PlatformDetector.isTV() && !widget.isLive,
+      // Só no celular: na janela flutuante ninguém alcança os botões, e o aviso taparia o filme.
+      adiar: PlatformDetector.isTvOrDesktopOS()
+          ? null
+          : () => PipService().isPipActive.value || _androidAutoPipTransitionInFlight,
       onDecision: (decision, inputs) => unawaited(diagnostics?.watchdog(decision: decision, inputs: inputs)),
       onStall: () async {
         if (!isCurrent()) return;
@@ -366,33 +370,34 @@ extension _VideoPlayerErrorMethods on VideoPlayerScreenState {
         if (!isCurrent()) return;
         final version = _playbackSession?.selectedVersion;
         final formatReason = version != null ? formatVersionReason(version) : 'Vídeo';
-        MediaVersion? altVersion;
-        int? altIndex;
-        for (var i = 0; i < _availableVersions.length; i++) {
-          final candidate = _availableVersions[i];
-          if (candidate.id != version?.id && isVersionPlayable(candidate)) {
-            altVersion = candidate;
-            altIndex = i;
-            break;
-          }
-        }
-        final altRes = altVersion == null
-            ? null
-            : (altVersion.videoResolution?.trim().isNotEmpty ?? false)
-            ? altVersion.videoResolution!.trim()
-            : (altVersion.height != null ? '${altVersion.height}p' : '${altIndex! + 1}');
+        final comoAntes = PlatformDetector.isTvOrDesktopOS();
+        final alternativa = comoAntes
+            ? primeiraOutraVersao(versoes: _availableVersions, atual: version)
+            : alternativaMaisLeve(
+                versoes: widget.isLive ? const [] : _availableVersions,
+                atual: version,
+                qualidadeAtual: _selectedQualityPreset,
+                servidorConverte: _serverSupportsTranscoding && !widget.isLive && !_isOfflinePlayback,
+              );
         if (!mounted || !isCurrent()) return;
         final action = await showUnplayableMediaDialog(
           context,
           formatReason: formatReason,
           cause: UnplayableMediaCause.slowDeliveryOrDevice,
-          alternativeResolution: altRes,
+          alternativeResolution: alternativa?.rotulo,
         );
         if (!isCurrent()) return;
         if (action == UnplayableMediaAction.back) {
           unawaited(_handleBackButton());
-        } else if (action == UnplayableMediaAction.playVersion && altIndex != null) {
-          unawaited(_switchPlaybackSource(newMediaIndex: altIndex));
+        } else if (action == UnplayableMediaAction.playVersion && alternativa != null) {
+          final troca = _switchPlaybackSource(
+            newMediaIndex: alternativa.indiceDaVersao,
+            newPreset: alternativa.qualidade,
+          );
+          if (comoAntes) return unawaited(troca);
+          final resultado = await troca;
+          // A troca feita volta a tocar sozinha; se ela não aconteceu, o filme ficaria parado.
+          if (resultado != PlaybackSourceChangeOutcome.applied && isCurrent()) await currentPlayer.play();
         } else if (action == UnplayableMediaAction.tryAnyway) {
           _renderWatchdogDisarmed = true;
           await currentPlayer.play();

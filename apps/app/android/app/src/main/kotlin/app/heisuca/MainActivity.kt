@@ -13,6 +13,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
+import android.os.StatFs
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
@@ -330,6 +331,15 @@ class MainActivity : FlutterActivity() {
       "isLowRamDevice" to activityManager.isLowRamDevice,
       "totalMemBytes" to memoryInfo.totalMem
     )
+  }
+
+  /** Espaço que o app ainda pode usar no volume de [path]; null quando o sistema não informa. */
+  private fun freeSpaceBytes(path: String?): Long? {
+    if (path.isNullOrBlank()) return null
+    // StatFs falha com exceção; `usableSpace` devolve 0 na falha e esconderia o disco cheio de verdade.
+    return runCatching {
+      java.io.File(path).takeIf { it.isDirectory }?.let { StatFs(it.path).availableBytes }
+    }.getOrNull()
   }
 
   /** Dados do sistema para a tela Heisuca; não certificam HDR nem o decoder. */
@@ -934,6 +944,7 @@ class MainActivity : FlutterActivity() {
         "getDeviceName" -> result.success(getDeviceName())
         "getPerformanceSignals" -> result.success(getPerformanceSignals())
         "getHeisucaDeviceProfile" -> result.success(getHeisucaDeviceProfile())
+        "getFreeSpaceBytes" -> result.success(freeSpaceBytes(call.arguments as? String))
         "getVideoDecodeCapabilities" -> {
           val display = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching { this.display }.getOrNull()
@@ -1029,6 +1040,8 @@ class MainActivity : FlutterActivity() {
             finishAndRemoveTask()
           }
         }
+        // Celular: guarda a tela viva, para a volta não passar pela abertura.
+        "moveToBackground" -> result.success(moveTaskToBack(true))
         else -> result.notImplemented()
       }
     }

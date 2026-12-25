@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -23,6 +23,7 @@ import '../media/lyrics.dart';
 import '../media/media_backend.dart';
 import '../media/media_browser_dialect.dart';
 import '../media/library_change_event.dart';
+import 'comandos_do_servidor.dart';
 import 'library_events/media_browser_library_event_socket.dart';
 import '../media/media_file_info.dart';
 import '../media/media_hub.dart';
@@ -511,6 +512,7 @@ class JellyfinClient
   /// [LibraryEventService] owns the returned channel's lifecycle.
   @override
   LibraryEventChannel? createLibraryEventChannel() {
+    final atendeComandos = _atendeComandosDoServidor;
     return MediaBrowserLibraryEventSocket(
       serverId: serverId,
       dialect: dialect,
@@ -520,7 +522,31 @@ class JellyfinClient
       registerCapabilities: dialect.requiresSessionCapabilitiesForLibraryEvents
           ? _registerSessionCapabilitiesForEvents
           : null,
+      declararControle: atendeComandos ? _declararControle : null,
+      aoReceberComando: atendeComandos ? ComandosDoServidorNotifier().chegou : null,
     );
+  }
+
+  /// Mensagem e parar pelo painel do Jellyfin: só no celular e no tablet.
+  bool get _atendeComandosDoServidor =>
+      dialect == MediaBrowserDialect.jellyfin &&
+      defaultTargetPlatform == TargetPlatform.android &&
+      !PlatformDetector.isTV() &&
+      !PlatformDetector.isAutomotive();
+
+  /// O painel só mostra os botões de quem se declara. Declara apenas o que o
+  /// app atende.
+  Future<void> _declararControle() async {
+    final response = await _http.post(
+      '/Sessions/Capabilities/Full',
+      body: {
+        'PlayableMediaTypes': <String>[],
+        'SupportedCommands': ['DisplayMessage'],
+        'SupportsMediaControl': true,
+        'SupportsSync': false,
+      },
+    );
+    throwIfHttpError(response);
   }
 
   /// `POST /Sessions/Capabilities/Full` with a minimal payload (verified 204

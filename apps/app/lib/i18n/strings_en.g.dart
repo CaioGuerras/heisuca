@@ -2286,6 +2286,9 @@ class Translations$messages$en {
 
 	// Translations
 
+	/// en: 'Message from the server'
+	String get serverMessage => 'Message from the server';
+
 	/// en: 'Marked as watched'
 	String get markedAsWatched => 'Marked as watched';
 
@@ -2439,6 +2442,9 @@ class Translations$messages$en {
 	/// en: 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.'
 	String get serverLimitBody => 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.';
 
+	/// en: 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.'
+	String get serverLimitBodyMobile => 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.';
+
 	/// en: 'File unavailable'
 	String get mediaUnreadableTitle => 'File unavailable';
 
@@ -2456,6 +2462,9 @@ class Translations$messages$en {
 
 	/// en: 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.'
 	String get playbackNotAllowedBody => 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.';
+
+	/// en: 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.'
+	String get playbackNotAllowedBodyMobile => 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.';
 
 	/// en: 'Logs uploaded'
 	String get logsUploaded => 'Logs uploaded';
@@ -2501,6 +2510,33 @@ class Translations$messages$en {
 
 	/// en: 'Go back'
 	String get unplayableMediaBack => 'Go back';
+
+	/// en: 'Switch to ${resolution}'
+	String unplayableMediaSwitchTo({required Object resolution}) => 'Switch to ${resolution}';
+
+	/// en: 'This device can't open this version'
+	String get unsupportedFormatTitle => 'This device can\'t open this version';
+
+	/// en: 'There is another version of this video that it can open.'
+	String get unsupportedFormatOtherVersion => 'There is another version of this video that it can open.';
+
+	/// en: 'You can try anyway, but the video may freeze or show no picture.'
+	String get unsupportedFormatNoOther => 'You can try anyway, but the video may freeze or show no picture.';
+
+	/// en: 'Format: ${format}'
+	String unsupportedFormatDetail({required Object format}) => 'Format: ${format}';
+
+	/// en: 'The video is loading slowly'
+	String get slowPlaybackTitle => 'The video is loading slowly';
+
+	/// en: 'It should play without stopping in ${resolution}.'
+	String slowPlaybackLighter({required Object resolution}) => 'It should play without stopping in ${resolution}.';
+
+	/// en: 'It could be the internet, the server or this device.'
+	String get slowPlaybackNoLighter => 'It could be the internet, the server or this device.';
+
+	/// en: 'Keep going'
+	String get slowPlaybackKeepGoing => 'Keep going';
 }
 
 // Path: subtitlingStyling
@@ -3649,6 +3685,9 @@ class Translations$liveTv$en {
 	/// en: 'No DVR configured on any server'
 	String get noDvr => 'No DVR configured on any server';
 
+	/// en: 'Your server has no live TV yet.'
+	String get noLiveTv => 'Your server has no live TV yet.';
+
 	/// en: 'Live TV server is not available.'
 	String get serverUnavailable => 'Live TV server is not available.';
 
@@ -4418,6 +4457,9 @@ class Translations$downloads$en {
 
 	/// en: 'the file could not be saved on this device'
 	String get reasonFileNotSaved => 'the file could not be saved on this device';
+
+	/// en: 'this server only answered without a secure connection (https)'
+	String get reasonNoSecureAddress => 'this server only answered without a secure connection (https)';
 
 	/// en: 'the partial download could not be resumed'
 	String get reasonCannotResume => 'the partial download could not be resumed';
@@ -7831,6 +7873,7 @@ extension on Translations {
 			'videoControls.osdSubtitlesOff' => 'Subtitles: Off',
 			'videoControls.osdSubtitles' => ({required Object track}) => 'Subtitles: ${track}',
 			'videoControls.osdAudio' => ({required Object track}) => 'Audio: ${track}',
+			'messages.serverMessage' => 'Message from the server',
 			'messages.markedAsWatched' => 'Marked as watched',
 			'messages.markedAsUnwatched' => 'Marked as unwatched',
 			'messages.markedAsWatchedOffline' => 'Marked as watched (will sync when online)',
@@ -7881,12 +7924,14 @@ extension on Translations {
 			'messages.switchingToCompatiblePlayer' => 'Switching to compatible player...',
 			'messages.serverLimitTitle' => 'Playback failed',
 			'messages.serverLimitBody' => 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.',
+			'messages.serverLimitBodyMobile' => 'Server error (HTTP 500). A bandwidth/transcoding limit likely rejected this session. Ask the owner to adjust it.',
 			'messages.mediaUnreadableTitle' => 'File unavailable',
 			'messages.mediaUnreadableBody' => 'The server found this item but could not read its file (HTTP 404). The file was probably moved, deleted, or its storage is offline. Ask the server owner to check the file and rescan the library.',
 			'messages.serverBusyTitle' => 'Stream unavailable',
 			'messages.serverBusyBody' => 'The server kept refusing to stream this file (HTTP 503). It may be restarting, busy, or the file\'s storage may be offline. Try again in a moment — if it keeps happening, ask the server owner to check the server and the file\'s storage.',
 			'messages.playbackNotAllowedTitle' => 'Playback not allowed',
 			'messages.playbackNotAllowedBody' => 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.',
+			'messages.playbackNotAllowedBodyMobile' => 'The server refused to stream this item (HTTP 403). Your account may not have permission to play it, or the server may only allow playback on its local network.',
 			'messages.logsUploaded' => 'Logs uploaded',
 			'messages.logsUploadFailed' => 'Failed to upload logs',
 			'messages.logId' => 'Log ID',
@@ -7902,6 +7947,15 @@ extension on Translations {
 			'messages.unplayableMediaPlayVersion' => ({required Object resolution}) => 'Play ${resolution} version',
 			'messages.unplayableMediaTryAnyway' => 'Try anyway',
 			'messages.unplayableMediaBack' => 'Go back',
+			'messages.unplayableMediaSwitchTo' => ({required Object resolution}) => 'Switch to ${resolution}',
+			'messages.unsupportedFormatTitle' => 'This device can\'t open this version',
+			'messages.unsupportedFormatOtherVersion' => 'There is another version of this video that it can open.',
+			'messages.unsupportedFormatNoOther' => 'You can try anyway, but the video may freeze or show no picture.',
+			'messages.unsupportedFormatDetail' => ({required Object format}) => 'Format: ${format}',
+			'messages.slowPlaybackTitle' => 'The video is loading slowly',
+			'messages.slowPlaybackLighter' => ({required Object resolution}) => 'It should play without stopping in ${resolution}.',
+			'messages.slowPlaybackNoLighter' => 'It could be the internet, the server or this device.',
+			'messages.slowPlaybackKeepGoing' => 'Keep going',
 			'subtitlingStyling.text' => 'Text',
 			'subtitlingStyling.border' => 'Border',
 			'subtitlingStyling.background' => 'Background',
@@ -8109,6 +8163,8 @@ extension on Translations {
 			'errors.connectionTimeout' => ({required Object context}) => 'Connection timeout while loading ${context}',
 			'errors.connectionFailed' => 'Unable to connect to media server',
 			'errors.unableToLoad' => ({required Object context}) => 'Unable to load ${context}. Please try again.',
+			_ => null,
+		} ?? switch (path) {
 			'errors.noClientAvailable' => 'No client available',
 			'errors.pleaseEnterToken' => 'Please enter a token',
 			'errors.invalidToken' => 'Invalid token',
@@ -8121,8 +8177,6 @@ extension on Translations {
 			'errors.reasonRefused' => 'the server refused the request',
 			'errors.reasonNotFound' => 'the item is no longer on the server',
 			'errors.reasonServerError' => 'the server reported an error',
-			_ => null,
-		} ?? switch (path) {
 			'errors.reasonCancelled' => 'the request was cancelled',
 			'errors.reasonUnexpected' => 'an unexpected error occurred',
 			'libraries.title' => 'Libraries',
@@ -8438,6 +8492,7 @@ extension on Translations {
 			'liveTv.guide' => 'Guide',
 			'liveTv.noChannels' => 'No channels available',
 			'liveTv.noDvr' => 'No DVR configured on any server',
+			'liveTv.noLiveTv' => 'Your server has no live TV yet.',
 			'liveTv.serverUnavailable' => 'Live TV server is not available.',
 			'liveTv.serverNotConnected' => 'Live TV server is not connected.',
 			'liveTv.noPrograms' => 'No program data available',
@@ -8622,6 +8677,8 @@ extension on Translations {
 			'downloads.deleteConfirm' => ({required Object title}) => 'Delete "${title}" from this device?',
 			'downloads.cancelledDownloadTitle' => 'Canceled Download',
 			'downloads.cancelledDownloadMessage' => 'This download was canceled. What would you like to do?',
+			_ => null,
+		} ?? switch (path) {
 			'downloads.allEpisodesAlreadyDownloaded' => 'All episodes already downloaded',
 			'downloads.resumeDownload' => 'Resume download',
 			'downloads.cancelledDownload' => 'Canceled download',
@@ -8635,8 +8692,6 @@ extension on Translations {
 			'downloads.downloadingTooltip' => 'Downloading...',
 			'downloads.downloadingFilesTooltip' => ({required Object files}) => 'Downloading ${files}',
 			'downloads.noDownloadsTree' => 'No downloads',
-			_ => null,
-		} ?? switch (path) {
 			'downloads.pauseAll' => 'Pause all',
 			'downloads.resumeAll' => 'Resume all',
 			'downloads.deleteAll' => 'Delete all',
@@ -8719,6 +8774,7 @@ extension on Translations {
 			'downloads.errorHttpStatus' => ({required Object status}) => 'Download failed (HTTP ${status})',
 			'downloads.errorPostProcessing' => ({required Object reason}) => 'Post-processing failed: ${reason}',
 			'downloads.reasonFileNotSaved' => 'the file could not be saved on this device',
+			'downloads.reasonNoSecureAddress' => 'this server only answered without a secure connection (https)',
 			'downloads.reasonCannotResume' => 'the partial download could not be resumed',
 			'downloads.reasonDeviceStorageFull' => 'this device is out of storage',
 			'downloads.notificationDownloading' => 'Downloading...',

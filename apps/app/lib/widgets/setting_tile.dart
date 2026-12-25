@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../cgflix/cgflix_configuracoes.dart';
 import '../cgflix/cgflix_controles.dart';
+import '../design/componentes/grupo_de_linhas.dart';
 import '../screens/settings/settings_utils.dart';
 import '../services/settings_service.dart';
 import '../services/settings_mutation_service.dart';
@@ -64,6 +65,49 @@ class _SettingRow extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// Linha com o valor de agora: à direita no celular, embaixo do título no resto do app.
+///
+/// Um valor comprido fica embaixo também no celular: à direita ele cortaria e espremeria o título.
+class SettingValueTile extends StatelessWidget {
+  const SettingValueTile({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.valor,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String valor;
+  final VoidCallback onTap;
+
+  /// Maior valor, em letras, que cabe à direita na menor tela sem cortar.
+  static const int _cabeAoLado = 18;
+
+  @override
+  Widget build(BuildContext context) {
+    final aoLado = cgflixAjustesNoCelular(context) && valor.length <= _cabeAoLado;
+    return _SettingRow(
+      icon: icon,
+      title: title,
+      subtitle: aoLado ? null : Text(valor),
+      trailing: aoLado ? _ValorEAberta(valor) : null,
+      onTap: onTap,
+    );
+  }
+}
+
+class _ValorEAberta extends StatelessWidget {
+  const _ValorEAberta(this.valor);
+
+  final String valor;
+
+  @override
+  Widget build(BuildContext context) =>
+      Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: [ValorDaLinha(valor), const AppIcon(cgflixChevron)]);
 }
 
 /// SwitchListTile bound to a [Pref<bool>].
@@ -218,10 +262,10 @@ class SettingSelectionTile<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<T>(
       valueListenable: SettingsService.instance.listenable(pref),
-      builder: (_, value, _) => _SettingRow(
+      builder: (_, value, _) => SettingValueTile(
         icon: icon,
         title: title,
-        subtitle: Text(subtitleBuilder(value)),
+        valor: subtitleBuilder(value),
         onTap: () async {
           final picked = await showSelectionDialog<T>(
             context: context,

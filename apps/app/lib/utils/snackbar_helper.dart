@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../cgflix/cgflix_feedback.dart';
+import '../cgflix/cgflix_theme.dart' show cgflixFontFamily;
 import '../navigation/profile_navigation_scope.dart';
 import 'layout_constants.dart';
 import 'platform_detector.dart';
@@ -130,6 +131,49 @@ void showMainSnackBar(String message, {Duration duration = AppDurations.snackBar
     ..removeCurrentSnackBar()
     ..showSnackBar(
       _buildSnackBar(messenger.context, messenger, content: Text(message), backgroundColor: null, duration: duration),
+    );
+}
+
+/// Mensagem de quem administra o servidor. A mais recente troca a anterior, o
+/// toque fecha e ela some sozinha. [sobreOVideo] a põe na frente do player.
+void showServerMessageSnackBar({
+  required String titulo,
+  required String texto,
+  required Duration duracao,
+  required bool sobreOVideo,
+}) {
+  final daRaiz = rootScaffoldMessengerKey.currentState;
+  final messenger = sobreOVideo ? daRaiz : profileNavigationRegistry.mainScaffoldMessenger ?? daRaiz;
+  if (messenger == null) return;
+  messenger
+    ..removeCurrentSnackBar()
+    ..showSnackBar(
+      _buildSnackBar(
+        messenger.context,
+        messenger,
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              titulo,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: cgflixFontFamily, fontWeight: FontWeight.w600),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              texto,
+              maxLines: 10,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: cgflixFontFamily),
+            ),
+          ],
+        ),
+        backgroundColor: null,
+        duration: duracao,
+        dismissible: true,
+      ),
     );
 }
 

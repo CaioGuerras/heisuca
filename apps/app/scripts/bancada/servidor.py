@@ -1,10 +1,13 @@
 """Sessão temporária da bancada. Sem nomes/tokens em mensagens de erro ou logs."""
 import json
+import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 
 
 class BancadaIndisponivel(Exception):
@@ -15,7 +18,30 @@ class RestauracaoFalhou(Exception):
     pass
 
 
+# Conta só da bancada, com senha, vinda dos segredos do repositório: as capturas e os registros são públicos e
+# podem mostrar o nome dela. O padrão sem senha é o do servidor falso (abertura.py) e dos testes.
+CONTA_DE_MENTIRA = 'teste-sem-senha'
+CONTA = os.environ.get('HEISUCA_CI_CONTA', '').strip() or CONTA_DE_MENTIRA
+SENHA = os.environ.get('HEISUCA_CI_SENHA', '').strip('\r\n')  # espaço pode ser parte da senha
+
+
+def exigir_segredos(base, conta, senha):
+    if not (base and conta and senha) or conta == CONTA_DE_MENTIRA:
+        raise BancadaIndisponivel('Segredos da bancada não foram disponibilizados ao job.')
+
+
 CAMPOS = ('Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate', 'IsFavorite', 'Likes', 'Rating', 'Key')
+
+
+# Trabalhos do CI que usam a conta ao mesmo tempo. Cada filme é de um só deles, pelo Id: a lista muda com o filtro e
+# com o histórico, então a posição nela não separa ninguém. Os dois perfis da TV rodam um depois do outro
+# (max-parallel: 1). Limite: o mesmo trabalho em dois ramos ao mesmo tempo ainda pode dividir um filme.
+VEZES = ('bancada', 'desastrado', 'tv')
+
+
+def de_outro_trabalho(item_id):
+    job = os.environ.get('GITHUB_JOB')
+    return job in VEZES and zlib.crc32(item_id.encode()) % len(VEZES) != VEZES.index(job)
 
 
 def estado(data):
@@ -72,8 +98,8 @@ class Servidor:
             self.ultimo_erro = f'{method} /{"/".join(re.sub(r"[0-9a-fA-F-]{20,}", "<id>", x) for x in secoes)} -> {motivo}'
             raise BancadaIndisponivel('Servidor não respondeu à operação da bancada.') from None
 
-    def autenticar(self, name):
-        result = self.request('POST', '/Users/AuthenticateByName', {'Username': name, 'Pw': ''})
+    def autenticar(self, name, senha=''):
+        result = self.request('POST', '/Users/AuthenticateByName', {'Username': name, 'Pw': senha})
         self.token, self.user = result['AccessToken'], result['User']['Id']
 
     def ocupado(self, exceto_device=None, item=None):
@@ -126,12 +152,16 @@ class Servidor:
                     streams = row['MediaSources'][0].get('MediaStreams', [])
                 avc = any(stream.get('Type') == 'Video' and stream.get('Codec', '').lower() in ('h264', 'avc')
                           for stream in streams)
-                candidatos.append((not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
-            for _, _, _, _, row in sorted(candidatos, key=lambda choice: choice[:4]):
+                candidatos.append((de_outro_trabalho(row['Id']), not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
+            candidatos.sort(key=lambda choice: choice[:5])
+            ultima = len(rows) < 200
+            for de_outro, *_, row in candidatos:
+                if de_outro and not ultima:
+                    break  # ainda pode haver um filme só deste trabalho nas próximas páginas
                 video = self.item(row['Id'])
                 if not apenas_intacto or intacto(video.get('UserData', {})):
                     return video
-            if len(rows) < 200:
+            if ultima:
                 break
             offset += len(rows)
         raise BancadaIndisponivel('Nenhum filme sem histórico com duração suficiente para o percurso.'
@@ -140,11 +170,15 @@ class Servidor:
     def logout(self):
         self.request('POST', '/Sessions/Logout')
 
-    def restaurar(self, item_id, anterior, apenas_intacto=True):
+    def restaurar(self, item_id, anterior, apenas_intacto=True, espera=0):
+        """[espera]: segundos para outra sessão da mesma conta (outro trabalho do CI) largar o item."""
         if apenas_intacto and not intacto(anterior):
             raise RestauracaoFalhou('Restauração recusada: o item já tinha histórico antes do teste.')
-        if self.ocupado(item=item_id):
-            raise RestauracaoFalhou('Restauração pendente: outra sessão está usando o item.')
+        limite = time.monotonic() + espera
+        while self.ocupado(item=item_id):
+            if time.monotonic() >= limite:
+                raise RestauracaoFalhou('Restauração pendente: outra sessão está usando o item.')
+            time.sleep(5)
         if intacto(anterior):
             self.request('DELETE', f'/Users/{self.user}/PlayedItems/{item_id}')
             atual = self.item(item_id)['UserData']
@@ -165,26 +199,18 @@ class Servidor:
                     pass
 
 
-def selecionar(base, names, factory=Servidor):
-    ultimo = None  # 'GET /Sessions -> HTTP 401': sem isto a causa some atrás de "nenhuma conta livre"
-    for name in names:
-        name = name.strip()
-        if not name or name.lower().endswith('-kids'):
-            continue
-        client = factory(base)
-        try:
-            client.autenticar(name)
-            if client.ocupado():
+def abrir_conta(base, conta, senha, factory=Servidor):
+    """Entra com a conta da bancada e escolhe o vídeo. Outro job do CI pode estar tocando com a mesma conta."""
+    client = factory(base)
+    try:
+        client.autenticar(conta, senha)
+        return client, client.escolher_video()
+    except BancadaIndisponivel as erro:
+        if client.token:
+            try:
                 client.logout()
-                continue
-            video = client.escolher_video()
-            return client, name, video
-        except BancadaIndisponivel:
-            ultimo = getattr(client, 'ultimo_erro', None) or ultimo
-            if client.token:
-                try:
-                    client.logout()
-                except BancadaIndisponivel:
-                    pass
-    motivo = f' Último erro do servidor: {ultimo}.' if ultimo else ''
-    raise BancadaIndisponivel('Nenhuma conta livre com vídeo seguro disponível.' + motivo)
+            except BancadaIndisponivel:
+                pass
+        ultimo = getattr(client, 'ultimo_erro', None)  # sem isto a causa some atrás da mensagem genérica
+        motivo = f' Último erro do servidor: {ultimo}.' if ultimo else ''
+        raise BancadaIndisponivel(f'A conta da bancada não abriu: {erro}{motivo}') from None

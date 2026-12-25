@@ -12,6 +12,8 @@ import '../../cgflix/cgflix_login_checks.dart';
 import '../../connection/connection.dart';
 import '../../connection/connection_registry.dart';
 import '../../exceptions/media_server_exceptions.dart';
+import '../../features/adicionar/tela_adicionar.dart';
+import '../../features/tema_da_v2.dart';
 import '../../focus/card_focus_scope.dart';
 import '../../focus/focusable_button.dart';
 import '../../focus/focusable_text_field.dart';
@@ -93,13 +95,32 @@ class AddJellyfinScreen extends StatefulWidget {
   final FutureOr<JellyfinConnectionAuthService> Function()? _authServiceFactory;
   final FutureOr<List<DiscoveredJellyfinServer>> Function()? _localDiscoveryFactory;
 
+  /// A tela do celular ("Onde estão seus filmes?"): um endereço só, e o app descobre se é Jellyfin ou Emby.
+  final bool _celular;
+  final VoidCallback? _aoUsarPlex;
+  final VoidCallback? _aoUsarOutroPerfil;
+
   const AddJellyfinScreen({
     super.key,
     this.targetProfile,
     this.dialect = MediaBrowserDialect.jellyfin,
     @visibleForTesting this._authServiceFactory,
     @visibleForTesting this._localDiscoveryFactory,
-  });
+  }) : _celular = false,
+       _aoUsarPlex = null,
+       _aoUsarOutroPerfil = null;
+
+  /// O dialeto daqui é só o ponto de partida: quem manda é o que o servidor responde.
+  /// [aoUsarOutroPerfil] nulo tira a linha "Usar a conexão de outro perfil".
+  const AddJellyfinScreen.celular({
+    super.key,
+    this.targetProfile,
+    required VoidCallback this._aoUsarPlex,
+    this._aoUsarOutroPerfil,
+    @visibleForTesting this._authServiceFactory,
+    @visibleForTesting this._localDiscoveryFactory,
+  }) : dialect = MediaBrowserDialect.jellyfin,
+       _celular = true;
 
   @override
   State<AddJellyfinScreen> createState() => _AddJellyfinScreenState();
@@ -129,6 +150,14 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
   JellyfinEndpointRaceResult? _serverEndpoint;
   List<DiscoveredJellyfinServer> _localServers = const [];
   bool _isDiscoveringLocalServers = true;
+
+  /// Servidores que vieram das conexões guardadas, e não da rede.
+  Set<String> _servidoresJaUsados = const {};
+
+  /// O servidor escolhido na rede só anunciou `http://`, que o app recusa: o erro precisa dizer isso.
+  bool _anunciouSemProtecao = false;
+
+  MediaBrowserDialect get _dialeto => widget._celular ? _serverInfo?.dialect ?? widget.dialect : widget.dialect;
   bool _quickConnectEnabled = false;
   int _localDiscoveryAttemptId = 0;
 
@@ -168,7 +197,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       }
       final existing = existingConnections
           .whereType<JellyfinConnection>()
-          .where((c) => c.dialect == widget.dialect)
+          .where((c) => widget._celular || c.dialect == widget.dialect)
           .map(
             (c) => DiscoveredJellyfinServer(
               address: c.baseUrl,
@@ -176,15 +205,22 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
               name: c.serverName,
               dialect: c.dialect,
             ),
-          );
+          )
+          .toList();
 
       final factory = widget._localDiscoveryFactory;
       final lanServers = factory != null
           ? await factory()
-          : await JellyfinLanDiscoveryService().discover(
-              dialect: widget.dialect,
-              responseWindow: const Duration(milliseconds: 1300),
-            );
+          : [
+              for (final achados in await Future.wait([
+                for (final dialeto in widget._celular ? MediaBrowserDialect.values : [widget.dialect])
+                  JellyfinLanDiscoveryService().discover(
+                    dialect: dialeto,
+                    responseWindow: const Duration(milliseconds: 1300),
+                  ),
+              ]))
+                ...achados,
+            ];
       if (!mounted || attemptId != _localDiscoveryAttemptId) return;
 
       // Deduplicate by machine ID
@@ -193,6 +229,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       final servers = JellyfinLanDiscoveryService.sortDiscoveredServers(combined.where((s) => seen.add(s.id)));
       setState(() {
         _localServers = servers;
+        _servidoresJaUsados = {for (final c in existing) c.id};
         _isDiscoveringLocalServers = false;
         _syncDiscoveredServerFocusNodes(servers);
       });
@@ -218,13 +255,24 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
     _quickConnectEnabled = false;
   }
 
+  /// O caminho fica: atrás de um proxy o servidor pode morar em `/jellyfin`. A porta sai, porque a do
+  /// http não atende https.
+  static String _semEsquemaNemPorta(String endereco) {
+    final uri = Uri.parse(endereco);
+    return '${uri.host}${uri.path.replaceFirst(RegExp(r'/+$'), '')}';
+  }
+
   Future<void> _useDiscoveredServer(DiscoveredJellyfinServer server) async {
     if (busy) return;
+    final semProtecao = widget._celular && cgflixIsCleartextRefused(server.address);
     setState(() {
-      _urlController.text = server.address;
+      // Em casa é comum o servidor anunciar só o http://. Vale tentar o mesmo aparelho com proteção.
+      _urlController.text = semProtecao ? _semEsquemaNemPorta(server.address) : server.address;
       _clearResolvedServer();
     });
+    _anunciouSemProtecao = semProtecao;
     await _probe();
+    _anunciouSemProtecao = false;
   }
 
   Future<void> _probe() async {
@@ -232,7 +280,11 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       setErrorText(problem); // CGFLIX: endereço vazio ou torto, em português claro
       return;
     }
-    final input = JellyfinEndpointDiscovery.buildUserInputCandidates(_enteredUrls(), dialect: widget.dialect);
+    final input = JellyfinEndpointDiscovery.buildUserInputCandidates(
+      _enteredUrls(),
+      // As portas do Emby incluem as do Jellyfin: sem saber qual é, tenta todas.
+      dialect: widget._celular ? MediaBrowserDialect.emby : widget.dialect,
+    );
     if (input.probeBaseUrls.isEmpty) {
       setErrorText(t.addServer.enterMediaBrowserUrlError(product: widget.dialect.productName));
       return;
@@ -246,7 +298,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
           baseUrlValidationGroups: input.validationBaseUrlGroups,
         );
         final serverDialect = endpoint.serverInfo.dialect ?? widget.dialect;
-        final qcEnabled = widget.dialect.supportsQuickConnect && serverDialect.supportsQuickConnect
+        final qcEnabled = (widget._celular || widget.dialect.supportsQuickConnect) && serverDialect.supportsQuickConnect
             ? await auth.isQuickConnectEnabled(endpoint.activeBaseUrl)
             : false;
         if (!mounted) return false;
@@ -254,7 +306,8 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
           _serverEndpoint = endpoint;
           _serverInfo = endpoint.serverInfo;
           _quickConnectEnabled = qcEnabled;
-          _urlController.text = endpoint.baseUrls.join('\n');
+          // No celular o campo tem uma linha e a pessoa pode voltar a ele: fica o que ela digitou.
+          if (!widget._celular) _urlController.text = endpoint.baseUrls.join('\n');
         });
         // On TV, typing a username/password with a remote is misery — auto-jump
         // to Quick Connect when the server supports it. Mirrors the
@@ -263,7 +316,10 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
         if (!autoStart) requestFocusAfterFrame(_usernameFocus);
         return autoStart;
       },
-      errorMapper: (e) => e is MediaServerUrlException
+      errorMapper: (e) => _anunciouSemProtecao
+          ? 'Esse servidor não respondeu com proteção (https://). '
+                'Peça o endereço https:// a quem cuida dele.'
+          : e is MediaServerUrlException
           ? e.display ?? e.message
           : t.addServer.couldNotReachServer(error: localizedErrorReason(e)),
     );
@@ -308,7 +364,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       },
       errorMapper: (e) {
         if (e is MediaServerAuthException) return e.display ?? e.message;
-        appLogger.e('Add ${widget.dialect.productName} failed', error: e);
+        appLogger.e('Add ${_dialeto.productName} failed', error: e);
         return t.addServer.signInFailed(error: localizedErrorReason(e));
       },
     );
@@ -318,7 +374,7 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
     final info = _serverInfo;
     final endpoint = _serverEndpoint;
     if (info == null || endpoint == null) return;
-    if (!widget.dialect.supportsQuickConnect || !(info.dialect ?? widget.dialect).supportsQuickConnect) return;
+    if (!_dialeto.supportsQuickConnect || !(info.dialect ?? widget.dialect).supportsQuickConnect) return;
     final attemptId = beginQuickConnectAttempt();
     await runAsync<void>(
       () async {
@@ -465,12 +521,83 @@ class _AddJellyfinScreenState extends State<AddJellyfinScreen>
       clientName: jellyfinClientName(identity),
       clientVersion: clientVersion,
       deviceName: jellyfinDeviceName(identity),
-      dialect: widget.dialect,
+      dialect: _dialeto,
+      produto: widget._celular && _serverInfo == null ? 'Jellyfin ou Emby' : null,
+    );
+  }
+
+  void _trocarServidor() {
+    setErrorText(null);
+    setState(_clearResolvedServer);
+  }
+
+  Widget _buildCelular(BuildContext context) {
+    final codigo = quickConnectCode;
+    final info = _serverInfo;
+    final voltar = Navigator.of(context).maybePop;
+    final Widget etapa;
+    if (codigo != null) {
+      etapa = EtapaDoCodigo(codigo: codigo, erro: errorText, aoCancelar: cancelQuickConnect);
+    } else if (info != null) {
+      etapa = EtapaDaConta(
+        servidor: info.serverName,
+        produto: [_dialeto.productName, info.version].join(' ').trim(),
+        usuario: _usernameController,
+        senha: _passwordController,
+        focoDoUsuario: _usernameFocus,
+        focoDaSenha: _passwordFocus,
+        senhaVisivel: _cgflixShowPassword,
+        ocupado: busy,
+        erro: errorText,
+        aoMudar: () => setErrorText(null),
+        aoMostrarSenha: () => setState(() => _cgflixShowPassword = !_cgflixShowPassword),
+        aoEntrar: _signIn,
+        aoTrocar: _trocarServidor,
+        aoVoltar: voltar,
+        aoUsarOutroAparelho: _quickConnectEnabled ? _startQuickConnect : null,
+      );
+    } else {
+      etapa = EtapaDoEndereco(
+        endereco: _urlController,
+        foco: _urlFocus,
+        procurando: busy,
+        erro: errorText,
+        achados: [
+          for (final servidor in _localServers)
+            ServidorAchado(
+              chave: servidor.id,
+              nome: servidor.name,
+              jaUsado: _servidoresJaUsados.contains(servidor.id),
+              aoConectar: () => _useDiscoveredServer(servidor),
+            ),
+        ],
+        outros: [
+          OutroJeito(titulo: 'Entrar com a conta Plex', aoTocar: widget._aoUsarPlex!),
+          if (widget._aoUsarOutroPerfil case final abrir?)
+            OutroJeito(titulo: t.addServer.borrowFromAnotherProfile, aoTocar: abrir),
+        ],
+        aoMudar: () => setErrorText(null),
+        aoContinuar: _probe,
+        aoVoltar: voltar,
+      );
+    }
+
+    return PopScope(
+      // O voltar desfaz uma etapa por vez. Com um pedido no ar, sai da tela, como antes.
+      canPop: codigo == null && (info == null || busy),
+      onPopInvokedWithResult: (saiu, _) {
+        if (saiu) return;
+        codigo != null ? cancelQuickConnect() : _trocarServidor();
+      },
+      child: SobOTemaDaV2(
+        child: Form(key: _formKey, child: etapa),
+      ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    if (widget._celular) return _buildCelular(context);
     final theme = Theme.of(context);
     return FocusedScrollScaffold(
       title: Text(t.addServer.addMediaBrowserTitle(product: widget.dialect.productName)),

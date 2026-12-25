@@ -6,9 +6,10 @@ import 'package:heisuca/services/download_manager_service.dart';
 import 'package:heisuca/services/download_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:heisuca/design/componentes/botao.dart';
+import 'package:heisuca/design/componentes/pilula_de_escolha.dart';
 import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/design/tema.dart';
+import 'package:heisuca/features/baixados/cartao_baixado.dart';
 import 'package:heisuca/features/baixados/ligacao.dart';
 import 'package:heisuca/features/baixados/modelo.dart';
 import 'package:heisuca/features/baixados/tela_baixados.dart';
@@ -25,6 +26,19 @@ import 'package:heisuca/media/media_kind.dart';
 import 'package:heisuca/models/download_models.dart';
 
 import '../design/componentes/apoio.dart';
+
+/// A fita de episódios também rola: a lista da tela é sempre a primeira.
+Future<void> _rolarAte(WidgetTester tester, Finder alvo, double passo) =>
+    tester.scrollUntilVisible(alvo, passo, scrollable: find.byType(Scrollable).first);
+
+/// Apagar e a regra de limpeza ficam atrás de "Editar".
+Future<void> _editar(WidgetTester tester) async {
+  await tester.tap(find.text('Editar'));
+  await tester.pumpAndSettle();
+}
+
+/// O episódio pelo que o leitor de tela diz: "nome, estado, ação".
+Finder _episodio(String rotulo) => find.byWidgetPredicate((w) => w is Toque && w.rotulo == rotulo);
 
 GrupoBaixado serie({
   VoidCallback? apagar,
@@ -143,12 +157,12 @@ class _PerfisDeTeste extends ChangeNotifier implements ActiveProfileProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Widget _ligacao(DownloadProvider baixados, _PerfisDeTeste perfis) => MultiProvider(
+Widget _ligacao(DownloadProvider baixados, _PerfisDeTeste perfis, {int? livres}) => MultiProvider(
   providers: [
     ChangeNotifierProvider<DownloadProvider>.value(value: baixados),
     ChangeNotifierProvider<ActiveProfileProvider>.value(value: perfis),
   ],
-  child: naTela(LigacaoDosBaixados(aoExplorar: () {})),
+  child: naTela(LigacaoDosBaixados(aoExplorar: () {}, medirEspaco: () async => livres)),
 );
 
 void main() {
@@ -160,7 +174,8 @@ void main() {
     final perfis = _PerfisDeTeste();
     await tester.pumpWidget(_ligacao(baixados, perfis));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Apagar vistos'), 150);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Apagar vistos'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar vistos'));
     await tester.pumpAndSettle();
@@ -177,7 +192,8 @@ void main() {
     final perfis = _PerfisDeTeste();
     await tester.pumpWidget(_ligacao(baixados, perfis));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Manter 3'), 150);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Manter 3'), 150);
     await tester.pumpAndSettle();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manter 3'));
@@ -194,6 +210,7 @@ void main() {
     await tester.pumpWidget(_ligacao(baixados, perfis));
     await tester.pumpAndSettle();
     expect(baixados.apagados, ['casa:1-7']);
+    await _editar(tester);
     expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.selected == true), findsOneWidget);
     perfis.trocar('perfil-2');
     baixados.adicionar(6);
@@ -251,11 +268,20 @@ void main() {
     baixados.depoisDeApagar = () async => perfis.trocar('perfil-2');
     await tester.pumpWidget(_ligacao(baixados, perfis));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Apagar vistos'), 150);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Apagar vistos'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar vistos'));
     await tester.pumpAndSettle();
     expect(baixados.apagados, ['casa:1-1']);
+  });
+
+  testWidgets('a ligação mostra o espaço livre do aparelho', (tester) async {
+    resetSharedPreferencesForTest();
+    final baixados = _BaixadosDeTeste()..adicionar(1);
+    await tester.pumpWidget(_ligacao(baixados, _PerfisDeTeste(), livres: 3 << 30));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('3,0 GB livres'), findsOneWidget);
   });
 
   testWidgets('ligação usa nome da série e ordena temporada e episódio', (tester) async {
@@ -275,10 +301,16 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('Nome da série')), findsWidgets);
     expect(
       find.byWidgetPredicate(
-        (w) => w is Semantics && w.properties.image == true && w.properties.label == 'Nome da série',
+        (w) =>
+            w is Semantics &&
+            w.properties.header == true &&
+            w.child is Text &&
+            (w.child! as Text).data == 'Nome da série',
       ),
       findsOneWidget,
     );
+    // Duas temporadas: o número diz de qual delas é o episódio.
+    expect(grupo.itens.map((i) => i.nome), ['T1:E1', 'T1:E3', 'T2:E1']);
     semantica.dispose();
   });
 
@@ -290,7 +322,8 @@ void main() {
     }
     await tester.pumpWidget(_ligacao(baixados, _PerfisDeTeste()));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Manter 3'), 150);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Manter 3'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manter 3'));
     await tester.pumpAndSettle();
@@ -306,20 +339,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(baixados.apagados, ['casa:1-4', 'casa:1-5', 'casa:1-7']);
     expect(baixados.downloads.containsKey('casa:1-6'), isTrue);
-    await tester.scrollUntilVisible(find.text('Não limpar'), 150);
+    await _rolarAte(tester, find.text('Não limpar'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Não limpar'));
     await tester.pumpAndSettle();
     final prefs = await SettingsService.getInstance();
     expect(prefs.prefs.containsKey('heisuca_v2_baixados_manter:perfil-1:casa:serie'), isFalse);
     expect(
-      find.byWidgetPredicate(
-        (w) =>
-            w is Semantics &&
-            w.properties.selected == true &&
-            w.child is Botao &&
-            (w.child as Botao).rotulo == 'Não limpar',
-      ),
+      find.byWidgetPredicate((w) => w is PilulaDeEscolha && w.selecionado == true && w.texto == 'Não limpar'),
       findsOneWidget,
     );
     baixados.adicionar(8, visto: true);
@@ -342,15 +369,15 @@ void main() {
       }
       await tester.pumpWidget(_ligacao(baixados, _PerfisDeTeste()));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Apagar').first, 150);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Apagar').first);
+      await _editar(tester);
+      final apagar = ehFilme ? find.text('Apagar').first : _episodio('Episódio 1, Pronto, apagar');
+      await tester.tap(apagar);
       await tester.pumpAndSettle();
       expect(baixados.apagados, isEmpty);
       await tester.tap(find.text('Cancelar'));
       await tester.pumpAndSettle();
       expect(baixados.apagados, isEmpty);
-      await tester.tap(find.text('Apagar').first);
+      await tester.tap(apagar);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Apagar').last);
       await tester.pumpAndSettle();
@@ -366,7 +393,8 @@ void main() {
     final perfis = _PerfisDeTeste();
     await tester.pumpWidget(_ligacao(baixados, perfis));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Manter 1'), 150);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Manter 1'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Manter 1'));
     await tester.pumpAndSettle();
@@ -449,7 +477,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Nada baixado ainda'), findsOneWidget);
-      expect(find.text('0 B em baixados no app'), findsOneWidget);
+      expect(find.text('Editar'), findsNothing);
       await tester.tap(find.text('Explorar'));
       expect(explorou, isTrue);
       expect(tester.takeException(), isNull);
@@ -458,19 +486,21 @@ void main() {
     testWidgets('${tema.nome}: série, filme, espaço e progresso', (tester) async {
       await tester.pumpWidget(
         naTela(
-          TelaBaixados(grupos: [serie(), filme], totalBytes: 1024 * 1024 + 512, aoExplorar: () {}),
+          TelaBaixados(grupos: [serie(), filme], totalBytes: 1024 * 1024 + 512, livres: 48 << 30, aoExplorar: () {}),
           tema: tema,
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Uma série'), findsOneWidget);
-      expect(find.text('2 episódios'), findsOneWidget);
-      expect(find.text('1,0 MB'), findsOneWidget);
-      expect(find.text('42 %'), findsOneWidget);
-      expect(tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator)).value, .42);
+      expect(find.text('Nenhum episódio pronto ainda'), findsOneWidget);
+      expect(find.text('1,0 MB usados, 48 GB livres'), findsOneWidget);
+      expect(find.text('42%'), findsOneWidget);
+      expect(tester.widget<CircularProgressIndicator>(find.byType(CircularProgressIndicator).first).value, .42);
       expect(find.byType(FundoTingido), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Um filme'), 250);
+      await _rolarAte(tester, find.text('Um filme'), 250);
       expect(find.text('Um filme'), findsOneWidget);
+      expect(find.text('Filme, 512 B'), findsOneWidget);
+      expect(find.text('Assistir'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
   }
@@ -492,13 +522,15 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pausar'));
-    await tester.tap(find.text('Retomar'));
-    await tester.scrollUntilVisible(find.text('Apagar vistos'), 150);
+    await tester.tap(_episodio('Primeiro episódio, Baixando, 42%, pausar'));
+    await tester.tap(_episodio('Segundo episódio, Parou, tentar de novo'));
+    expect(find.text('Apagar vistos'), findsNothing);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Apagar vistos'), 150);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Apagar vistos'));
     for (final n in [1, 3, 5]) {
-      await tester.scrollUntilVisible(find.text('Manter $n'), 150);
+      await _rolarAte(tester, find.text('Manter $n'), 150);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Manter $n'));
     }
@@ -506,6 +538,75 @@ void main() {
     expect(retomadas, 1);
     expect(limpezas, 1);
     expect(escolhas, [1, 3, 5]);
+    await _rolarAte(tester, find.text('Concluir'), -150);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Concluir'));
+    await tester.pumpAndSettle();
+    expect(find.text('Apagar vistos'), findsNothing);
+  });
+
+  testWidgets('Assistir abre o primeiro episódio pronto ainda não visto; a imagem também', (tester) async {
+    final abertos = <String>[];
+    ItemBaixado item(String chave, EstadoDaBaixa estado, {bool visto = false}) =>
+        ItemBaixado(chave: chave, titulo: chave, estado: estado, visto: visto, aoAssistir: () => abertos.add(chave));
+    await tester.pumpWidget(
+      naTela(
+        TelaBaixados(
+          grupos: [
+            GrupoBaixado(
+              chave: 's',
+              titulo: 'Uma série',
+              serie: true,
+              bytes: 0,
+              itens: [
+                item('e1', EstadoDaBaixa.pronto, visto: true),
+                item('e2', EstadoDaBaixa.pausado),
+                item('e3', EstadoDaBaixa.pronto),
+              ],
+            ),
+          ],
+          totalBytes: 0,
+          aoExplorar: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 de 3 episódios prontos'), findsOneWidget);
+    await tester.tap(find.text('Assistir'));
+    await tester.tapAt(tester.getTopLeft(find.byType(CartaoBaixado)) + const Offset(40, 20));
+    await tester.tap(_episodio('e1, Visto, assistir'));
+    expect(abertos, ['e3', 'e3', 'e1']);
+    // Editando, a imagem não abre nada: ali o toque é de apagar.
+    await _editar(tester);
+    expect(find.text('Assistir'), findsNothing);
+    await tester.tapAt(tester.getTopLeft(find.byType(CartaoBaixado)) + const Offset(40, 20));
+    expect(abertos, hasLength(3));
+  });
+
+  testWidgets('a fita abre no primeiro episódio não visto', (tester) async {
+    await tester.pumpWidget(
+      naTela(
+        TelaBaixados(
+          grupos: [
+            GrupoBaixado(
+              chave: 's',
+              titulo: 'Uma série',
+              serie: true,
+              bytes: 0,
+              itens: [
+                for (var i = 1; i <= 24; i++)
+                  ItemBaixado(chave: '$i', titulo: 'Ep $i', estado: EstadoDaBaixa.pronto, visto: i < 12),
+              ],
+            ),
+          ],
+          totalBytes: 0,
+          aoExplorar: () {},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Ep 1'), findsNothing);
+    expect(tester.getTopLeft(find.text('Ep 12')).dx, 16);
   });
 
   testWidgets('pausado também oferece Retomar', (tester) async {
@@ -555,6 +656,7 @@ void main() {
                 filme,
               ],
               totalBytes: 123,
+              livres: 48 << 30,
               aoExplorar: () {},
             ),
           ),
@@ -563,8 +665,12 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Um filme'), 200);
-    await tester.scrollUntilVisible(find.text('Apagar').last, 200);
+    await _rolarAte(tester, find.text('Um filme'), 200);
+    await _rolarAte(tester, find.text('Assistir'), 200);
+    expect(tester.takeException(), isNull);
+    await _rolarAte(tester, find.text('Editar'), -200);
+    await _editar(tester);
+    await _rolarAte(tester, find.text('Apagar'), 200);
     expect(find.text('Um filme'), findsOneWidget);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -583,14 +689,17 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    for (final toque in find.byType(Toque).evaluate()) {
-      final tamanho = tester.getSize(find.byWidget(toque.widget));
-      expect(tamanho.width, greaterThanOrEqualTo(48));
-      expect(tamanho.height, greaterThanOrEqualTo(48));
+    void conferirArea() {
+      for (final toque in find.byType(Toque).evaluate()) {
+        final tamanho = tester.getSize(find.byWidget(toque.widget));
+        expect(tamanho.width, greaterThanOrEqualTo(48));
+        expect(tamanho.height, greaterThanOrEqualTo(48));
+      }
     }
-    expect(find.byType(Botao), findsNWidgets(9));
+
+    conferirArea();
     expect(
-      tester.getSemantics(find.text('Retomar')),
+      tester.getSemantics(find.bySemanticsLabel('Segundo episódio, Parou, tentar de novo')),
       matchesSemantics(
         isButton: true,
         hasEnabledState: true,
@@ -598,9 +707,11 @@ void main() {
         hasTapAction: true,
         hasFocusAction: true,
         isFocusable: true,
-        label: 'Retomar',
+        label: 'Segundo episódio, Parou, tentar de novo',
       ),
     );
+    await _editar(tester);
+    conferirArea();
     expect(find.byWidgetPredicate((w) => w is Semantics && w.properties.selected == true), findsOneWidget);
     semantica.dispose();
   });

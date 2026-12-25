@@ -1,0 +1,145 @@
+name: Heisuca Abertura Android
+
+# Mede quando a abertura do app se repete ao sair e voltar, com um servidor falso: nenhuma conta, nenhum segredo.
+# Só roda quando muda o que decide isso, ou à mão.
+on:
+  push:
+    branches: ["claude/heisuca-**", "codex/heisuca-**"]
+    paths:
+      - ".github/workflows/heisuca-abertura-android.yml"
+      - "apps/app/scripts/bancada/abertura.py"
+      - "apps/app/scripts/bancada/servidor_falso.py"
+      - "apps/app/lib/services/app_exit_service.dart"
+      - "apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIcon*.kt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: heisuca-abertura-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  abertura:
+    name: Sair e voltar ao app (${{ matrix.versao }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        versao: [antes, depois]
+    env:
+      # Último commit em que "voltar" duas vezes no Início encerrava o app e a troca de ícone derrubava a tela: prova que
+      # a medida enxerga os dois defeitos.
+      COMMIT_ANTES: 6a9a1636
+    defaults:
+      run:
+        working-directory: apps/app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: ${{ matrix.versao == 'antes' && 50 || 1 }}
+      - name: Voltar ao código de antes do conserto
+        if: matrix.versao == 'antes'
+        working-directory: .
+        run: |
+          git checkout "$COMMIT_ANTES" -- apps/app/lib/screens/main_screen.dart apps/app/lib/services/app_exit_service.dart \
+            apps/app/android/app/src/main/kotlin/app/heisuca/MainActivity.kt \
+            apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIconChannel.kt
+          # Nasceu depois e usa o canal novo.
+          rm -f apps/app/android/app/src/main/kotlin/app/heisuca/CgflixAppIconWorker.kt
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.47.1"
+          channel: stable
+          cache: true
+      - name: Preparar KVM e espaço
+        id: ambiente
+        timeout-minutes: 10
+        run: |
+          runner_cores=$(nproc)
+          avd_cores=$runner_cores
+          if [ "$avd_cores" -gt 4 ]; then avd_cores=4; fi
+          echo "CPUs disponíveis: $runner_cores; CPUs do AVD: $avd_cores"
+          echo "cores=$avd_cores" >> "$GITHUB_OUTPUT"
+          # O runner padrão chega com ~14 GB livres; APK de depuração + Gradle + imagem do emulador não cabem
+          # (run 40228852177: "No space left on device" ao instalar a imagem). Só sai o que esta bancada não usa.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /usr/local/share/boost \
+            /usr/local/share/powershell /usr/local/share/chromium /usr/local/lib/node_modules \
+            /opt/hostedtoolcache/CodeQL /opt/hostedtoolcache/PyPy /opt/hostedtoolcache/go /opt/microsoft /opt/google
+          sudo docker image prune --all --force >/dev/null 2>&1 || true
+          df -h /
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules >/dev/null
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          mkdir -p .bancada/abertura
+      - name: Dependências
+        run: flutter pub get --no-example
+      - name: Compilar APK de depuração (app normal, sem integration_test)
+        env:
+          ORG_GRADLE_PROJECT_targetAbi: x86_64
+          ORG_GRADLE_PROJECT_heisucaPreview: "true"
+          GRADLE_OPTS: -Dorg.gradle.caching=false -Dorg.gradle.jvmargs=-Xmx3g
+        run: |
+          flutter build apk --debug --flavor direct --target-platform android-x64
+          cp build/app/outputs/flutter-apk/app-direct-debug.apk build/app/outputs/flutter-apk/app-debug.apk
+      - name: Liberar espaço da compilação antes do emulador
+        run: |
+          # A medida instala o APK pronto (abertura.py: adb install).
+          # Espaço é ganho extra (o runner já fica com ~32 GB livres): nunca derruba a bancada.
+          (cd android && ./gradlew --stop >/dev/null 2>&1) || true
+          pkill -f '[G]radleDaemon|[K]otlinCompileDaemon' || true
+          sleep 2
+          rm -rf "$HOME/.gradle/caches" "$HOME/.gradle/wrapper/dists" build/app/intermediates build/app/tmp \
+            build/app/kotlin build/app/generated || echo "Aviso: parte do cache do Gradle não saiu"
+          df -h /
+      - name: Emulador e medida
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
+        with:
+          # Emulator fixo no 37.4.5 (build 17302827): nenhuma queda do qemu em 18 partidas do teste completo (24 e 25/12),
+          # contra cerca de 9 em 41 no 37.2.13 (build 16740729). O 37.3.10 não serve: a tela vem com hierarquia vazia.
+          emulator-build: 17302827
+          api-level: 35
+          # Retoma a imagem da K para comparar foco/Activity sem misturar com a troca para AOSP.
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: ${{ steps.ambiente.outputs.cores }}
+          ram-size: 4096M
+          heap-size: 512M
+          disable-animations: false
+          # AOSP trace 40303114336: raster preso em glGetActiveUniform/qemu_pipe_read.
+          # swiftshader_indirect foi descontinuado no Emulator 36.4.9; usa o backend
+          # de software suportado escolhido pelo Emulator, sem trocar o motor do app.
+          # -feature -HostComposition: mesmo emulador e mesma correção da bancada (heisuca-bancada-android.yml): o qemu do
+          # Emulator 37.2.13 morria com SIGSEGV no renderizador do host. Medição: handoffs/NOITE_2026-11-16/ENTREGA_JARVIS.md.
+          emulator-options: -no-window -gpu software -feature -HostComposition -noaudio -no-boot-anim -camera-back none
+          working-directory: apps/app
+          script: |
+            # Run 43797998495: o adbd ainda reiniciava logo depois do boot e o "adb root" único caiu com "closed".
+            for tentativa in 1 2 3 4 5; do timeout 30 adb wait-for-device; if adb root; then break; fi; echo "Tentativa $tentativa/5 de adb root falhou, aguardando..."; sleep 3; done  # uma linha: o emulator-runner roda cada linha num sh -c separado
+            timeout 45 adb wait-for-device
+            adb shell id
+            test "$(adb shell id -u | tr -d '\r')" = 0
+            # 40312145102: pressão CPU 91%, main pronta esperando CPU por 169 s.
+            # Pixel 6 mantém ~411 x 914 dp: metade dos pixels por eixo e da densidade.
+            # Só o AVD muda; nenhuma redução de efeitos ou prazo no aplicativo.
+            adb shell wm size 540x1200
+            adb shell wm density 210
+            adb shell wm size
+            adb shell wm density
+            python3 scripts/bancada/abertura.py ${{ matrix.versao == 'depois' && '--exigir' || '' }}
+      - name: Guardar relatório, eventos e capturas
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: heisuca-abertura-${{ matrix.versao }}
+          path: apps/app/.bancada/abertura/
+          if-no-files-found: error
+          retention-days: 7

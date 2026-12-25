@@ -783,22 +783,170 @@ class TestTvBancada(unittest.TestCase):
         self.assertEqual(res['achados'][0]['codigo'], 'sem-leanback')
 
     @patch('tv.percorrer_tv')
-    @patch('tv.selecionar')
-    def test_main_percorre_com_conta_do_rodizio(self, mock_selecionar, mock_percorrer):
-        # A teste-sem-senha não tem bibliotecas: o percurso usa a conta livre com vídeo (run 41073856934).
+    @patch('tv.abrir_conta')
+    def test_main_percorre_com_a_conta_do_ci_e_nao_publica_nome_nem_senha(self, mock_abrir, mock_percorrer):
         cliente = Mock()
-        mock_selecionar.return_value = (cliente, 'conta-rodizio', {'Id': 'x'})
-        mock_percorrer.return_value = {'perfil': 'googletv-36', 'estado': VERDE, 'telas': [], 'achados': []}
-        ambiente = {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096', 'HEISUCA_TESTE_CONTAS': 'teste-sem-senha\nconta-rodizio'}
+        mock_abrir.return_value = (cliente, {'Id': 'x'})
+        mock_percorrer.return_value = {'perfil': 'googletv-36', 'estado': VERDE, 'telas': ['conta-ci', 'segredo-ci'],
+                                       'achados': []}
+        ambiente = {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096'}
         with tempfile.TemporaryDirectory() as pasta, patch.dict('os.environ', ambiente), \
+                patch('tv.CONTA', 'conta-ci'), patch('tv.SENHA', 'segredo-ci'), \
+                patch('sys.argv', ['tv.py', '--saida', pasta]), patch('tv.ROOT', Path(pasta)):
+            tv.main()
+            relatorio = (Path(pasta) / 'relatorio.json').read_text()
+        mock_abrir.assert_called_once_with('http://teste:8096', 'conta-ci', 'segredo-ci')
+        cliente.logout.assert_called_once()
+        self.assertEqual(mock_percorrer.call_args.kwargs['conta'], 'conta-ci')
+        self.assertEqual(mock_percorrer.call_args.kwargs['senha'], 'segredo-ci')
+        self.assertRegex(mock_percorrer.call_args.kwargs['aparelho'], r'^TV [0-9a-f]{8}$')
+        self.assertNotIn('conta-ci', relatorio)
+        self.assertNotIn('segredo-ci', relatorio)
+
+    @patch('tv.percorrer_tv')
+    @patch('tv.abrir_conta')
+    def test_main_sem_os_segredos_fica_vermelho_sem_abrir_o_app(self, mock_abrir, mock_percorrer):
+        with tempfile.TemporaryDirectory() as pasta, \
+                patch.dict('os.environ', {'HEISUCA_TESTE_SERVIDOR': 'http://teste:8096'}), patch('tv.SENHA', ''), \
                 patch('sys.argv', ['tv.py', '--saida', pasta]), patch('tv.ROOT', Path(pasta)):
             tv.main()
             relatorio = json.loads((Path(pasta) / 'relatorio.json').read_text())
-        mock_selecionar.assert_called_once_with('http://teste:8096', ['teste-sem-senha', 'conta-rodizio'])
-        cliente.logout.assert_called_once()
-        self.assertEqual(mock_percorrer.call_args.kwargs['conta'], 'conta-rodizio')
-        self.assertEqual(relatorio['conta'], 'rodízio')
-        self.assertNotIn('conta-rodizio', json.dumps(relatorio))
+        mock_abrir.assert_not_called()
+        mock_percorrer.assert_not_called()
+        self.assertEqual(relatorio['estado'], VERMELHO)
+        self.assertIn('Segredos da bancada', relatorio['motivo'])
+
+    @patch('subprocess.run')
+    def test_logcat_da_tv_sai_sem_servidor_conta_nem_senha(self, mock_run):
+        mock_run.return_value = Mock(returncode=0, stdout='I/flutter: conta-ci segredo-ci http://meu.servidor:8096/x ção'.encode())
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.CONTA', 'conta-ci'), patch('tv.SENHA', 'segredo-ci'):
+            destino = Path(pasta) / 'logcat-tv.log'
+            tv.salvar_logcat(destino, 'http://meu.servidor:8096')
+            texto = destino.read_text()
+        self.assertIn('I/flutter:', texto)
+        for privado in ('conta-ci', 'segredo-ci', 'meu.servidor'):
+            self.assertNotIn(privado, texto)
+
+    @patch('tv.time.sleep')
+    @patch('tv.acionar_concluir_teclado_virtual')
+    @patch('tv.limpar_overlay_teclado_tv')
+    @patch('tv.teclado_virtual_tv_aberto', return_value=False)
+    @patch('tv.dpad_center')
+    @patch('tv.tocar')
+    @patch('tv.preencher_campo_tv', return_value=True)
+    @patch('tv.reconhecer_tela_tv')
+    @patch('tv.dump_tv')
+    def test_login_com_senha_preenche_o_campo_e_nao_aciona_limpar(self, mock_dump, mock_tela, mock_preencher, _tocar,
+                                                                _centro, _aberto, mock_limpar, mock_concluir, _sono):
+        senha = {'text': '•' * len('segredo-ci'), 'desc': '', 'cls': 'android.widget.EditText', 'centro': (5, 5), 'bounds': (0, 0, 9, 9),
+                 'focused': True}
+        mock_dump.return_value = [senha]
+        mock_tela.side_effect = lambda _nos: 'inicio' if mock_concluir.called else 'login'
+        passos = []
+        with patch('tv.campo_abaixo_do_rotulo_tv', return_value=senha):
+            self.assertTrue(tv.fazer_login_tv('http://10.0.2.2:8096', 'conta-ci', 'segredo-ci', registrar=passos.append))
+        self.assertEqual([c.args[:2] for c in mock_preencher.call_args_list],
+                         [('SERVIDOR', 'http://10.0.2.2:8096'), ('USUÁRIO', 'conta-ci'), ('SENHA', 'segredo-ci')])
+        mock_limpar.assert_not_called()
+        mock_concluir.assert_called_once()
+        self.assertNotIn('segredo-ci', ' '.join(passos))
+
+    def _entrar_com_senha(self, toque_abre_o_teclado, sobra=0, na_tela=lambda senha: '•' * len(senha)):
+        """Faz o login numa TV de mentira. Devolve (resultado, senhas enviadas).
+
+        No app, tocar no campo já abre o teclado da tela, com o foco na tecla "1"; o centro do controle aperta essa tecla.
+        """
+        tv_falsa = {'aberto': False, 'senha': 'segredo-ci' + 'x' * sobra, 'enviadas': []}
+
+        def dump():
+            campo = {'text': na_tela(tv_falsa['senha']), 'desc': '', 'hint': '', 'cls': 'android.widget.EditText',
+                     'centro': (5, 5), 'bounds': (0, 0, 9, 9), 'focused': True}
+            teclas = [{'text': t, 'desc': '', 'hint': '', 'cls': 'android.view.View'} for t in ('Space', 'Del', 'Shift')]
+            return [campo] + (teclas if tv_falsa['aberto'] else [])
+
+        def tocar(_no):
+            tv_falsa['aberto'] = tv_falsa['aberto'] or toque_abre_o_teclado
+
+        def centro(*_):
+            if tv_falsa['aberto']:
+                tv_falsa['senha'] += '1'
+            tv_falsa['aberto'] = True
+
+        with patch('tv.dump_tv', side_effect=dump), patch('tv.tocar', side_effect=tocar), \
+             patch('tv.dpad_center', side_effect=centro), patch('tv.preencher_campo_tv', return_value=True), \
+             patch('tv.reconhecer_tela_tv', side_effect=lambda _: 'inicio' if tv_falsa['enviadas'] else 'login'), \
+             patch('tv.campo_abaixo_do_rotulo_tv', side_effect=lambda nos, _: nos[0]), patch('tv.time.sleep'), \
+             patch('tv.acionar_concluir_teclado_virtual',
+                   side_effect=lambda **_: tv_falsa['enviadas'].append(tv_falsa['senha'])):
+            return tv.fazer_login_tv('http://10.0.2.2:8096', 'conta-ci', 'segredo-ci'), tv_falsa['enviadas']
+
+    def test_abrir_o_teclado_da_senha_nao_digita_nada(self):
+        # Run 51785026830: a senha saiu com um "1" a mais, e o servidor respondeu "Usuário ou senha incorretos".
+        for toque_abre in (True, False):
+            with self.subTest(toque_abre_o_teclado=toque_abre):
+                self.assertEqual(self._entrar_com_senha(toque_abre), (True, ['segredo-ci']))
+
+    def test_senha_com_tamanho_errado_nao_e_enviada(self):
+        # Cada envio errado conta para o bloqueio da conta no servidor.
+        self.assertEqual(self._entrar_com_senha(True, sobra=1), (False, []))
+
+    def test_senha_que_nao_da_para_contar_nao_e_enviada(self):
+        # Sem a senha na leitura, ou só com oito bolinhas (iguais à dica do campo), o tamanho é desconhecido.
+        for na_tela in ('', '••••••••'):
+            with self.subTest(na_tela=na_tela):
+                self.assertEqual(self._entrar_com_senha(True, na_tela=lambda _senha: na_tela), (False, []))
+
+    def test_leitura_que_falha_uma_vez_nao_derruba_o_login(self):
+        leituras = iter(['', ''])
+        self.assertEqual(self._entrar_com_senha(True, na_tela=lambda senha: next(leituras, '*' * len(senha))),
+                         (True, ['segredo-ci']))
+
+    @patch('tv.time.sleep')
+    def test_senha_que_a_tecla_fisica_nao_preenche_nunca_e_digitada_por_tentativa(self, _sono):
+        # O teclado da tela só tem minúsculas e alguns sinais: a senha sairia errada, e o servidor bloqueia a conta.
+        campo = {'text': '•••', 'desc': '', 'cls': 'android.widget.EditText', 'bounds': (0, 0, 9, 9), 'centro': (5, 5)}
+        with patch('tv.dump_tv', return_value=[campo]), patch('tv.reconhecer_tela_tv', return_value='login'), \
+                patch('tv.campo_abaixo_do_rotulo_tv', return_value=campo), patch('tv.tamanho_do_campo_tv', return_value=3), \
+                patch('tv.fechar_teclado'), patch('tv.tocar'), patch('tv.dpad_center'), patch('tv.apagar_campo'), \
+                patch('tv.digitar') as fisica, patch('tv.digitar_dpad_tv_virtual_keyboard', return_value=True) as na_tela:
+            self.assertFalse(tv.preencher_campo_tv('SENHA', 'Segredo-CI'))
+            na_tela.assert_not_called()
+            self.assertEqual(fisica.call_count, 2)
+            tv.preencher_campo_tv('SERVIDOR', 'http://10.0.2.2:8096')
+            na_tela.assert_called()
+
+    def entrar(self, sucesso, aparelho='TV 1a2b3c4d'):
+        ordem = []
+        pare = RuntimeError('fim do que interessa')
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.checar_leanback', return_value=True), \
+                patch('tv.achar_apk', return_value=None), patch('tv.time.sleep'), patch('tv.salvar_logcat'), \
+                patch('tv.adb', side_effect=lambda *a, **_: ordem.append(' '.join(a))), \
+                patch('tv.abrir_app_tv', side_effect=lambda **_: ordem.append('abrir')), \
+                patch('tv.fazer_login_tv', side_effect=lambda *a, **_: ordem.append('login') or sucesso), \
+                patch('tv.sessoes.anotar', side_effect=lambda nome: ordem.append(f'anotar {nome}')), \
+                patch('tv.sessoes.anotar_login', side_effect=lambda _b, nome: ordem.append(f'anotar login {nome}')), \
+                patch('tv.capturar_png') as foto, patch('tv.reconhecer_tela_tv', return_value='login'), \
+                patch('tv.teclado_virtual_tv_aberto', return_value=True), \
+                patch('tv.dump_tv', side_effect=pare if sucesso else [[]]):
+            try:
+                res = tv.percorrer_tv('http://teste:8096', out_dir=pasta, conta='conta-ci', senha='s', aparelho=aparelho)
+            except RuntimeError as erro:
+                self.assertIs(erro, pare)
+                res = None
+            foto.assert_not_called()
+        return res, ordem
+
+    def test_login_que_falha_diz_a_tela_e_nunca_fotografa_servidor_e_conta(self):
+        res, _ = self.entrar(False)
+        achado, = res['achados']
+        self.assertEqual(achado['codigo'], 'falha-login')
+        self.assertIn("'login'", achado['detalhe'])
+        self.assertIn('teclado aberto', achado['detalhe'])
+
+    def test_login_da_tv_fica_anotado_para_ser_encerrado_no_fim_do_job(self):
+        _, ordem = self.entrar(True)
+        self.assertEqual(ordem, ["shell settings put global device_name 'TV 1a2b3c4d'", 'anotar TV 1a2b3c4d', 'abrir',
+                                 'login', 'anotar login TV 1a2b3c4d'])
 
     @patch('tv.checar_leanback')
     @patch('tv.achar_apk')
@@ -853,7 +1001,7 @@ class TestTvBancada(unittest.TestCase):
         mock_run.return_value = Mock(returncode=0, stdout=b'log de teste\n')
         destino = Path('/tmp/test_tv_logcat.log')
         try:
-            tv.salvar_logcat(destino)
+            tv.salvar_logcat(destino, 'http://10.0.2.2:8096')
             self.assertTrue(destino.exists())
             self.assertEqual(destino.read_bytes(), b'log de teste\n')
         finally:
@@ -864,6 +1012,43 @@ class TestTvBancada(unittest.TestCase):
         nos = [{'text': '▶  Assistir', 'desc': '', 'hint': ''}, {'text': 'Áudio e legenda', 'desc': '', 'hint': ''}]
         self.assertTrue(tv.tem_rotulo(nos, {'assistir'}))
         self.assertFalse(tv.tem_rotulo(nos, {'temporada'}))
+
+
+class CobrirContaTest(unittest.TestCase):
+    """Os artefatos da TV são públicos: a linha Perfil dos Ajustes mostra o nome da conta (run 51689919274)."""
+
+    AJUSTES = [{'text': '', 'desc': 'Perfil, Conta-CI', 'bounds': (400, 660, 1530, 730)},
+               {'text': '', 'desc': 'Tema, Glicínia', 'bounds': (400, 730, 1530, 800)}]
+
+    def cobrir(self, nos, ffmpeg=None):
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.subprocess.run', side_effect=ffmpeg) as rodar:
+            png = Path(pasta) / '09.png'
+            png.write_bytes(b'original')
+            tv.cobrir_conta(png, nos, 'conta-ci')
+            return (png.read_bytes() if png.exists() else None), rodar.call_args
+
+    def test_pinta_a_linha_com_o_nome_da_conta(self):
+        def ffmpeg(comando, **_):
+            Path(comando[-1]).write_bytes(b'pintada')
+
+        imagem, chamada = self.cobrir(self.AJUSTES, ffmpeg)
+        self.assertEqual(imagem, b'pintada')
+        filtro = chamada.args[0][chamada.args[0].index('-vf') + 1]
+        self.assertEqual(filtro, 'drawbox=x=400:y=660:w=1130:h=70:color=gray:t=fill')
+
+    def test_sem_conseguir_pintar_a_foto_nao_fica(self):
+        self.assertIsNone(self.cobrir(self.AJUSTES, OSError('sem ffmpeg'))[0])
+
+    def test_nome_sem_lugar_conhecido_na_tela_a_foto_nao_fica(self):
+        for lugar in (None, (0, 0, 0, 0)):
+            with self.subTest(lugar=lugar):
+                self.assertIsNone(self.cobrir([{'text': 'Conta-CI', 'desc': '', 'bounds': lugar}, *self.AJUSTES[1:]])[0])
+
+    def test_tela_sem_o_nome_fica_como_esta(self):
+        self.assertEqual(self.cobrir(self.AJUSTES[1:])[0], b'original')
+
+    def test_sem_leitura_da_tela_a_foto_nao_fica(self):
+        self.assertIsNone(self.cobrir([])[0])
 
 
 if __name__ == '__main__':

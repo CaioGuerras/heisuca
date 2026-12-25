@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../cgflix/cgflix_configuracoes.dart';
 import '../../cgflix/cgflix_locale.dart';
+import '../../design/componentes/painel_de_escolha.dart';
 import '../../focus/focusable_text_field.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
@@ -175,7 +177,25 @@ Future<DialogOption<T>?> showSelectionDialog<T>({
   required String title,
   required List<DialogOption<T>> options,
   required T currentValue,
-}) {
+}) async {
+  if (cgflixNoCelular(context)) {
+    final escolhida = await escolherEmPainel<DialogOption<T>?>(
+      context,
+      titulo: title,
+      opcoes: [
+        for (final option in options)
+          OpcaoDoPainel(
+            valor: option,
+            chave: ValueKey(option.value),
+            titulo: option.title,
+            detalhe: option.subtitle,
+            leitura: cgflixOptionSemantics(option.title, option.semanticsHint),
+          ),
+      ],
+      atual: options.where((option) => option.value == currentValue).firstOrNull,
+    );
+    return escolhida?.valor;
+  }
   final focusFirstItem = InputModeTracker.isKeyboardMode(context, listen: false);
   return showScopedDialog<DialogOption<T>>(
     context: context,

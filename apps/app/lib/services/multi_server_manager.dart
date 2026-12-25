@@ -410,6 +410,9 @@ class MultiServerManager {
   String serverDisplayName(ServerId serverId) =>
       _clients[serverId]?.serverName ?? _plexServers[serverId]?.name ?? serverId;
 
+  /// Plex de outra pessoa, compartilhado com esta conta. Vale também com o servidor desligado.
+  bool isSharedPlexServer(ServerId serverId) => _plexServers[serverId]?.owned == false;
+
   /// Backend-neutral "is this user an owner/admin on [serverId]?" probe used
   /// by UI gates that hide destructive admin entries (delete, edit metadata,
   /// match/unmatch). Returns:

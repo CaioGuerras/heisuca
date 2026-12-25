@@ -253,21 +253,10 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
         unawaited(_playbackDiagnostics?.watchdog(decision: 'unsupportedFormat'));
         final selectedVersion = result.selectedVersion!;
         final formatReason = formatVersionReason(selectedVersion);
-        MediaVersion? altVersion;
-        int? altIndex;
-        for (var i = 0; i < result.availableVersions.length; i++) {
-          final v = result.availableVersions[i];
-          if (v.id != selectedVersion.id && isVersionPlayable(v)) {
-            altVersion = v;
-            altIndex = i;
-            break;
-          }
-        }
-        final altRes = altVersion == null
-            ? null
-            : (altVersion.videoResolution?.trim().isNotEmpty ?? false)
-            ? altVersion.videoResolution!.trim()
-            : (altVersion.height != null ? '${altVersion.height}p' : '${altIndex! + 1}');
+        final alternativa = PlatformDetector.isTvOrDesktopOS()
+            ? primeiraOutraVersao(versoes: result.availableVersions, atual: selectedVersion)
+            : outraVersaoQueToca(versoes: result.availableVersions, atual: selectedVersion);
+        final altIndex = alternativa?.indiceDaVersao;
 
         if (!mounted || !attempt.isCurrent) return;
 
@@ -275,7 +264,7 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
           context,
           formatReason: formatReason,
           cause: UnplayableMediaCause.unsupportedFormat,
-          alternativeResolution: altRes,
+          alternativeResolution: alternativa?.rotulo,
         );
 
         if (!attempt.isCurrent || !mounted) return;
@@ -284,12 +273,13 @@ extension _VideoPlayerPlaybackStartMethods on VideoPlayerScreenState {
           unawaited(_handleBackButton());
           return;
         } else if (action == UnplayableMediaAction.playVersion && altIndex != null) {
-          _requestedMediaSourceId = altVersion?.id;
+          final altId = result.availableVersions[altIndex].id;
+          _requestedMediaSourceId = altId;
           unawaited(
             _reloadMediaInPlace(
               metadata: _currentMetadata,
               selectedMediaIndex: altIndex,
-              selectedMediaSourceId: altVersion?.id,
+              selectedMediaSourceId: altId,
               reason: 'unplayable version alternative',
             ),
           );

@@ -6,8 +6,7 @@ import time
 from capturas import APP_ID, adb
 from desastre import (tela_conhecida, VERMELHO, campo_abaixo_do_rotulo, foco_no_campo, tamanho_do_campo, aba_voce, achados_de_anr, reconhecer_anr, achar_texto, app_em_primeiro_plano, assinatura_tela, campos_login, marco,
                       parse_uiautomator, teclado_visivel, tela_presa)
-
-CONTA = 'teste-sem-senha'
+from servidor import CONTA, SENHA
 
 
 def texto(*args, tempo=30):
@@ -183,7 +182,7 @@ def entrar_pela_interface(servidor, registrar=None):
     if campo_abaixo_do_rotulo(nos, 'SERVIDOR') is None and not campos_login(nos).get('servidor'):
         rec('campos do login não encontrados', nos)
         return False
-    for rotulo, valor in (('SERVIDOR', servidor), ('USUÁRIO', CONTA), ('SENHA', '')):
+    for rotulo, valor in (('SERVIDOR', servidor), ('USUÁRIO', CONTA), ('SENHA', SENHA)):
         if not preencher_campo(rotulo, valor, registrar):
             rec(f'falha: {rotulo} não ficou com o conteúdo certo', dump())
             return False
@@ -209,6 +208,25 @@ def entrar_pela_interface(servidor, registrar=None):
     return m == 'inicio'
 
 
+def fotografar_sem_conta(destino):
+    """Guarda a foto da tela em [destino] só se o nome da conta não estiver nela. Devolve True se gravou.
+
+    Os artefatos do CI são públicos. A tela é lida antes e depois da foto; sem leitura, não há foto, nem a anterior.
+    """
+    destino.unlink(missing_ok=True)
+
+    def limpa():
+        nos = dump()
+        return bool(nos) and bool(CONTA) and not any(CONTA.lower() in r.lower() for n in nos for r in (n['text'], n['desc']))
+    if not limpa():
+        return False
+    png = adb('exec-out', 'screencap', '-p').stdout
+    if not limpa():
+        return False
+    destino.write_bytes(png)
+    return True
+
+
 def recuperar(achados, rotulo):
     """Volta a um estado utilizável. Devolve (tela, retomou). Voltar até 5x, relançar, Home+relançar.
 
@@ -228,8 +246,8 @@ def recuperar(achados, rotulo):
         if em_primeiro_plano() and tela_conhecida(nos):
             return tela_conhecida(nos), True
     retomou = em_primeiro_plano()
-    # Tela estática com marco conhecido não é "presa"; só tela desconhecida e idêntica nas últimas leituras.
-    if retomou and tela_conhecida(nos) is None and tela_presa(dumps[-3:]):
+    # Presa = desconhecida e igual desde antes do último Voltar. Relançar mostra sempre a mesma tela: sozinho não prova nada.
+    if retomou and tela_conhecida(nos) is None and tela_presa(dumps[-4:]):
         achados.append((VERMELHO, 'tela-presa', f'{rotulo}: tela desconhecida igual após Voltar, relançar e Home+relançar'))
         retomou = False
     elif not retomou:
@@ -238,10 +256,10 @@ def recuperar(achados, rotulo):
 
 
 def sair_pela_interface(passos=None):
-    """Sair da conta: aba do usuário (última da barra) → 'Sair da conta' → confirmação 'Sair'.
+    """Sair da conta: aba ou pílula do usuário → linha de sair → confirmação 'Sair'.
 
-    Caminho real em lib/heisuca/heisuca_floating_island.dart (rótulo da 4ª aba = primeiro nome) e
-    heisuca_profile_screen.dart (tile 'Sair da conta', diálogo com título e botão 'Sair').
+    Casca nova: lib/features/voce (linha 'Sair, Encerrar a sessão neste aparelho'). Antiga:
+    lib/heisuca/heisuca_profile_screen.dart (linha 'Sair da conta'). As duas confirmam num diálogo com o botão 'Sair'.
     [passos] recebe o visível saneado de cada passo. Devolve True se o app voltou ao login.
     """
     rec = (lambda nome, nos: passo_visivel(passos, nome, nos)) if passos is not None else (lambda nome, nos: None)
@@ -269,14 +287,14 @@ def sair_pela_interface(passos=None):
         time.sleep(2.5)
     for i in range(6):
         nos = dump()
-        sair = achar_texto(nos, 'Sair da conta', exato=False)
+        sair = achar_texto(nos, 'Sair da conta', exato=False) or achar_texto(nos, 'Sair, ', exato=False)
         if sair:
             break
         adb('shell', 'input', 'swipe', '270', '900', '270', '350')
         time.sleep(1)
-    rec('2 perfil (Sair da conta)', nos)
+    rec('2 perfil (linha de sair)', nos)
     if not sair:
-        rec('falha: Sair da conta não achado', nos)
+        rec('falha: linha de sair não achada', nos)
         return False
     tocar(sair)
     time.sleep(2.5)

@@ -13,6 +13,8 @@ import '../providers/theme_provider.dart';
 import '../models/transcode_quality_preset.dart';
 import '../utils/quality_preset_labels.dart';
 import '../services/settings_service.dart' as settings;
+import '../cgflix/cgflix_configuracoes.dart';
+import '../features/configuracoes/tela_configuracoes.dart';
 import 'heisuca_design_system.dart';
 import '../screens/settings/playback_settings_screen.dart';
 import '../screens/settings/settings_screen.dart';
@@ -134,6 +136,7 @@ class _HeisucaSettingsScreenState extends State<HeisucaSettingsScreen> with Sing
 
   @override
   Widget build(BuildContext context) {
+    if (cgflixNoCelular(context)) return const TelaConfiguracoes();
     final profile = _deviceService.profile;
     final palette = context.cgflix;
     final isLight = palette.isLight;

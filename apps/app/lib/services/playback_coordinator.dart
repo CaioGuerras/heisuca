@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import '../media/ids.dart';
 import '../utils/app_logger.dart';
 
 /// Stops a playing music session before the video player builds its core.
@@ -18,6 +19,7 @@ class PlaybackCoordinator {
 
   Future<void> Function()? _stopMusicSession;
   bool Function()? _musicaEmUso;
+  String? Function()? _servidorDaMusica;
 
   Future<void> Function()? _shutdownVideoSession;
   Future<bool> Function()? _exitVideoSession;
@@ -81,9 +83,14 @@ class PlaybackCoordinator {
   /// stop playback, send final progress, and dispose the audio `Player`
   /// before completing. Replaces any previous registration (there is one
   /// music service per profile session).
-  void registerMusicSession({required Future<void> Function() stopAndDispose, bool Function()? emUso}) {
+  void registerMusicSession({
+    required Future<void> Function() stopAndDispose,
+    bool Function()? emUso,
+    String? Function()? servidor,
+  }) {
     _stopMusicSession = stopAndDispose;
     _musicaEmUso = emUso;
+    _servidorDaMusica = servidor;
   }
 
   /// Remove [stopAndDispose] if it is the current registration. Passing the
@@ -93,12 +100,20 @@ class PlaybackCoordinator {
     if (_stopMusicSession == stopAndDispose) {
       _stopMusicSession = null;
       _musicaEmUso = null;
+      _servidorDaMusica = null;
     }
+  }
+
+  /// Para a música só se a faixa atual vier deste servidor.
+  Future<void> pararMusicaDe(ServerId servidor) async {
+    if (_servidorDaMusica?.call() == servidor) await _pararMusica();
   }
 
   /// Video playback is about to construct its native core: stop and dispose
   /// any live music session first. Completes once the audio core is gone.
-  Future<void> claimVideo() async {
+  Future<void> claimVideo() => _pararMusica();
+
+  Future<void> _pararMusica() async {
     final stop = _stopMusicSession;
     if (stop == null) return;
     try {

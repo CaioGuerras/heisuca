@@ -19,6 +19,7 @@ import '../../focus/focus_memory_tracker.dart';
 import '../../focus/input_mode_tracker.dart';
 import '../../i18n/strings.g.dart';
 import '../../heisuca/heisuca_source_scope.dart';
+import '../../heisuca/teste_completo/teste_completo.dart';
 import '../main_screen.dart';
 import '../../mixins/mounted_set_state_mixin.dart';
 import '../../mixins/refreshable.dart';
@@ -112,12 +113,14 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   static const _kDebugLogging = 'debug_logging';
   static const _kAutoHidePerformanceOverlay = 'auto_hide_performance_overlay';
   static const _kViewLogs = 'view_logs';
+  static const _kTesteCompleto = 'teste_completo';
   static const _kClearImageCache = 'clear_image_cache';
   static const _kResetSettings = 'reset_settings';
   static const _kAbout = 'about';
   static const _kExportSettings = 'export_settings';
   static const _kImportSettings = 'import_settings';
 
+  bool _noAppDeTeste = false;
   KeyboardShortcutsService? _keyboardService;
   late final bool _keyboardShortcutsSupported = KeyboardShortcutsService.isPlatformSupported();
 
@@ -130,6 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
         setStateIfMounted(() => _keyboardService = s);
       });
     }
+    unawaited(estaNoAppDeTeste().then((sim) => setStateIfMounted(() => _noAppDeTeste = sim)));
   }
 
   @override
@@ -209,10 +213,10 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               ExcludeFocus(
                 child: CustomAppBar(
                   title: Text(switch (widget.heisucaSection) {
-                    HeisucaSettingsSection.downloads => "Downloads",
-                    HeisucaSettingsSection.subtitles => "Áudio e legendas",
+                    HeisucaSettingsSection.downloads => cgflixNoCelular(context) ? 'Onde guardar' : "Downloads",
+                    HeisucaSettingsSection.subtitles => cgflixNoCelular(context) ? 'Som e legenda' : "Áudio e legendas",
                     HeisucaSettingsSection.diagnostics => "Diagnóstico e backup",
-                    HeisucaSettingsSection.sources => "Fontes e conexões",
+                    HeisucaSettingsSection.sources => cgflixNoCelular(context) ? 'Servidores' : "Fontes e conexões",
                     null => t.settings.title,
                   }),
                   pinned: true,
@@ -222,6 +226,27 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
                 delegate: SliverChildListDelegate([
                   ...switch (widget.heisucaSection) {
                     HeisucaSettingsSection.downloads => _cgflixDownloadsChildren(),
+                    // No celular, idioma e aparência já estão na tela de Configurações.
+                    HeisucaSettingsSection.subtitles when cgflixNoCelular(sheetContext) => <Widget>[
+                      SettingsGroup(
+                        children: [
+                          const SettingSwitchTile(
+                            pref: settings.SettingsService.heisucaPreferPortugueseAudio,
+                            icon: Symbols.record_voice_over_rounded,
+                            title: 'Preferir áudio em português',
+                            subtitle: 'Neste aparelho, toca a faixa em português sempre que houver uma.',
+                          ),
+                          if (accounts.isNotEmpty)
+                            SettingNavigationTile(
+                              icon: Symbols.manage_accounts_rounded,
+                              title: 'Preferências da conta',
+                              subtitle: 'Idiomas e quando a legenda aparece. Ficam salvos no servidor.',
+                              destinationBuilder: (_) =>
+                                  AccountPreferencesScreen(targets: [for (final account in accounts) account.target]),
+                            ),
+                        ],
+                      ),
+                    ],
                     HeisucaSettingsSection.subtitles => <Widget>[
                       if (accounts.isNotEmpty) _buildAccountPreferencesTile(sheetContext),
                       const CgflixSubtitleStyleTile(),
@@ -509,6 +534,8 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
   Widget _buildDownloadsSection() {
     final storageService = DownloadStorageService.instance;
     final isCustom = storageService.isUsingCustomPath();
+    // No celular as duas chaves já estão na tela de Configurações; aqui fica só o lugar.
+    final soOLugar = cgflixNoCelular(context) && widget.heisucaSection != null;
 
     return SettingsGroup(
       title: cgflixSettingsDebugInline ? t.settings.downloads : null, // CGFLIX: a subtela já se chama Baixados
@@ -521,30 +548,42 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
               return FocusableListTile(
                 focusNode: _focusTracker.get(_kDownloadLocation),
                 leading: const AppIcon(Symbols.folder_rounded, fill: 1),
-                title: Text(isCustom ? t.settings.downloadLocationCustom : t.settings.downloadLocationDefault),
-                subtitle: Text(currentPath, maxLines: 2, overflow: .ellipsis),
+                title: Text(
+                  soOLugar
+                      ? 'Pasta dos vídeos baixados'
+                      : isCustom
+                      ? t.settings.downloadLocationCustom
+                      : t.settings.downloadLocationDefault,
+                ),
+                subtitle: Text(
+                  soOLugar && !isCustom ? 'Memória do aplicativo' : currentPath,
+                  maxLines: 2,
+                  overflow: .ellipsis,
+                ),
                 trailing: const AppIcon(Symbols.chevron_right_rounded, fill: 1),
                 onTap: () => _showDownloadLocationDialog(),
               );
             },
           ),
-        CgflixComDica(
-          dica: CgflixDica.downloads, // CGFLIX
-          child: SettingSwitchTile(
-            focusNode: _focusTracker.get(_kDownloadOnWifiOnly),
-            pref: settings.SettingsService.downloadOnWifiOnly,
-            icon: Symbols.wifi_rounded,
-            title: t.settings.downloadOnWifiOnly,
-            subtitle: t.settings.downloadOnWifiOnlyDescription,
+        if (!soOLugar)
+          CgflixComDica(
+            dica: CgflixDica.downloads, // CGFLIX
+            child: SettingSwitchTile(
+              focusNode: _focusTracker.get(_kDownloadOnWifiOnly),
+              pref: settings.SettingsService.downloadOnWifiOnly,
+              icon: Symbols.wifi_rounded,
+              title: t.settings.downloadOnWifiOnly,
+              subtitle: t.settings.downloadOnWifiOnlyDescription,
+            ),
           ),
-        ),
-        SettingSwitchTile(
-          focusNode: _focusTracker.get(_kAutoRemoveWatchedDownloads),
-          pref: settings.SettingsService.autoRemoveWatchedDownloads,
-          icon: Symbols.delete_sweep_rounded,
-          title: t.settings.autoRemoveWatchedDownloads,
-          subtitle: t.settings.autoRemoveWatchedDownloadsDescription,
-        ),
+        if (!soOLugar)
+          SettingSwitchTile(
+            focusNode: _focusTracker.get(_kAutoRemoveWatchedDownloads),
+            pref: settings.SettingsService.autoRemoveWatchedDownloads,
+            icon: Symbols.delete_sweep_rounded,
+            title: t.settings.autoRemoveWatchedDownloads,
+            subtitle: t.settings.autoRemoveWatchedDownloadsDescription,
+          ),
         if (_backgroundWorkDiagnostics.isSupported) _buildBackgroundDownloadsTile(),
         // TODO: "Remove orphaned downloads" toggle (#1413) goes here, next to
         // autoRemoveWatchedDownloads.
@@ -631,6 +670,15 @@ class _SettingsScreenState extends State<SettingsScreen> with FocusableTab, Moun
     return SettingsGroup(
       title: 'Diagnóstico', // CGFLIX: registros, memória de imagens, restaurar
       children: [
+        // Só no "Heisuca Teste" e só com toque: a TV e o computador não têm.
+        if (_noAppDeTeste && cgflixNoCelular(context))
+          SettingNavigationTile(
+            focusNode: _focusTracker.get(_kTesteCompleto),
+            icon: Symbols.play_arrow_rounded,
+            title: 'Teste completo',
+            subtitle: 'O app se testa sozinho e mostra o que falhou. Leva uns 3 minutos.',
+            onTap: () => unawaited(TesteCompleto.doCelular(context).rodar()),
+          ),
         SettingSwitchTile(
           focusNode: _focusTracker.get(_kDebugLogging),
           pref: settings.SettingsService.enableDebugLogging,

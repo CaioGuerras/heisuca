@@ -17,12 +17,14 @@ import 'package:heisuca/models/livetv_program.dart';
 import 'package:heisuca/models/media_grab_operation.dart';
 import 'package:heisuca/models/media_subscription.dart';
 import 'package:heisuca/providers/multi_server_provider.dart';
+import 'package:heisuca/screens/libraries/state_messages.dart';
 import 'package:heisuca/screens/livetv/guide_search_sheet.dart';
 import 'package:heisuca/screens/livetv/live_tv_screen.dart';
 import 'package:heisuca/screens/livetv/tabs/guide_tab.dart';
 import 'package:heisuca/services/multi_server_manager.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/theme/mono_theme.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 import 'package:provider/provider.dart';
 
 import '../../test_helpers/multi_server_fixtures.dart';
@@ -267,6 +269,35 @@ void main() {
     expect(find.text(t.liveTv.noChannels), findsNothing);
   });
 
+  testWidgets('sem servidor com TV ao vivo mostra um vazio calmo, não um erro', (tester) async {
+    PlatformDetector.debugSetIsDesktopOSOverride(false);
+    addTearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
+    final harness = await _pumpLiveTvScreen(tester, comServidor: false);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      harness.dispose();
+    });
+
+    expect(find.byType(ErrorStateWidget), findsNothing);
+    expect(find.text(t.liveTv.noChannels), findsOneWidget);
+    expect(find.text(t.liveTv.noLiveTv), findsOneWidget);
+    expect(find.text(t.common.retry), findsOneWidget);
+  });
+
+  testWidgets('na TV, sem servidor com TV ao vivo segue a tela de erro', (tester) async {
+    TvDetectionService.debugSetTvOverride(true);
+    addTearDown(TvDetectionService.debugReset);
+    final harness = await _pumpLiveTvScreen(tester, comServidor: false);
+    addTearDown(() async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      harness.dispose();
+    });
+
+    expect(find.byType(ErrorStateWidget), findsOneWidget);
+    expect(find.text(t.liveTv.noDvr), findsOneWidget);
+    expect(find.text(t.liveTv.noLiveTv), findsNothing);
+  });
+
   testWidgets('guide refresh reports a DVR reload failure instead of success', (tester) async {
     final dvr = _FakeLiveTvDvrSupport(reloadFailure: StateError('reload failed'));
     final harness = await _pumpLiveTvScreen(tester, dvr: dvr);
@@ -314,13 +345,14 @@ Future<_LiveTvHarness> _pumpLiveTvScreen(
   List<String>? channelKeys,
   _FakeLiveTvDvrSupport? dvr,
   Object? channelsFailure,
+  bool comServidor = true,
 }) async {
   final liveTv = _FakeLiveTvSupport(channelKeys: channelKeys, dvr: dvr)..channelsFailure = channelsFailure;
   final client = _FakeMediaServerClient(liveTv);
   final manager = MultiServerManager()..debugRegisterClientForTesting(client);
   final provider = testMultiServerProvider(manager);
   provider.debugSetLiveTvServersForTesting([
-    LiveTvServerInfo(serverId: client.serverId.value, dvrKey: 'dvr-a', lineup: 'provider-a'),
+    if (comServidor) LiveTvServerInfo(serverId: client.serverId.value, dvrKey: 'dvr-a', lineup: 'provider-a'),
   ]);
   final harness = _LiveTvHarness(manager: manager, provider: provider, liveTv: liveTv);
 

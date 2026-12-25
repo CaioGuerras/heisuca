@@ -31,7 +31,9 @@ jobs:
       - name: Liberar espaço na VM
         working-directory: /
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost
+          # Poupa o Java 21 que já vem na máquina: sem ele, o setup-java baixa outro a cada build.
+          sudo find "${AGENT_TOOLSDIRECTORY:?}" -mindepth 1 -maxdepth 1 ! -name "Java_Temurin-Hotspot_jdk" -exec rm -rf {} +
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -135,7 +137,8 @@ jobs:
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         env:
           HEISUCA_TESTE_SERVIDOR: ${{ secrets.HEISUCA_TESTE_SERVIDOR }}
-          HEISUCA_TESTE_CONTAS: ${{ secrets.HEISUCA_TESTE_CONTAS }}
+          HEISUCA_CI_CONTA: ${{ secrets.HEISUCA_CI_CONTA }}
+          HEISUCA_CI_SENHA: ${{ secrets.HEISUCA_CI_SENHA }}
         with:
           # Emulator fixo no 37.2.13 (build 16740729): com o 37.3.10 (imagem do runner de 24/11) as quatro suítes
           # ficam sem tela (hierarquia vazia); o mesmo código de 17/11 (b61c7dda) passava no 37.2.13 e falha no 37.3.10.
@@ -158,6 +161,14 @@ jobs:
             adb shell wm density
             python3 scripts/bancada/tv.py --perfil ${{ matrix.perfil.id }}
             python3 scripts/bancada/tamanhos_tv.py --perfil ${{ matrix.perfil.id }}
+      - name: Encerrar o login do app no servidor
+        # Também quando o emulador morre no meio: sem isto o login fica valendo na conta da bancada.
+        if: always()
+        env:
+          HEISUCA_TESTE_SERVIDOR: ${{ secrets.HEISUCA_TESTE_SERVIDOR }}
+          HEISUCA_CI_CONTA: ${{ secrets.HEISUCA_CI_CONTA }}
+          HEISUCA_CI_SENHA: ${{ secrets.HEISUCA_CI_SENHA }}
+        run: python3 scripts/bancada/sessoes.py
       - name: Classificar sem confundir infraestrutura com aprovação
         if: always()
         env:

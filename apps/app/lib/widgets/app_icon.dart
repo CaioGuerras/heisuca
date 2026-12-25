@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../cgflix/cgflix_configuracoes.dart';
+import '../design/componentes/grupo_de_linhas.dart';
+import '../design/tema.dart';
 
 /// Wrapper around [Icon] that centralizes our Material Symbols defaults.
 /// Defaults: fill=1 (filled) and weight=700 (bold). Update [AppIconDefaults]
@@ -36,7 +38,11 @@ class AppIcon extends StatelessWidget {
     if (icon == null) return const SizedBox.shrink();
     // CGFLIX (refino 2b): nas Configurações, item que abre subtela não leva chevron (padrão Android).
     final settingsLook = CgflixSettingsLook.of(context);
-    if (settingsLook && icon == cgflixChevron) return const SizedBox.shrink();
+    if (settingsLook && icon == cgflixChevron) {
+      if (!cgflixAjustesNoCelular(context)) return const SizedBox.shrink();
+      // No celular a seta volta, pequena e apagada: é ela que diz que a linha leva a outro lugar.
+      return Icon(icon, size: 18, color: LinhaQueAbre.corDaSeta(TemaHeisuca.de(context)), weight: 400);
+    }
     return Icon(
       icon,
       size: size,

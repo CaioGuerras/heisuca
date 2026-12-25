@@ -13,7 +13,9 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../heisuca/tv/heisuca_tv_area_segura.dart';
 import '../services/settings_service.dart';
+import '../utils/platform_detector.dart';
 import '../widgets/app_icon.dart';
+import 'cgflix_configuracoes.dart';
 import 'cgflix_palette.dart';
 import 'cgflix_style.dart';
 
@@ -22,8 +24,13 @@ enum CgflixDica {
   navegacao(
     Symbols.explore_rounded,
     'Por onde começar',
-    'Use Início, Biblioteca, Baixados e Você na barra de baixo.',
-    'Na barra de baixo, Início mostra os destaques e Biblioteca abre seu acervo. '
+    'A barra de baixo leva a Início, Explorar, Minha lista e Baixados.',
+    'Início mostra os destaques e o que você parou no meio. Explorar abre todo o acervo, com filtros. '
+        'Minha lista guarda o que você quer ver, e Baixados toca sem internet. '
+        'Sua conta e as configurações abrem pelo seu perfil, no alto do Início.',
+    resumoNaTv: 'Use Início, Biblioteca, Baixados e Você na barra de baixo.',
+    textoNaTv:
+        'Na barra de baixo, Início mostra os destaques e Biblioteca abre seu acervo. '
         'Baixados reúne os vídeos para ver sem internet. '
         'Você reúne sua conta, os perfis e as configurações.',
   ),
@@ -120,11 +127,18 @@ enum CgflixDica {
         'Como usam mais processamento, gastam mais bateria e podem esquentar celulares mais simples; para voltar ao padrão, basta escolher "Desligado".',
   );
 
-  const CgflixDica(this.icone, this.titulo, this.resumo, this.texto);
+  const CgflixDica(this.icone, this.titulo, this._resumo, this._texto, {this.resumoNaTv, this.textoNaTv});
   final IconData icone;
   final String titulo;
-  final String resumo;
-  final String texto;
+  final String _resumo;
+  final String _texto;
+
+  /// Só quando o menu da TV pede outra frase. Vale também no computador, que tem o mesmo menu.
+  final String? resumoNaTv;
+  final String? textoNaTv;
+
+  String get resumo => PlatformDetector.isTvOrDesktopOS() ? resumoNaTv ?? _resumo : _resumo;
+  String get texto => PlatformDetector.isTvOrDesktopOS() ? textoNaTv ?? _texto : _texto;
 }
 
 /// Guardado no aparelho: a dica do player já foi vista (não volta mais).
@@ -224,6 +238,8 @@ class CgflixComDica extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No celular a frase da linha já explica, e as mesmas dicas estão em Ajuda.
+    if (cgflixAjustesNoCelular(context)) return child;
     return Row(
       children: [
         Expanded(child: child),

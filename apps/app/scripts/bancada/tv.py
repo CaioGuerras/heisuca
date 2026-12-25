@@ -16,9 +16,11 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 
 from capturas import APP_ID, adb
 import desastre
+import sessoes
 from desastre import (
     achar_texto,
     app_em_primeiro_plano,
@@ -27,10 +29,9 @@ from desastre import (
     parse_uiautomator,
     reconhecer_anr,
 )
-from servidor import BancadaIndisponivel, Servidor, limpar_log, selecionar
+from servidor import CONTA, SENHA, BancadaIndisponivel, abrir_conta, exigir_segredos, limpar_log
 import ui
 from ui import (
-    CONTA,
     abrir_app,
     apagar_campo,
     digitar,
@@ -182,6 +183,36 @@ def _acordar_controles_do_player_tv(tentativas, intervalo):
     return nos
 
 
+def pintar_caixas(png, caixas):
+    """Cobre de cinza as [caixas] (x, y, largura, altura) da imagem; sem conseguir pintar, a imagem não fica."""
+    if not caixas:
+        return True
+    filtro = ','.join(f'drawbox=x={x}:y={y}:w={w}:h={h}:color=gray:t=fill' for x, y, w, h in caixas)
+    coberta = png.with_suffix('.tmp.png')
+    try:
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(png), '-vf', filtro, str(coberta)],
+                       stdin=subprocess.DEVNULL, check=True, timeout=30)
+        coberta.replace(png)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        png.unlink(missing_ok=True)
+        coberta.unlink(missing_ok=True)
+        return False
+
+
+def cobrir_conta(png, nos, conta=CONTA):
+    """Cobre os rótulos com o nome da conta: o artefato é público. Sem leitura da tela, a imagem não fica."""
+    if not nos:
+        png.unlink(missing_ok=True)
+        return False
+    com_nome = [n.get('bounds') or (0, 0, 0, 0) for n in nos
+                if conta and any(conta.lower() in (n.get(campo) or '').lower() for campo in ('text', 'desc'))]
+    if any(c <= a or d <= b for a, b, c, d in com_nome):  # o nome está na tela, mas não se sabe onde
+        png.unlink(missing_ok=True)
+        return False
+    return pintar_caixas(png, [(a, b, c - a, d - b) for a, b, c, d in com_nome])
+
+
 def capturar_player_pausado_tv(destino, tentativas=6):
     """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
 
@@ -228,13 +259,13 @@ def capturar_menu_de_faixas_tv(destino):
     return abriu
 
 
-def salvar_logcat(destino):
-    """Salva dump do logcat em destino sem credenciais."""
+def salvar_logcat(destino, base):
+    """Salva dump do logcat em destino sem servidor, conta nem senha: o artefato é público."""
     destino.parent.mkdir(parents=True, exist_ok=True)
     try:
         r = subprocess.run(['adb', 'logcat', '-d'], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=10)
         if r.returncode == 0 and r.stdout:
-            destino.write_bytes(r.stdout)
+            destino.write_text(limpar_log(r.stdout.decode('utf-8', 'replace'), [CONTA, SENHA], base))
     except Exception:
         pass
 
@@ -931,6 +962,12 @@ def preencher_campo_tv(rotulo, valor, registrar=None):
             return False
         campo = campo_novo
 
+        if rotulo == 'SENHA':
+            # O teclado da tela só digita minúsculas e alguns sinais: a senha sairia errada e o servidor bloqueia a
+            # conta depois de alguns erros. Tenta de novo pela tecla física e, se não der, o login não é enviado.
+            rec(f'{rotulo}: tecla física não preencheu (tentativa {tentativa})', nos_digitado)
+            continue
+
         # K3: Se não aceitar tecla física, navega pelas teclas com D-pad
         rec(f'{rotulo}: tecla física não preencheu (tam={tam_digitado}), navegando com D-pad...', nos_digitado)
         tocar(campo)
@@ -992,6 +1029,13 @@ def senha_esta_vazia_tv(nos):
     return True
 
 
+def bolinhas_da_senha_tv(nos):
+    """Quantos caracteres a senha tem na tela, ou None se não dá para saber (sem bolinhas, ou só a dica do campo)."""
+    textos = [(n.get('text') or n.get('desc') or '').strip() for n in nos]
+    contagens = {len(t) for t in textos if t and t != '••••••••' and set(t) <= {'•', '*'}}
+    return contagens.pop() if len(contagens) == 1 else None
+
+
 def limpar_overlay_teclado_tv(registrar=None):
     """Aciona a tecla Limpar no overlay do teclado virtual da TV (K5b)."""
     rec = registrar or (lambda msg: None)
@@ -1040,7 +1084,7 @@ def acionar_concluir_teclado_virtual(registrar=None):
         dpad_center(0.5)
 
 
-def fazer_login_tv(base, conta=CONTA, registrar=None):
+def fazer_login_tv(base, conta=CONTA, senha='', registrar=None):
     """Realiza autenticação completa na TV com fechamento de teclado e espera pelo menu lateral."""
     rec = registrar or (lambda msg: None)
     for tentativa in range(1, 26):
@@ -1059,7 +1103,8 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         return False
 
     rec('Preenchendo campos de login...')
-    for rotulo, val in [('SERVIDOR', base), ('USUÁRIO', conta)]:
+    # Sem senha, o campo SENHA nem é tocado aqui (K5a/K5b abaixo).
+    for rotulo, val in [('SERVIDOR', base), ('USUÁRIO', conta)] + ([('SENHA', senha)] if senha else []):
         nos = dump_tv()
         tela = reconhecer_tela_tv(nos)
         if tela in ('inicio', 'inicio-vazio'):
@@ -1084,7 +1129,7 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         rec(f'Tela não é mais login ({tela!r}) após preencher usuário')
         return False
 
-    # K5a: Envia o login pelo caminho que o app garante: com o foco na SENHA (vazia),
+    # K5a: Envia o login pelo caminho que o app garante: com o foco na SENHA,
     # abre o overlay e acione a tecla Concluir (✓) ou manda ENTER físico com o overlay aberto.
     rec('Preparando campo SENHA para envio do login...')
     campo_senha = campo_abaixo_do_rotulo_tv(nos, 'SENHA')
@@ -1100,12 +1145,29 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
         else:
             dpad_down(0.5)
             time.sleep(0.3)
-        dpad_center(0.8)
-        time.sleep(0.5)
         nos = dump_tv()
+        # O toque já abre o teclado, com o foco na tecla "1": o centro do controle aqui digitaria um "1" na senha.
+        if not teclado_virtual_tv_aberto(nos):
+            dpad_center(0.8)
+            time.sleep(0.5)
+            nos = dump_tv()
 
-    # K5b: Antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
-    if not senha_esta_vazia_tv(nos):
+    # Senha com tamanho errado, ou que não dá para contar, nunca é enviada: cada erro conta para o bloqueio da conta
+    # no servidor. O teclado da tela mostra um "*" por caractere; a leitura às vezes falha, por isso repete.
+    if senha:
+        for _ in range(4):
+            tamanho = bolinhas_da_senha_tv(nos)
+            if tamanho is not None:
+                break
+            time.sleep(1)
+            nos = dump_tv()
+        if tamanho != len(senha):
+            motivo = 'não dá para contar na tela' if tamanho is None else 'tem tamanho diferente da senha pedida'
+            rec(f'Falha no login: a SENHA {motivo}; login não enviado')
+            return False
+
+    # K5b: Conta sem senha: antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
+    if not senha and not senha_esta_vazia_tv(nos):
         rec('SENHA contém caractere; acionando Limpar no overlay do teclado...')
         limpar_overlay_teclado_tv(registrar=rec)
         time.sleep(0.5)
@@ -1147,8 +1209,11 @@ def fazer_login_tv(base, conta=CONTA, registrar=None):
     return False
 
 
-def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA):
-    """Executa o roteiro completo de TV navegando somente via controle remoto."""
+def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA, senha='', aparelho=None):
+    """Executa o roteiro completo de TV navegando somente via controle remoto.
+
+    [aparelho]: nome único deste emulador, para o fim do job encerrar no servidor só o login dele (sessoes.py).
+    """
     rec = registrar or (lambda msg: print(f'[TV-0] {msg}', flush=True))
     out = Path(out_dir or (DEFAULT_OUT / perfil))
     out.mkdir(parents=True, exist_ok=True)
@@ -1166,7 +1231,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'codigo': 'sem-leanback',
             'detalhe': f'Perfil {perfil} não possui a feature android.software.leanback (pm has-feature retornou falso)'
         })
-        salvar_logcat(out / 'logcat-tv.log')
+        salvar_logcat(out / 'logcat-tv.log', base)
         return {
             'perfil': perfil,
             'estado': VERMELHO,
@@ -1183,7 +1248,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         if res.returncode != 0 or b'Failure' in (res.stdout or b''):
             out_err = res.stdout.decode('utf-8', 'replace').strip() if res.stdout else 'código de retorno diferente de zero'
             rec(f'Falha na instalação do APK: {out_err}')
-            salvar_logcat(out / 'logcat-tv.log')
+            salvar_logcat(out / 'logcat-tv.log', base)
             achados_globais.append({
                 'gravidade': VERMELHO,
                 'codigo': 'falha-instalacao-apk',
@@ -1200,20 +1265,26 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         rec('APK não encontrado nos caminhos padrão; assumindo que já está instalado.')
 
     # 2. Abre o app
+    if aparelho:
+        # O app manda este nome ao servidor (MainActivity.getDeviceName).
+        adb('shell', f"settings put global device_name '{aparelho}'")
+        sessoes.anotar(aparelho)
     abrir_app_tv(registrar=rec)
     time.sleep(3)
 
-    # 3. Login pela interface com a conta escolhida (sem senha)
+    # 3. Login pela interface com a conta da bancada
     rec('Autenticando via tela com a conta de teste...')
-    sucesso_login = fazer_login_tv(base, conta=conta, registrar=rec)
+    sucesso_login = fazer_login_tv(base, conta=conta, senha=senha, registrar=rec)
     if not sucesso_login:
-        cap_fail = out / '00_falha_login.png'
-        capturar_png(cap_fail)
-        salvar_logcat(out / 'logcat-tv.log')
+        # Sem foto: a tela de login mostra o servidor e a conta, e o artefato é público.
+        nos = dump_tv()
+        teclado = 'aberto' if teclado_virtual_tv_aberto(nos) else 'fechado'
+        salvar_logcat(out / 'logcat-tv.log', base)
         achados_globais.append({
             'gravidade': VERMELHO,
             'codigo': 'falha-login',
-            'detalhe': 'Não conseguiu completar login pela interface na TV'
+            'detalhe': ('Não conseguiu completar login pela interface na TV '
+                        f'(tela: {reconhecer_tela_tv(nos)!r}, teclado {teclado})')
         })
         return {
             'perfil': perfil,
@@ -1223,6 +1294,8 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'achados': achados_globais,
         }
 
+    if aparelho:
+        sessoes.anotar_login(base, aparelho)
     rec('Login concluído com sucesso. Iniciando navegação exclusivamente por D-pad...')
     time.sleep(3)
 
@@ -1293,7 +1366,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'codigo': 'percurso-incompleto',
             'detalhe': 'Percurso interrompido pois a tela Início não carregou linhas de conteúdo'
         })
-        salvar_logcat(out / 'logcat-tv.log')
+        salvar_logcat(out / 'logcat-tv.log', base)
         return {
             'perfil': perfil,
             'estado': VERMELHO,
@@ -1568,6 +1641,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_busca = out / '04_busca.png'
     raw_busca = capturar_png(cap_busca)
+    cobrir_conta(cap_busca, nos, conta)
     mudou_busca = captura_mudou(raw_inicio, raw_busca)
     if not mudou_busca:
         achados_busca.append({
@@ -1633,6 +1707,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_config = out / '09_configuracoes.png'
     raw_config = capturar_png(cap_config)
+    cobrir_conta(cap_config, nos, conta)
     mudou_config = captura_mudou(raw_inicio, raw_config)
     if not mudou_config:
         achados_config.append({
@@ -1685,6 +1760,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_sobre = out / '10_sobre.png'
     raw_sobre = capturar_png(cap_sobre)
+    cobrir_conta(cap_sobre, nos, conta)
     mudou_sobre = captura_mudou(raw_config, raw_sobre)
     if not mudou_sobre:
         achados_sobre.append({
@@ -1748,7 +1824,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         'achados': achados_globais + [a for t in telas for a in t.get('achados', [])]
     }
 
-    salvar_logcat(out / 'logcat-tv.log')
+    salvar_logcat(out / 'logcat-tv.log', base)
     rec(f'Percurso concluído no perfil {perfil}. Estado: {estado_final}')
     for t in telas:
         rec(f"  - Tela {t.get('titulo', t.get('nome'))}: {t.get('estado')}")
@@ -1767,8 +1843,7 @@ def main():
     args = parser.parse_args()
 
     base = os.environ.get('HEISUCA_TESTE_SERVIDOR', '').strip()
-    contas = [c.strip() for c in os.environ.get('HEISUCA_TESTE_CONTAS', '').splitlines() if c.strip()]
-    protegidos = contas + [CONTA]
+    protegidos = [CONTA, SENHA]
 
     def limpo(valor):
         return limpar_log(valor, protegidos, base)
@@ -1776,16 +1851,16 @@ def main():
     out = Path(args.saida) if args.saida else (DEFAULT_OUT / args.perfil)
     out.mkdir(parents=True, exist_ok=True)
 
-    # A `teste-sem-senha` não tem bibliotecas (de propósito): o Início fica vazio e o percurso para.
-    # Mesma regra da bancada do celular: conta do rodízio livre e com vídeo seguro (run 41073856934).
+    # Conta sem biblioteca deixa o Início vazio e o percurso para: confere antes que ela tem vídeo (run 41073856934).
     try:
-        cliente, conta, _video = selecionar(base, contas)
+        exigir_segredos(base, CONTA, SENHA)
+        cliente, _video = abrir_conta(base, CONTA, SENHA)
         cliente.logout()
     except BancadaIndisponivel as erro:
         relatorio = {'perfil': args.perfil, 'estado': VERMELHO, 'motivo': str(erro), 'telas': [], 'achados': []}
     else:
-        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=conta)
-        relatorio['conta'] = 'dedicada' if conta.lower() == CONTA else 'rodízio'
+        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=CONTA, senha=SENHA,
+                                 aparelho=f'TV {uuid.uuid4().hex[:8]}')
 
     json_str = limpo(json.dumps(relatorio, ensure_ascii=False, indent=2))
     (out / 'relatorio.json').write_text(json_str)

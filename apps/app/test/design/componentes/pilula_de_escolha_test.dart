@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/design/componentes/pilula_de_escolha.dart';
+import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/design/tema.dart';
+import 'package:heisuca/utils/platform_detector.dart';
 
 import 'apoio.dart';
 
@@ -41,6 +43,36 @@ void main() {
       expect(tester.widget<Text>(find.text('1-10')).style!.color, tema.texto2);
     });
   }
+
+  testWidgets('celular: a escolhida continua com a tinta cheia mesmo sem ação de toque', (tester) async {
+    PlatformDetector.debugSetIsDesktopOSOverride(false);
+    addTearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
+    await tester.pumpWidget(naTela(const PilulaDeEscolha(texto: 'Filmes', selecionado: true)));
+    await tester.pumpAndSettle();
+    double opacidade() => tester
+        .widget<AnimatedOpacity>(
+          find.descendant(of: find.byType(PilulaDeEscolha), matching: find.byType(AnimatedOpacity)).first,
+        )
+        .opacity;
+    expect(opacidade(), 1.0);
+
+    await tester.pumpWidget(naTela(const PilulaDeEscolha(texto: 'Filmes', selecionado: false)));
+    await tester.pumpAndSettle();
+    expect(opacidade(), Toque.opacidadeInativo, reason: 'solta e sem ação é indisponível');
+  });
+
+  testWidgets('computador: a escolhida sem ação de toque mantém o desenho de antes', (tester) async {
+    PlatformDetector.debugSetIsDesktopOSOverride(true);
+    addTearDown(() => PlatformDetector.debugSetIsDesktopOSOverride(null));
+    await tester.pumpWidget(naTela(const PilulaDeEscolha(texto: 'Filmes', selecionado: true)));
+    await tester.pumpAndSettle();
+    final opacidade = tester
+        .widget<AnimatedOpacity>(
+          find.descendant(of: find.byType(PilulaDeEscolha), matching: find.byType(AnimatedOpacity)).first,
+        )
+        .opacity;
+    expect(opacidade, Toque.opacidadeInativo);
+  });
 
   testWidgets('a pílula desenhada tem 36 de altura e a área de toque, 48', (tester) async {
     var toques = 0;

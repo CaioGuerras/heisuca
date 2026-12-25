@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../utils/platform_detector.dart';
@@ -41,6 +42,23 @@ class AppExitService {
 
     await SystemNavigator.pop();
     return true;
+  }
+
+  /// Celular: guarda o app em segundo plano, como o botão Início, com a tela viva.
+  ///
+  /// Encerrar a tela fazia a abertura inteira passar de novo na volta. Onde o
+  /// Android não atende ao pedido, vale a saída de sempre ([requestExit]).
+  static Future<bool> moveToBackground() async {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        if (await _channel.invokeMethod<bool>('moveToBackground') ?? false) return true;
+      } on MissingPluginException {
+        // Cai na saída de sempre.
+      } on PlatformException {
+        // Cai na saída de sempre.
+      }
+    }
+    return requestExit();
   }
 
   /// Awaits the app's exit observers before requesting native termination.

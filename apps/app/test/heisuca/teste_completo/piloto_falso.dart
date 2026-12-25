@@ -118,6 +118,9 @@ class PilotoFalso implements PilotoDoApp {
   @override
   bool usaPlayerDeFora = false;
   bool imagemVem = true;
+
+  /// Quanto o círculo de carregando fica na frente da imagem pronta.
+  Duration circulo = Duration.zero;
   bool videoAnda = true;
   bool pausaDeVerdade = true;
   bool avancaDeVerdade = true;
@@ -145,7 +148,9 @@ class PilotoFalso implements PilotoDoApp {
   @override
   bool get videoAberto => _pilha.contains(_Tela.video);
   @override
-  bool get imagemNaTela => videoAberto && imagemVem;
+  bool get quadroPronto => videoAberto && imagemVem;
+  @override
+  bool get imagemNaTela => quadroPronto && _relogio.elapsed >= circulo;
   @override
   bool get pausado => _pausado;
   @override

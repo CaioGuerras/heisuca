@@ -102,6 +102,12 @@ void main() {
     expect(doPasso(roteiro, 'Girar a tela').estado, EstadoDoPasso.passou);
   });
 
+  test('círculo que demora a sair da frente do vídeo pronto vira nota', () {
+    final passo = doPasso(rodar(PilotoFalso()..circulo = const Duration(seconds: 3)), 'Assistir, pausar e avançar');
+    expect(passo.estado, EstadoDoPasso.passou);
+    expect(passo.notas, contains('o círculo cobriu o vídeo pronto por 3 s'));
+  });
+
   test('pausa que não segura o vídeo', () {
     soFalha(PilotoFalso()..pausaDeVerdade = false, 'Assistir, pausar e avançar', 'pausado, o vídeo continuou andando');
   });

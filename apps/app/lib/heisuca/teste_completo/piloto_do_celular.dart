@@ -34,9 +34,9 @@ import '../../utils/orientation_helper.dart';
 import '../../widgets/video_controls/helpers/track_filter_helper.dart';
 import '../../widgets/video_controls/mobile_video_controls.dart';
 import '../../widgets/video_controls/sheets/track_sheet.dart';
-import '../../widgets/video_controls/video_control_button.dart';
 import '../../widgets/video_controls/video_controls.dart';
 import '../../widgets/video_controls/widgets/circular_control_button.dart';
+import '../player/heisuca_player_hud.dart';
 import 'dedo.dart';
 import 'piloto.dart';
 import 'sem_rastro.dart';
@@ -363,7 +363,11 @@ class PilotoDoCelular implements PilotoDoApp {
   bool get videoAberto => _um<VideoPlayerScreen>() != null;
 
   @override
-  bool get imagemNaTela => _video?.player.state.hasRenderedFrame ?? false;
+  bool get quadroPronto => _video?.player.state.hasRenderedFrame ?? false;
+
+  /// Os botões do centro só existem depois que o círculo sai, e isso vem um pouco depois do quadro pronto.
+  @override
+  bool get imagemNaTela => quadroPronto && (_video?.hasFirstFrame?.value ?? true);
 
   @override
   bool get pausado => !(_video?.player.state.playing ?? false);
@@ -386,8 +390,13 @@ class PilotoDoCelular implements PilotoDoApp {
     if (!controlesAVista) return false;
     final controles = _um<MobileVideoControls>();
     if (botao == BotaoDoPlayer.faixas) {
-      final nome = t.videoControls.tracksButton;
-      return _tocar(_um<VideoControlButton>((b) => b.tooltip == nome || b.semanticLabel == nome, controles));
+      final abas = _um<HeisucaPlayerTabs>(null, controles);
+      return _tocar(
+        _um<Semantics>((s) {
+          final nome = s.properties.label ?? '';
+          return nome.endsWith('Trocar faixas') || nome == 'Áudio e legendas';
+        }, abas),
+      );
     }
     return _tocar(
       _um<CircularControlButton>((b) {

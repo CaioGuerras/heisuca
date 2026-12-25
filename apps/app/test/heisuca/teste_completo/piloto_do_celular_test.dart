@@ -53,7 +53,7 @@ Future<void> _quadros(WidgetTester tester, int n) async {
 }
 
 /// O piloto do teste completo mexendo na casca de verdade, com o servidor de mentira da fixture.
-/// O player não entra aqui: ele depende do vídeo nativo e só se prova no emulador ou no aparelho.
+/// Os controles do player ficam em `piloto_no_player_test.dart`; o vídeo nativo só se prova no emulador ou no aparelho.
 void main() {
   late HeisucaP3Fixture fixture;
   late PilotoDoCelular piloto;

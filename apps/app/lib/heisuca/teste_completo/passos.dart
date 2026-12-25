@@ -129,8 +129,21 @@ Future<void> _abrirVideo(Execucao e, PilotoDoApp p) async {
 
 Future<void> _videoAndando(Execucao e, PilotoDoApp p) async {
   final passou = clock.stopwatch()..start();
-  await e.esperar(() => p.imagemNaTela, 'o vídeo não começou em 40 s', prazo: const Duration(seconds: 40));
-  e.nota('começou em ${passou.elapsed.inSeconds} s');
+  Duration? pronto;
+  await e.esperar(
+    () {
+      if (p.quadroPronto) pronto ??= passou.elapsed;
+      return p.imagemNaTela;
+    },
+    'o vídeo não começou em 40 s',
+    prazo: const Duration(seconds: 40),
+  );
+  final comecou = passou.elapsed;
+  e.nota('começou em ${comecou.inSeconds} s');
+  final coberto = comecou - (pronto ?? comecou);
+  if (coberto >= const Duration(seconds: 1)) {
+    e.nota('o círculo cobriu o vídeo pronto por ${coberto.inSeconds} s');
+  }
   await _anda(e, p, 'a imagem apareceu, mas o vídeo não anda');
 }
 

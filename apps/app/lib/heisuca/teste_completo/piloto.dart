@@ -68,6 +68,11 @@ abstract interface class PilotoDoApp {
   bool get usaPlayerDeFora;
   bool tocarAssistir();
   bool get videoAberto;
+
+  /// O decodificador já tem a primeira imagem, mesmo que o círculo de carregando ainda a cubra.
+  bool get quadroPronto;
+
+  /// A pessoa vê o vídeo: a imagem existe e o círculo de carregando saiu da frente.
   bool get imagemNaTela;
   bool get pausado;
   Duration get posicao;

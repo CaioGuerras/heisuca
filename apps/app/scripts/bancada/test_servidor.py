@@ -7,7 +7,8 @@ from copy import deepcopy
 from pathlib import Path
 from unittest import mock
 
-from servidor import (CONTA_DE_MENTIRA, VEZES, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado,
+from servidor import (CONTA_DE_MENTIRA, VEZES, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta,
+                      de_outro_trabalho, estado,
                       exigir_segredos, intacto, limpar_log)
 
 PRISTINO = {'Played': False, 'PlaybackPositionTicks': 0, 'PlayCount': 0, 'LastPlayedDate': None,
@@ -86,6 +87,26 @@ class SegurancaDaBancada(unittest.TestCase):
             self.assertEqual(set(), vistos[a] & vistos[b], f'{a} e {b} pegaram o mesmo filme')
         # Conta com um filme só: melhor dividir do que parar a bancada.
         self.assertEqual(1, len({escolher(job, [dict(filmes[1], UserData=PRISTINO)]) for job in filtros}))
+
+    def test_procura_filme_proprio_nas_outras_paginas_antes_de_dividir(self):
+        def ids_de(job):
+            with mock.patch.dict('os.environ', {'GITHUB_JOB': job}):
+                return next(i for i in (f'{n:032x}' for n in range(1000, 2000)) if not de_outro_trabalho(i))
+
+        def filme(item_id, segundos):
+            return {'Id': item_id, 'RunTimeTicks': segundos * 10_000_000, 'UserData': deepcopy(PRISTINO),
+                    'MediaStreams': [{'Type': 'Video', 'Codec': 'h264'}]}
+        paginas = {0: [filme(f'{i:032x}', 60) for i in range(199)] + [filme(ids_de('desastrado'), 600)],
+                   200: [filme(ids_de('bancada'), 900)]}
+
+        class Videos(ServidorFalso):
+            def request(self, method, path, body=None, query=None):
+                if path.endswith('/Items'):
+                    return {'Items': deepcopy(paginas[query['StartIndex']])}
+                return next(f for p in paginas.values() for f in p if f['Id'] == path.rsplit('/', 1)[-1])
+        for job in ('desastrado', 'bancada'):
+            with mock.patch.dict('os.environ', {'GITHUB_JOB': job}):
+                self.assertEqual(ids_de(job), Videos().escolher_video()['Id'], job)
 
     def test_todo_trabalho_que_usa_a_conta_do_ci_tem_a_sua_vez(self):
         fluxos = Path(__file__).resolve().parents[4] / '.github/workflows'

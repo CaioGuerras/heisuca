@@ -154,11 +154,14 @@ class Servidor:
                           for stream in streams)
                 candidatos.append((de_outro_trabalho(row['Id']), not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
             candidatos.sort(key=lambda choice: choice[:5])
-            for *_, row in candidatos:
+            ultima = len(rows) < 200
+            for de_outro, *_, row in candidatos:
+                if de_outro and not ultima:
+                    break  # ainda pode haver um filme só deste trabalho nas próximas páginas
                 video = self.item(row['Id'])
                 if not apenas_intacto or intacto(video.get('UserData', {})):
                     return video
-            if len(rows) < 200:
+            if ultima:
                 break
             offset += len(rows)
         raise BancadaIndisponivel('Nenhum filme sem histórico com duração suficiente para o percurso.'

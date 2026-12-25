@@ -389,7 +389,11 @@ void main() {
         item: showItem,
       );
 
-      await Future<void>.delayed(const Duration(milliseconds: 750));
+      // O serviço espera 700 ms antes de pedir. Uma espera fixa de 750 ms falhava com a máquina ocupada.
+      final espera = Stopwatch()..start();
+      while (!requests.any((r) => r.contains('/Items/ep-next')) && espera.elapsed < const Duration(seconds: 5)) {
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
 
       // Deve ter chamado NextUp e depois o bundle do episódio retornado (ep-next)
       expect(requests.any((r) => r.contains('/Shows/NextUp')), isTrue);

@@ -3,14 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_config_itens.dart';
 import 'package:heisuca/cgflix/cgflix_dicas.dart';
 import 'package:heisuca/cgflix/requests/cgflix_seerr.dart';
+import 'package:heisuca/database/tvos_database_recovery_store.dart';
 import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/exceptions/media_server_exceptions.dart';
+import 'package:heisuca/heisuca/abertura_celular/abertura_do_celular.dart';
+import 'package:heisuca/heisuca/heisuca_opening_splash.dart';
 import 'package:heisuca/i18n/strings.g.dart';
+import 'package:heisuca/main.dart';
 import 'package:heisuca/media/media_version.dart';
 import 'package:heisuca/services/alternativa_de_reproducao.dart';
 import 'package:heisuca/services/playback_initialization_types.dart';
 import 'package:heisuca/utils/dialogs.dart';
 import 'package:heisuca/utils/platform_detector.dart';
+
+import '../test_helpers/prefs.dart';
 
 enum _Em { tv, computador, celular }
 
@@ -122,6 +128,29 @@ void main() {
           .first
           .opacity;
       expect(opacidade, celular ? 1.0 : Toque.opacidadeInativo);
+    });
+  }
+
+  for (final aparelho in _Em.values) {
+    testWidgets('a abertura nova é só do celular: $aparelho', (tester) async {
+      resetSharedPreferencesForTest();
+      em(aparelho);
+      await tester.pumpWidget(
+        TranslationProvider(
+          child: MaterialApp(
+            home: SetupScreen(
+              databaseRecoveryOutcome: TvosDatabaseRecoveryOutcome.recoveryRequired,
+              initializeAuthServices: false,
+              debugRecoveryRequiredRouter: (_, _) {},
+            ),
+          ),
+        ),
+      );
+      final celular = aparelho == _Em.celular;
+      expect(find.byType(AberturaDoCelular), celular ? findsOneWidget : findsNothing);
+      expect(find.byType(HeisucaOpeningSplash), celular ? findsNothing : findsOneWidget);
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(const SizedBox());
     });
   }
 

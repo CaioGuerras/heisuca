@@ -1,0 +1,8 @@
+/* Tokens só da TV (não vêm do gerador do site). As 4 teclas coloridas do controle Samsung têm cor física fixa:
+   a legenda na tela usa a mesma cor da tecla, em qualquer tema. */
+:root {
+  --hs-tv-tecla-vermelha: var(--hs-tema-cor-erro);
+  --hs-tv-tecla-verde: var(--hs-tema-cor-sucesso);
+  --hs-tv-tecla-amarela: var(--hs-tema-cor-aviso);
+  --hs-tv-tecla-azul: #6fa8f0;
+}

@@ -1,0 +1,24 @@
+{
+  "name": "heisuca-tv",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "description": "Heisuca para TV Samsung (Tizen 6.5+) e LG (webOS 22+): cliente de Jellyfin e Plex em Preact.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && vite build --configLoader native",
+    "teste": "node --test --experimental-strip-types testes/*.test.ts",
+    "pacote": "python3 scripts/empacotar-tizen.py",
+    "pacote-lg": "python3 scripts/empacotar-webos.py saida-lg"
+  },
+  "dependencies": {
+    "jassub": "2.5.21",
+    "preact": "^10.29.8"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@types/node": "^24.13.3",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0"
+  }
+}

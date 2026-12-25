@@ -1,0 +1,135 @@
+/* Base visual única, 1920×1080. Estas são as cores do Glicínia; o OLED troca só os fundos (tema-oled.css). Fundo
+   escrito à mão numa tela não muda com o tema: usar sempre as variáveis. */
+:root {
+  --hs-fundo-rgb: 15, 13, 19; --hs-menu-cor: #13111a; --hs-guia-cor: #17161d; --hs-guia-no-ar: #211f2a;
+  --hs-tecla-fundo: #1b1a23; --hs-entrada-luz: #24202f; --hs-entrada-meio: #15121c; --hs-abertura-luz: #1d1a26;
+  --hs-tema-cor-fundo: #0f0d13; --hs-tema-cor-superficie: #1a171f; --hs-tema-cor-texto: #f5f2f9;
+  --hs-tema-cor-texto-2: #b9b3c3; --hs-tema-cor-texto-3: #8f899b;
+  --hs-tema-cor-foco: #ece6fb; --hs-foco-escala-tv: 1.04; --hs-tema-cor-acento: #b8adde;
+  --hs-v2-t1: 24px; --hs-v2-t2: 24px; --hs-v2-t5: 52px; --hs-tamanho-tv-texto: 24px; --hs-tamanho-tv-titulo: 42px;
+  --hs-v2-conteudo-x: 96px; --hs-v2-card-l: 384px; --hs-v2-card-a: 216px; --hs-v2-card-vao: 40px;
+  --hs-v2-menu-l: 400px; --hs-v2-menu-x: 32px; --hs-v2-menu-fundo: var(--hs-menu-cor);
+  --hs-v2-r-card: 12px; --hs-v2-gli: #b8adde;
+  --hs-foco-anel: 0 0 0 3px var(--hs-tema-cor-fundo), 0 0 0 7px #ece6fb;
+  --hs-filete: 1px solid rgba(245,242,249,.08);
+}
+body { font-size: 24px; }
+h1 { font-size: 42px; font-weight: 600; letter-spacing: -.02em; }
+h2 { font-size: 26px; font-weight: 600; }
+.icone { width: 24px; height: 24px; }
+/* Texto: inversão, sem escala nem anel. */
+.osd-botao { all: unset; }
+.botao, .inicio .bt, .entrada .bt, .osd-botao {
+  position: relative; box-sizing: border-box; font-family: inherit; display: inline-flex; align-items: center; justify-content: center;
+  height: 60px; padding: 0 28px; border: 0; border-radius: 30px; font-size: 24px; font-weight: 600;
+  color: #f5f2f9; background: rgba(255,255,255,.16); transform: none;
+}
+.botao .icone, .bt .icone { margin-right: 12px; }
+.botao.principal, .inicio .bt.cheio { background: rgba(255,255,255,.16); color: #f3f1f8; }
+.botao.redondo, .inicio .bt.redondo { flex: 0 0 60px; width: 60px; padding: 0; }
+.redondo .icone { margin: 0; }
+.redondo .rotulo-foco {
+  position: absolute; top: 72px; left: 50%; transform: translateX(-50%); height: 32px; line-height: 32px;
+  font-size: 24px; color: #f5f2f9; white-space: nowrap; visibility: hidden;
+}
+.redondo.foco .rotulo-foco { visibility: visible; }
+.botao.foco, .inicio .bt.foco, .entrada .bt.foco, .tecla.foco, .temp.foco, .menu-item.foco,
+.ajustes-linha.foco, .servidor-linha.foco, .canal-programa.foco, .canais-categorias .foco,
+.painel-op.focado, .osd-botao.focado, .plex-lista .foco {
+  color: #121016; background: #fff; box-shadow: none; border-color: transparent; transform: none;
+}
+.ajustes-linha.foco .ajustes-dica, .servidor-linha.foco .servidor-selo, .servidor-linha.foco .servidor-uso,
+.painel-op.focado .painel-detalhe, .canal-programa.foco small { color: #49454f; opacity: 1; }
+.entrada .campo.foco input { background: #fff; color: #121016; border: 0; }
+.entrada-modos .selecionado, .temp.escolhida, .canais-categorias .escolhida, .painel-op.em-uso {
+  background: rgba(255,255,255,.16); color: #fff;
+}
+.temp.escolhida.foco, .canais-categorias .escolhida.foco { background: #fff; color: #121016; }
+/* Imagem: anel e escala só no invólucro da imagem. */
+.inicio .img, .ep-img, .perfil-foto, .pessoa-foto, .similar-img, .busca .cartao {
+  overflow: visible;
+}
+/* Grades longas: foco instantâneo. Transição em cada cartão pesa na TV. */
+.perfil-foto, .pessoa-foto, .similar-img { transition: transform 180ms ease; }
+.perfil-foto::after, .pessoa-foto::after, .similar-img::after { transition: opacity 180ms ease; }
+.inicio .img, .ep-img, .perfil-foto, .pessoa-foto, .similar-img { position: relative; }
+.inicio .img, .ep-img, .similar-img, .busca .cartao { border-radius: 12px; }
+.inicio .img::before, .ep-img::after, .perfil-foto::after, .pessoa-foto::after, .similar-img::after, .busca .cartao::after {
+  content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit;
+  box-shadow: var(--hs-foco-anel); opacity: 0; pointer-events: none; z-index: 3;
+}
+.inicio .cartao.foco .img, .ep.foco .ep-img, .perfil.foco .perfil-foto, .titulo-pessoa.foco .pessoa-foto,
+.titulo-similar.foco .similar-img, .busca .cartao.foco { transform: scale(1.04); z-index: 1; }
+.inicio .cartao.foco .img::before, .ep.foco .ep-img::after, .perfil.foco .perfil-foto::after,
+.titulo-pessoa.foco .pessoa-foto::after, .titulo-similar.foco .similar-img::after, .busca .cartao.foco::after { opacity: 1; }
+.inicio .cartao.foco, .ep.foco, .perfil.foco, .titulo-pessoa.foco, .titulo-similar.foco { transform: none; }
+.ajustes-linha, .servidor-linha, .detalhes-direita section, .info-linha { border: 0; border-bottom: var(--hs-filete); }
+.tela-dica, .canais-dica, .painel-dica, .player-info .info-dica { display: none; }
+/* Fundo comum: arte inteira e véus fixos. */
+.fundo-comum, .fundo-comum > img, .fundo-comum > div { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; }
+.fundo-comum { pointer-events: none; transition: opacity 260ms ease; }
+.fundo-comum.apagado { opacity: 0; }
+.fundo-comum > img { object-fit: contain; opacity: 0; transition: opacity 140ms ease; }
+.fundo-geral { background: rgba(var(--hs-fundo-rgb), .22); }
+.fundo-lado { background: linear-gradient(90deg,rgba(var(--hs-fundo-rgb), .96) 0,rgba(var(--hs-fundo-rgb), .88) 700px,rgba(var(--hs-fundo-rgb), .30) 1200px,rgba(var(--hs-fundo-rgb), 0) 1560px); }
+.fundo-pe { background: linear-gradient(0deg,var(--hs-tema-cor-fundo) 0,rgba(var(--hs-fundo-rgb), .78) 320px,rgba(var(--hs-fundo-rgb), 0) 630px); }
+.fundo-marca { background: linear-gradient(180deg,rgba(var(--hs-fundo-rgb), .45) 0,rgba(var(--hs-fundo-rgb), 0) 200px); }
+.marca-obra { position: relative; height: 160px; width: 500px; }
+.marca-obra img { position: absolute; left: 0; bottom: 0; max-width: 500px; max-height: 160px; object-fit: contain; }
+.marca-obra h1 { position: absolute; left: 0; bottom: 0; margin: 0; width: 720px; font-size: 52px; line-height: 1.12; font-weight: 700; letter-spacing: -.025em; display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.marca-obra h1.nome-longo { font-size: 40px; }
+/* Ajustes conserva navegação; linhas de diagnóstico já disponíveis. */
+.ajustes-grupo { height: 40px; line-height: 32px; padding-left: 28px; font-size: 24px; color: #b9b3c3; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+.painel-op.escolhido { background: rgba(255,255,255,.16); color: #fff; }
+.painel-op.escolhido.focado { background: #fff; color: #121016; }
+.player-pulo, .player-proximo-assistir { background: rgba(255,255,255,.16); color: #f3f1f8; }
+
+.busca h1, .servidores h1, .perfis h1, .ajustes h1, .canais h1 { font-size: 42px; font-weight: 600; letter-spacing: -.02em; }
+
+
+.ajustes-linha.foco .ajustes-dica { display: block; }
+.ajustes-linha.foco .ajustes-seta { visibility: visible; }
+.entrada-modos .foco { background: #fff; color: #121016; }
+.entrada .campo { border: 0; padding: 0; gap: 10px; }
+.entrada .campo input { height: 60px; padding: 0 28px; border-radius: 30px; }
+.entrada .bt.cheio { background: rgba(255,255,255,.16); color: #f3f1f8; }
+.player.painel-aberto .osd { opacity: 0; visibility: hidden; }
+
+/* Rodada C: branco cheio pertence apenas ao foco corrente. */
+.botao, .inicio .bt, .entrada .bt, .osd-botao { color: #f3f1f8; }
+.botao.foco, .inicio .bt.foco, .entrada .bt.foco, .osd-botao.focado { background: #fff; color: #121016; }
+.inicio .fundo-marca { background: linear-gradient(180deg,rgba(var(--hs-fundo-rgb), .62) 0,rgba(var(--hs-fundo-rgb), 0) 220px); }
+.ajustes, .servidores { padding-left: 400px; padding-right: 400px; }
+.ajustes-lista { left: 400px; height: 864px; }
+.ajustes-painel-trilho { left: 400px; width: 1120px; }
+.ajustes-linha.perigo { margin-top: 32px; }
+.ajustes-lista div + div > .ajustes-grupo { margin-top: 24px; }
+.sobre-tv .marca { margin-top: 12px; }
+.ajustes-valor { position: relative; margin-right: 28px; }
+.ajustes-seta { position: absolute; margin: 0; }
+.ajustes-seta:first-child { right: 100%; margin-right: 12px; }
+.ajustes-seta:last-child { left: 100%; margin-left: 12px; }
+.ajustes-abrir { width: 24px; text-align: right; }
+.tecla { background: var(--hs-tecla-fundo); border-radius: 10px; }
+.osd-cursor { top: -6px; left: -9px; width: 18px; height: 18px; border-radius: 9px; }
+.osd-linha, .cinema-player-cabecalho, .cinema-player-fim { color: #d5d1de; }
+.osd-logo { position: absolute; margin: 0; }
+.osd-logo-caixa { position: relative; width: 360px; height: 110px; margin-bottom: 12px; }
+.painel-faixas { width: 820px; }
+.painel-coluna { width: 370px; }
+.painel-coluna + .painel-coluna { padding-left: 0; border: 0; }
+.painel-titulo { margin-left: 0; }
+.painel-op { height: 72px; padding: 4px 14px 4px 16px; }
+.painel-coluna .painel-titulo { padding-left: 16px; }
+.painel-nome { font-size: 24px; letter-spacing: -.03em; }
+.painel-marca { width: 24px; margin-left: 2px; }
+.player-info { width: 820px; }
+.info-dados { display: block; }
+.info-linha { display: flex; gap: 16px; padding: 10px 0; line-height: 32px; }
+.info-linha span { flex: 0 0 140px; }
+.info-linha strong { min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+.canal-programa.foco { background: #fff; color: #121016; }

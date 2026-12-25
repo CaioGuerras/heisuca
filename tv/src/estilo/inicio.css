@@ -1,0 +1,60 @@
+/* Início: alto e janela fixos, só os trilhos andam. */
+.inicio { position: absolute; top: 0; right: 0; bottom: 0; left: 0; overflow: hidden; background: var(--hs-tema-cor-fundo); }
+.inicio.oculto { display: none; }
+.inicio .heroi { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+.inicio .info { position: absolute; left: 96px; top: 56px; width: 720px; height: 414px; z-index: 4; transition: opacity 140ms ease; }
+.info-logo { position: absolute; left: 0; bottom: 162px; max-width: 500px; max-height: 140px; object-fit: contain; object-position: left bottom; }
+.info-nome { position: absolute; left: 0; bottom: 162px; width: 720px; max-height: 116px; margin: 0; font-size: 52px; font-weight: 700; line-height: 1.12; letter-spacing: -.025em; display: block; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.inicio .meta { position: absolute; left: 0; bottom: 104px; width: 720px; height: 34px; margin: 0; font-size: 24px; color: #b9b3c3; white-space: nowrap; overflow: hidden; }
+.inicio .meta b { display: inline-block; padding: 0 6px; margin-right: 0; border: 1px solid rgba(245,242,249,.3); border-radius: 6px; font-weight: 500; }
+.inicio .meta > span { display: inline-flex; white-space: nowrap; }
+.inicio .meta > span > span + span::before { content: '·'; margin: 0 10px; }
+.inicio .sinopse { position: absolute; left: 0; bottom: 16px; width: 720px; height: 68px; margin: 0; font-size: 24px; line-height: 34px; color: #b9b3c3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.inicio .inicio-acoes { position: absolute; left: 96px; top: 490px; height: 60px; z-index: 4; }
+.inicio .botoes { display: flex; gap: 14px; opacity: 1; transition: opacity 140ms ease; }
+.inicio.nos-cards .botoes { opacity: 0; pointer-events: none; }
+.inicio .dica { position: absolute; left: 0; top: 0; height: 60px; display: flex; align-items: center; white-space: nowrap; font-size: 24px; line-height: 32px; color: #b9b3c3; opacity: 0; pointer-events: none; transition: opacity 140ms ease; }
+.inicio.nos-cards .dica { opacity: 1; }
+.inicio .dica span { display: flex; align-items: center; margin-right: 40px; }
+.inicio .dica kbd { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; height: 32px; padding: 0 10px; margin-right: 12px; border-radius: 8px; background: rgba(255,255,255,.14); color: #f5f2f9; font: 600 24px/32px var(--hs-fonte-texto); }
+.inicio .dica .icone { width: 18px; height: 18px; }
+.inicio.menu-aberto .botoes, .inicio.menu-aberto .dica { opacity: 0; pointer-events: none; }
+.inicio .play { width: 0; height: 0; margin-right: 14px; border-left: 19px solid currentColor; border-top: 11px solid transparent; border-bottom: 11px solid transparent; }
+.inicio .filas-janela { position: absolute; left: 0; top: 608px; width: 1920px; height: 508px; overflow: hidden; z-index: 5; }
+/* Camadas próprias na GPU no que anda e no véu do menu: sem elas a TV repinta tudo a cada tecla (QN85, 16/12: 57 → 46,6 fps). */
+.inicio .filas { position: absolute; left: 96px; top: 18px; width: 1824px; will-change: transform; transition: transform 220ms ease; }
+.inicio .fila { position: absolute; left: 0; top: 0; width: 1824px; height: 378px; transition: opacity 220ms ease; }
+.inicio .fila.acima { opacity: 0; }
+.inicio .fila h2 { height: 36px; margin: 0; font-size: 26px; font-weight: 600; line-height: 36px; white-space: nowrap; color: #b9b3c3; }
+.inicio .fila.ativa h2 { color: #f5f2f9; }
+.inicio .trilho { position: absolute; left: 0; top: 56px; white-space: nowrap; will-change: transform; transition: transform 220ms ease; }
+.inicio .cartao { display: inline-block; vertical-align: top; width: 384px; height: 298px; margin-right: 40px; border-radius: 0; background: none; white-space: normal; }
+.inicio .img { width: 384px; height: 216px; background: var(--hs-tema-cor-superficie); }
+.inicio .cartao img.quadro { display: block; width: 384px; height: 216px; object-fit: cover; border-radius: 12px; }
+.cartao-sem-arte { display: flex; height: 216px; align-items: center; justify-content: center; color: #8f899b; }
+.inicio .barra { position: absolute; left: 16px; right: 16px; bottom: 12px; height: 4px; border-radius: 3px; background: rgba(255,255,255,.14); overflow: hidden; }
+.inicio .barra i { display: block; height: 4px; background: #b8adde; transform-origin: left center; }
+.inicio .leg { visibility: hidden; height: 64px; margin-top: 18px; font-size: 24px; line-height: 32px; color: #f5f2f9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inicio .leg > div { overflow: hidden; text-overflow: ellipsis; }
+.inicio .cartao.foco .leg { visibility: visible; }
+.inicio.rapido .filas, .inicio.rapido .trilho { transition-duration: 80ms; }
+/* Menu ausente quando recolhido. */
+.inicio::after { content: ''; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 5; pointer-events: none; background: #000; opacity: 0; will-change: opacity; transition: opacity 220ms ease; }
+.inicio.menu-aberto::after { opacity: .6; }
+.inicio .menu { position: absolute; left: 0; top: 0; width: 400px; height: 1080px; z-index: 6; padding-left: 32px; display: flex; flex-direction: column; justify-content: center; background: var(--hs-menu-cor); transform: translateX(-100%); will-change: transform; transition: transform 220ms ease; pointer-events: none; }
+.inicio .menu.aberto { transform: none; }
+.inicio .menu-item { position: relative; display: flex; align-items: center; width: 336px; height: 64px; padding-left: 20px; margin: 0 0 12px; border-radius: 12px; color: #b9b3c3; }
+.inicio .menu-item::after { content: ''; position: absolute; top: 22px; left: -16px; width: 3px; height: 20px; background: #b8adde; opacity: 0; }
+.inicio .menu-item.ativo::after { opacity: 1; }
+.inicio .menu-item .icone { width: 24px; height: 24px; margin-right: 22px; }
+.inicio .menu-item:first-child { margin-bottom: 40px; }
+.inicio .menu-rotulo { font-size: 24px; font-weight: 600; white-space: nowrap; max-width: 242px; overflow: hidden; text-overflow: ellipsis; }
+.menu-avatar { display: flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-right: 22px; border-radius: 24px; background: rgba(255,255,255,.14); font-size: 24px; }
+.menu-avatar img { width: 48px; height: 48px; border-radius: 24px; object-fit: cover; }
+.inicio-marca { position: absolute; right: 96px; top: 56px; z-index: 4; display: flex; align-items: center; font-family: var(--hs-fonte-logotipo); font-size: 26px; font-weight: 300; letter-spacing: .3em; color: #f5f2f9; white-space: nowrap; }
+.inicio-marca::before { content: ''; width: 36px; height: 36px; margin-right: 14px; background: url(./img/selo_peq.svg) no-repeat center / contain; }
+.inicio-aviso { position: absolute; left: 96px; top: 16px; width: 1100px; z-index: 4; font-size: 24px; color: #b9b3c3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inicio .topo-titulo { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) {
+  .inicio .botoes, .inicio .dica, .inicio .filas, .inicio .fila, .inicio .trilho, .inicio::after, .inicio .menu { transition: none; }
+}

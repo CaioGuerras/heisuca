@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/heisuca/player/heisuca_player_hud.dart';
 import 'package:heisuca/i18n/strings.g.dart';
+import 'package:heisuca/media/media_source_info.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/widgets/overlay_sheet.dart';
 import 'package:heisuca/widgets/video_controls/mobile_video_controls.dart';
@@ -16,6 +17,7 @@ import '../test_helpers/prefs.dart';
 import '../visual/heisuca_snapshot.dart';
 
 void main() {
+  setUpAll(heisucaLoadFonts);
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<({List<String> calls, List<double> rates})> pumpHud(
@@ -23,6 +25,9 @@ void main() {
     bool snapshot = false,
     EdgeInsets gestures = EdgeInsets.zero,
     EdgeInsets viewPadding = EdgeInsets.zero,
+    Size tela = const Size(986, 444),
+    double letra = 1,
+    List<MediaChapter> chapters = const [],
   }) async {
     resetSharedPreferencesForTest();
     SettingsService.resetForTesting();
@@ -33,7 +38,7 @@ void main() {
       await initializeDateFormatting('pt');
     });
     // Edge 60 Pro em paisagem: 2712×1220 px ≈ 986×444 dp.
-    tester.view.physicalSize = const Size(986 * 2, 444 * 2);
+    tester.view.physicalSize = tela * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
     final player = HeisucaHudPlayer();
@@ -55,9 +60,12 @@ void main() {
       MaterialApp(
         debugShowCheckedModeBanner: false,
         builder: (context, child) => MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(systemGestureInsets: gestures, viewPadding: viewPadding, padding: viewPadding),
+          data: MediaQuery.of(context).copyWith(
+            systemGestureInsets: gestures,
+            viewPadding: viewPadding,
+            padding: viewPadding,
+            textScaler: TextScaler.linear(letra),
+          ),
           child: child!,
         ),
         theme: cgflixAppTheme(CgflixThemeVariant.isis).copyWith(platform: TargetPlatform.android),
@@ -68,7 +76,7 @@ void main() {
               player: player,
               heisucaTrackState: state,
               metadata: testMediaItem(id: 'ep', title: 'Shaula / Herói'),
-              chapters: const [],
+              chapters: chapters,
               chaptersLoaded: true,
               seekTimeSmall: 10,
               trackChapterControls: const Text('RÉGUA ANTIGA'),
@@ -95,6 +103,34 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
   });
+  for (final (nome, tela, letra, chapters) in [
+    ('estreito', const Size(640, 360), 1.0, const <MediaChapter>[]),
+    (
+      'estreito, com capítulos',
+      const Size(640, 360),
+      1.0,
+      [MediaChapter(id: 1, index: 0, title: 'Abertura', startTimeOffset: 0)],
+    ),
+    ('estreito, com a letra em 200 %', const Size(640, 360), 2.0, const <MediaChapter>[]),
+    ('antigo, com a letra em 200 %', const Size(569, 320), 2.0, const <MediaChapter>[]),
+  ]) {
+    testWidgets('num celular $nome deitado, tudo cabe na tela', (tester) async {
+      await pumpHud(
+        tester,
+        tela: tela,
+        letra: letra,
+        chapters: chapters,
+        gestures: const EdgeInsets.fromLTRB(30, 24, 30, 32),
+      );
+      expect(tester.takeException(), isNull);
+      final tocar = tester.getRect(find.byIcon(Symbols.pause_rounded));
+      final linha = tester.getRect(find.byType(TimelineSlider));
+      expect(tocar.shortestSide, greaterThanOrEqualTo(40));
+      expect(tocar.bottom, lessThanOrEqualTo(linha.top));
+      expect(tester.getRect(find.textContaining('Áudio')).bottom, lessThanOrEqualTo(tela.height - 32));
+    });
+  }
+
   testWidgets('HUD: ações reais, ajustes à direita e sem botão Próximo', (tester) async {
     final r = await pumpHud(tester);
     expect(tester.takeException(), isNull);

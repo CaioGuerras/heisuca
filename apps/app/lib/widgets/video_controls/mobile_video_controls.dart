@@ -25,6 +25,9 @@ import '../../heisuca/player/heisuca_player_hud.dart';
 import '../../heisuca/player/heisuca_series_episodes.dart'; // CGFLIX
 import '../../cgflix/cgflix_palette.dart';
 
+/// Altura (dp) abaixo da qual o player deitado aperta as margens de baixo.
+const double _alturaDeTelaBaixa = 380;
+
 /// Mobile video controls layout for Plex video player
 ///
 /// Displays a full-screen overlay with:
@@ -239,9 +242,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
       return Column(
         children: [
           _buildTopBar(context),
-          const Spacer(),
-          _buildPlaybackControls(context),
-          const Spacer(),
+          _buildCentralControls(context),
           if (widget.isLive) _buildActionDock(),
           _buildBottomBar(context),
         ],
@@ -274,14 +275,7 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
                           opacity: (1 - t * 2).clamp(0.0, 1.0),
                           child: Stack(
                             children: [
-                              Column(
-                                children: [
-                                  const Spacer(),
-                                  _buildPlaybackControls(context),
-                                  const Spacer(),
-                                  _buildBottomBar(context),
-                                ],
-                              ),
+                              Column(children: [_buildCentralControls(context), _buildBottomBar(context)]),
                               const ContentStripHint(Symbols.keyboard_arrow_up_rounded),
                             ],
                           ),
@@ -381,6 +375,17 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
         widget.onStartAutoHide?.call();
       }
     }
+  }
+
+  /// Os botões do meio ocupam o que sobra entre o topo e a barra de tempo. Quando
+  /// sobra menos que o tamanho deles (tela baixa, letra grande), encolhem em vez
+  /// de empurrar a fileira de baixo para fora da tela.
+  Widget _buildCentralControls(BuildContext context) {
+    return Expanded(
+      child: Center(
+        child: FittedBox(fit: BoxFit.scaleDown, child: _buildPlaybackControls(context)),
+      ),
+    );
   }
 
   Widget _buildPlaybackControls(BuildContext _) {
@@ -524,7 +529,9 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
       top: false,
       left: isPortrait,
       right: isPortrait,
-      minimum: MediaQuery.systemGestureInsetsOf(context),
+      // O recuo de cima pertence ao topo da tela: `minimum` vale mesmo com
+      // `top: false` e abria 24 dp entre os botões e a barra de tempo.
+      minimum: MediaQuery.systemGestureInsetsOf(context).copyWith(top: 0),
       child: _buildBottomBarWithoutInsets(context),
     );
   }
@@ -567,11 +574,17 @@ class _MobileVideoControlsState extends State<MobileVideoControls> with SingleTi
   }
 
   Widget _buildBottomBarContent(BuildContext context) {
+    // Em tela baixa (celular de 360 dp deitado) a margem não se soma ao recuo de
+    // gesto, que já afasta a fileira da borda: o espaço vai para os botões.
+    final telaBaixa = MediaQuery.sizeOf(context).height < _alturaDeTelaBaixa;
+    final margem = telaBaixa
+        ? EdgeInsets.fromLTRB(16, 4, 16, math.max(0, 16 - MediaQuery.systemGestureInsetsOf(context).bottom))
+        : const EdgeInsets.all(16);
     return _conditionalSafeArea(
       context: context,
       top: false, // Only respect bottom safe area when in portrait
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: margem,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

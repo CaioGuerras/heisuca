@@ -1,9 +1,20 @@
 import unittest
 
-from teste_completo import falhas
+from capturas import APP_ID
+from teste_completo import falhas, travado_de_fora
 
 BOM = {'testeEncerrado': True, 'encerrouBem': True, 'passos': [{'nome': 'Busca', 'estado': 'passou'}],
        'relatosDoTeste': [], 'relatosDoJeitoNormal': ['POST /Sessions/Playing']}
+
+
+class AvisoDeFora(unittest.TestCase):
+    def test_so_o_aviso_de_outro_app_e_fechado(self):
+        janela = 'Window #3 Window{3f1 u0 Application Not Responding: %s}:'
+        launcher = 'com.google.android.apps.nexuslauncher'
+        self.assertEqual(launcher, travado_de_fora(janela % launcher))
+        self.assertIsNone(travado_de_fora(janela % APP_ID))
+        self.assertEqual(launcher, travado_de_fora(janela % APP_ID + '\n' + janela % launcher))
+        self.assertIsNone(travado_de_fora('Window #3 Window{3f1 u0 NotificationShade}:'))
 
 
 class Falhas(unittest.TestCase):

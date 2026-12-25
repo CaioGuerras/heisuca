@@ -6,6 +6,7 @@ não passar, se o app não fechar o que abriu ou se o teste contar ao servidor o
 """
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -15,7 +16,7 @@ from pathlib import Path
 import servidor_com_video
 from capturas import APP_ID, adb
 from servidor_falso import PORTA
-from ui import esperar_launcher
+from ui import esperar_launcher, texto
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / '.bancada/teste-completo'
@@ -45,12 +46,24 @@ def falhas(resultado, trechos):
     return lista
 
 
+def travado_de_fora(janelas):
+    """O pacote que não é o app e pôs na tela o aviso "não está respondendo" (`dumpsys window windows`), ou None."""
+    for pacote in re.findall(r'Application Not Responding: ([\w.]+)', janelas):
+        if pacote != APP_ID:
+            return pacote
+    return None
+
+
 def fotografar(parar):
     """Uma foto da tela a cada 4 s: mostra onde o teste estava se algo der errado."""
     numero = 0
     while not parar.wait(4):
         numero += 1
         try:
+            # O launcher do emulador trava no boot e o aviso dele cobre o app nas fotos. O aviso do nosso app fica.
+            travado = travado_de_fora(texto('shell', 'dumpsys', 'window', 'windows'))
+            if travado:
+                adb('shell', 'am', 'force-stop', travado)
             (OUT / f'tela-{numero:03d}.png').write_bytes(adb('exec-out', 'screencap', '-p').stdout)
         except Exception as erro:  # Foto é apoio: nunca derruba o teste.
             print(f'Foto {numero} não saiu: {type(erro).__name__}', flush=True)

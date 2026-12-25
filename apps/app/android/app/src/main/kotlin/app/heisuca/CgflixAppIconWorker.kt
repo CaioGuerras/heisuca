@@ -1,6 +1,8 @@
 package app.heisuca
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -8,6 +10,7 @@ import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
 /** Troca o ícone depois que o app fechou. O alvo vai nos dados porque o processo pode ter morrido até lá. */
@@ -15,9 +18,18 @@ class CgflixAppIconWorker(context: Context, params: WorkerParameters) : Worker(c
   override fun doWork(): Result {
     val alvo = inputData.getString(ALVO)
     if (alvo !in CgflixAppIconChannel.ICONES) return Result.failure()
-    if (CgflixAppIconChannel.hasLiveScreen()) return Result.retry()
-    CgflixAppIconChannel.apply(applicationContext, alvo!!)
-    return Result.success()
+    return naThreadDasTelas {
+      val trocou = !CgflixAppIconChannel.hasLiveScreen() && CgflixAppIconChannel.apply(applicationContext, alvo!!)
+      if (trocou) Result.success() else Result.retry()
+    }
+  }
+
+  /** As telas nascem nesta thread: nenhuma abre entre a conferência e a troca. */
+  private fun <T> naThreadDasTelas(fazer: () -> T): T {
+    val tarefa = FutureTask(fazer)
+    val telas = Looper.getMainLooper()
+    if (Looper.myLooper() == telas) tarefa.run() else Handler(telas).post(tarefa)
+    return tarefa.get()
   }
 
   companion object {

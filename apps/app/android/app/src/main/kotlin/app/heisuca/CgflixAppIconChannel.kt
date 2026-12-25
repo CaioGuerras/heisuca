@@ -63,8 +63,9 @@ internal object CgflixAppIconChannel {
     isEnabled(context.packageManager, ComponentName(context.packageName, it), default = it == ISIS) == (it == target)
   }
 
-  internal fun apply(context: Context, target: String) {
-    if (isApplied(context, target)) return
+  /** Falso quando o Android recusou a troca: quem chamou decide se tenta de novo. */
+  internal fun apply(context: Context, target: String): Boolean {
+    if (isApplied(context, target)) return true
     val pm = context.packageManager
     val on = ComponentName(context.packageName, target)
     val others = ICONES.filter { it != target }.map { ComponentName(context.packageName, it) }
@@ -72,8 +73,10 @@ internal object CgflixAppIconChannel {
       // Primeiro liga o novo: o launcher nunca fica sem ícone.
       pm.setComponentEnabledSetting(on, PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP)
       others.forEach { pm.setComponentEnabledSetting(it, PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP) }
+      return true
     } catch (e: Exception) {
       Log.w(TAG, "não deu para trocar o ícone do app", e)
+      return false
     }
   }
 
@@ -119,8 +122,8 @@ internal object CgflixAppIconChannel {
       liveScreens.remove(activity)
       // Só quando a pessoa fechou de verdade; tela que o Android recolheu fica para o trabalho marcado
       if (hasLiveScreen() || !activity.isFinishing || activity.isChangingConfigurations || TvDetection.isTv(app)) return
-      apply(app, wanted ?: return)
-      pending { CgflixAppIconWorker.desmarcar(app) }
+      // Recusada, a troca marcada ao sair da tela continua valendo
+      if (apply(app, wanted ?: return)) pending { CgflixAppIconWorker.desmarcar(app) }
     }
 
     /** O ícone é detalhe: se o agendador do Android falhar, o app segue e a próxima saída tenta de novo. */

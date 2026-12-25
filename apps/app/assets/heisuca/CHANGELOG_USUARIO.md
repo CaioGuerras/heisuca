@@ -7,10 +7,17 @@
 - Celular: um campo só para adicionar o servidor. O app descobre se é Jellyfin, Plex ou Emby.
 - Celular: se o vídeo falhar ou travar, o aviso traz a saída pronta, como tocar uma versão mais leve.
 - Celular: com o app aberto, aparecem as mensagens do seu servidor Jellyfin.
+- Celular: abertura nova. Ela passa inteira depois de instalar ou atualizar, e curta nas outras vezes.
 
 ### Corrigido
 - Celular: baixar de um servidor Plex da rede de casa passa a funcionar.
 - Celular: sem internet, o menu abre direto os seus baixados.
+- Celular: o que você baixou do Plex toca sem internet.
+- Celular: se a internet cair ao entrar no Plex, o app espera ela voltar e continua.
+- Celular: voltar duas vezes no Início guarda o app. Ao abrir de novo, a abertura não se repete.
+- Celular: trocar o ícone do app não fecha mais a tela aberta.
+- Celular: na legenda de anime, a opção "Não" agora se chama "Original".
+- Celular: com letra grande, o nome do filme aparece inteiro.
 
 ## 2.0.56 — O que mudou
 

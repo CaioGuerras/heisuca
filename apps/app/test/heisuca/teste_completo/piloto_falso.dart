@@ -36,9 +36,12 @@ class PilotoFalso implements PilotoDoApp {
     return colhidos;
   }
 
-  List<Duration?> servidores = const [Duration(milliseconds: 300), Duration(milliseconds: 810)];
+  List<ServidorSondado> servidores = const [
+    ServidorSondado(nome: 'Acervo', tempo: Duration(milliseconds: 300)),
+    ServidorSondado(nome: 'Cinemateca', tempo: Duration(milliseconds: 810), compartilhado: true),
+  ];
   @override
-  Future<List<Duration?>> sondarServidores() async => servidores;
+  Future<List<ServidorSondado>> sondarServidores() async => servidores;
 
   bool voltarFunciona = true;
   @override

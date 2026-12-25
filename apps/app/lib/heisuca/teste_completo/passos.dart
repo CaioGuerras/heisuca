@@ -54,15 +54,22 @@ Future<void> _irAoInicio(Execucao e, PilotoDoApp p) async {
 }
 
 Future<void> _servidores(Execucao e, PilotoDoApp p) async {
-  final tempos = await e.aguardar(p.sondarServidores());
-  e.conferir(tempos.isNotEmpty, 'nenhum servidor conectado');
-  final respostas = tempos.nonNulls.toList()..sort();
-  e.nota('${respostas.length} de ${tempos.length} ${tempos.length == 1 ? 'respondeu' : 'responderam'}');
+  final servidores = await e.aguardar(p.sondarServidores());
+  e.conferir(servidores.isNotEmpty, 'nenhum servidor conectado');
+  final respostas = servidores.map((s) => s.tempo).nonNulls.toList()..sort();
+  e.nota('${respostas.length} de ${servidores.length} ${servidores.length == 1 ? 'respondeu' : 'responderam'}');
   if (respostas.isNotEmpty) {
     final segundos = (respostas.last.inMilliseconds / 1000).toStringAsFixed(1).replaceAll('.', ',');
     e.nota('o mais lento em $segundos s');
   }
-  e.conferir(respostas.length == tempos.length, 'há servidor que não respondeu');
+  final calados = servidores.where((s) => s.tempo == null).toList();
+  if (calados.isEmpty) return;
+  e.notaSoNaTela('sem resposta: ${calados.map((s) => s.nome).join(', ')}');
+  e.conferir(respostas.isNotEmpty, 'nenhum servidor respondeu');
+  e.conferir(calados.every((s) => s.compartilhado), 'há servidor que não respondeu');
+  // O servidor de outra pessoa pode estar desligado: fica anotado, sem reprovar o app.
+  final quantos = calados.length;
+  e.nota(quantos == 1 ? '1 compartilhado com você não respondeu' : '$quantos compartilhados com você não responderam');
 }
 
 Future<void> _abas(Execucao e, PilotoDoApp p) async {
@@ -92,7 +99,7 @@ Future<void> _paginaPronta(Execucao e, PilotoDoApp p) =>
 Future<void> _temporadas(Execucao e, PilotoDoApp p) async {
   await e.esperar(() => p.inicioComTitulos, _semTitulos);
   final serie = await e.aguardar(p.acharSerie());
-  if (serie == null) e.pular('nenhuma série com mais de uma temporada no Início');
+  if (serie == null) e.pular('nenhuma série com mais de uma temporada foi encontrada');
   p.abrirTitulo(serie);
   await _paginaPronta(e, p);
   await e.esperar(() => p.episodios != null, 'os episódios não apareceram');

@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/cgflix/search/cgflix_search_extras.dart';
+import 'package:heisuca/connection/connection.dart';
 import 'package:heisuca/features/casca/casca.dart';
 import 'package:heisuca/heisuca/kids/heisuca_kids.dart';
 import 'package:heisuca/heisuca/teste_completo/passos.dart';
@@ -17,11 +18,13 @@ import 'package:heisuca/heisuca/teste_completo/sem_rastro.dart';
 import 'package:heisuca/navigation/profile_navigation_scope.dart';
 import 'package:heisuca/profiles/active_profile_binder.dart';
 import 'package:heisuca/profiles/plex_home_service.dart';
+import 'package:heisuca/profiles/profile.dart' show computePinHash;
 import 'package:heisuca/providers/catalog_sources_provider.dart';
 import 'package:heisuca/providers/playback_state_provider.dart';
 import 'package:heisuca/screens/main_screen.dart';
 import 'package:heisuca/services/fluidez_da_tela.dart';
 import 'package:heisuca/services/offline_watch_sync_service.dart';
+import 'package:heisuca/services/plex_auth_service.dart';
 import 'package:heisuca/services/settings_service.dart' as settings;
 import 'package:heisuca/utils/platform_detector.dart';
 import '../../test_helpers/heisuca_p3_fixture.dart';
@@ -71,7 +74,12 @@ void main() {
     });
   }
 
-  Future<void> montar(WidgetTester tester, {String cenario = 'normal', bool duasTemporadas = false}) async {
+  Future<void> montar(
+    WidgetTester tester, {
+    String cenario = 'normal',
+    bool duasTemporadas = false,
+    bool outraSerieNaBiblioteca = false,
+  }) async {
     await tester.runAsync(() async {
       resetSharedPreferencesForTest();
       TvDetectionService.debugSetTvOverride(false);
@@ -91,7 +99,11 @@ void main() {
       });
       canais.setMockMethodCallHandler(const MethodChannel('window_manager'), (call) async => null);
       HeisucaKids.instance.debugReset();
-      fixture = HeisucaP3Fixture(scenario: cenario, duasTemporadas: duasTemporadas);
+      fixture = HeisucaP3Fixture(
+        scenario: cenario,
+        duasTemporadas: duasTemporadas,
+        outraSerieNaBiblioteca: outraSerieNaBiblioteca,
+      );
       await fixture.initialize(settings.ThemeMode.dark);
     });
     addTearDown(() => encerrar(tester));
@@ -263,6 +275,75 @@ void main() {
     final r = await rodar(tester, {'Temporadas de uma série'});
     expect(r.single.estado, EstadoDoPasso.passou, reason: contar(r));
     expect(r.single.notas, ['2 temporadas', '2 episódios na que foi aberta']);
+  }, variant: celular);
+
+  testWidgets('sem série que sirva no Início, procura na biblioteca', (tester) async {
+    await montar(tester, outraSerieNaBiblioteca: true);
+    final r = await rodar(tester, {'Temporadas de uma série'});
+    expect(r.single.estado, EstadoDoPasso.passou, reason: contar(r));
+    expect(r.single.notas, ['2 temporadas', '2 episódios na que foi aberta']);
+  }, variant: celular);
+
+  testWidgets('servidor que não responde às séries não prende o passo até o limite', (tester) async {
+    await montar(tester, outraSerieNaBiblioteca: true);
+    fixture.temporadasPresas = true;
+    final r = await rodar(tester, {'Temporadas de uma série'});
+    expect(r.single.estado, EstadoDoPasso.pulado, reason: contar(r));
+    expect(r.single.duracao, lessThan(const Duration(seconds: 45)));
+  }, variant: celular);
+
+  testWidgets('no modo infantil não procura série fora do Início', (tester) async {
+    await montar(tester, outraSerieNaBiblioteca: true);
+    addTearDown(HeisucaKids.instance.debugReset);
+    await tester.runAsync(
+      () => HeisucaKids.instance.save(
+        HeisucaKidsRecord(
+          parentProfileId: 'pai',
+          kidsProfileId: 'familia',
+          variant: CgflixThemeVariant.ichigo,
+          ceiling: 'livre',
+          pinHash: computePinHash('2468'),
+          name: 'Ana',
+        ),
+      ),
+    );
+    // A prateleira infantil troca as fileiras de sempre.
+    for (var i = 0; i < 20 && find.text('Desenhos').evaluate().isEmpty; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Desenhos'), findsOneWidget);
+    final r = await rodar(tester, {'Temporadas de uma série'});
+    expect(r.single.estado, EstadoDoPasso.pulado, reason: contar(r));
+    expect(r.single.motivo, 'nenhuma série com mais de uma temporada foi encontrada');
+  }, variant: celular);
+
+  testWidgets('Plex de outra pessoa desligado não reprova; o seu, desligado, reprova', (tester) async {
+    await montar(tester);
+    PlexServer plex(String id, String nome, {required bool seu}) =>
+        PlexServer(name: nome, clientIdentifier: id, accessToken: 'token', connections: const [], owned: seu);
+    fixture.manager.markPlexConnectionAuthError(
+      PlexAccountConnection(
+        id: 'conta',
+        accountToken: 'token',
+        clientIdentifier: 'aparelho',
+        accountLabel: 'Conta',
+        servers: [plex('de-outro', 'Cinemateca', seu: false), plex('meu', 'Acervo antigo', seu: true)],
+        createdAt: DateTime(2026),
+      ),
+      profileId: 'perfil',
+    );
+
+    fixture.servers.setExpectedVisibleServerIds({'srv-1', 'de-outro'});
+    final comODeOutro = (await rodar(tester, {'Servidores respondem'})).single;
+    expect(comODeOutro.estado, EstadoDoPasso.passou, reason: contar([comODeOutro]));
+    expect(comODeOutro.notas, containsAll(['1 de 2 responderam', '1 compartilhado com você não respondeu']));
+    expect(comODeOutro.soNaTela, ['sem resposta: Cinemateca']);
+
+    fixture.servers.setExpectedVisibleServerIds({'srv-1', 'meu'});
+    final comOMeu = (await rodar(tester, {'Servidores respondem'})).single;
+    expect(comOMeu.estado, EstadoDoPasso.falhou, reason: contar([comOMeu]));
+    expect(comOMeu.soNaTela, ['sem resposta: Acervo antigo']);
   }, variant: celular);
 
   testWidgets('com o Início vazio, o passo diz que não há título', (tester) async {

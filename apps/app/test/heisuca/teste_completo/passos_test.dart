@@ -1,6 +1,7 @@
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/heisuca/teste_completo/passos.dart';
+import 'package:heisuca/heisuca/teste_completo/piloto.dart';
 import 'package:heisuca/heisuca/teste_completo/roteiro.dart';
 
 import 'piloto_falso.dart';
@@ -60,12 +61,37 @@ void main() {
     expect(doPasso(roteiro, 'Fluidez por 20 segundos').notas, ['1200 quadros, 3 travadas']);
   });
 
+  const noAr = ServidorSondado(nome: 'Acervo', tempo: Duration(milliseconds: 300));
+
   test('servidor que não responde é apontado, com a contagem', () {
-    final piloto = PilotoFalso()..servidores = const [Duration(milliseconds: 300), null];
+    final piloto = PilotoFalso()..servidores = const [noAr, ServidorSondado(nome: 'Cinemateca')];
     final passo = doPasso(rodar(piloto), 'Servidores respondem');
     expect(passo.estado, EstadoDoPasso.falhou);
     expect(passo.notas, contains('1 de 2 responderam'));
     expect(passo.motivo, 'há servidor que não respondeu');
+    expect(passo.soNaTela, ['sem resposta: Cinemateca']);
+  });
+
+  test('servidor compartilhado que está desligado é anotado, e o app não leva a culpa', () {
+    const desligado = ServidorSondado(nome: 'Cinemateca', compartilhado: true);
+    final roteiro = rodar(PilotoFalso()..servidores = const [noAr, desligado]);
+    final passo = doPasso(roteiro, 'Servidores respondem');
+    expect(passo.estado, EstadoDoPasso.passou);
+    expect(passo.notas, ['1 de 2 responderam', 'o mais lento em 0,3 s', '1 compartilhado com você não respondeu']);
+    expect(passo.soNaTela, ['sem resposta: Cinemateca']);
+    // O texto copiado sai do aparelho: o nome do servidor de outra pessoa não vai junto.
+    expect(roteiro.relatorio(), isNot(contains('Cinemateca')));
+
+    final dois = rodar(PilotoFalso()..servidores = const [noAr, desligado, desligado]);
+    expect(doPasso(dois, 'Servidores respondem').notas, contains('2 compartilhados com você não responderam'));
+  });
+
+  test('se nenhum servidor responde, o passo falha mesmo que todos sejam compartilhados', () {
+    soFalha(
+      PilotoFalso()..servidores = const [ServidorSondado(nome: 'Cinemateca', compartilhado: true)],
+      'Servidores respondem',
+      'nenhum servidor respondeu',
+    );
   });
 
   test('nenhum servidor conectado', () {
@@ -132,7 +158,7 @@ void main() {
 
   test('o que a pessoa não tem é pulado, não reprovado', () {
     soPula(PilotoFalso()..serie = null, {
-      'Temporadas de uma série': 'nenhuma série com mais de uma temporada no Início',
+      'Temporadas de uma série': 'nenhuma série com mais de uma temporada foi encontrada',
     });
     soPula(PilotoFalso()..temBaixado = false, {'Vídeo baixado': 'nada baixado neste aparelho'});
     soPula(PilotoFalso()..podeGirar = false, {'Girar a tela': 'tela grande não gira a pedido do app'});

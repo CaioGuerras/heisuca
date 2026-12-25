@@ -142,7 +142,11 @@ class _Linha extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(resultado.nome, style: Tipo.texto(tema)),
-                  for (final frase in [?resultado.motivo, if (resultado.notas.isNotEmpty) resultado.notas.join(', ')])
+                  for (final frase in [
+                    ?resultado.motivo,
+                    if (resultado.notas.isNotEmpty) resultado.notas.join(', '),
+                    ...resultado.soNaTela,
+                  ])
                     Text('${frase[0].toUpperCase()}${frase.substring(1)}', style: Tipo.pequeno(tema)),
                 ],
               ),

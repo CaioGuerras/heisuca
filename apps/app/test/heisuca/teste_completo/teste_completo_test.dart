@@ -34,6 +34,7 @@ void main() {
           nome: 'Busca',
           corpo: (e) async {
             e.nota('achou em 2 s');
+            e.notaSoNaTela('sem resposta: Cinemateca');
             await e.aguardar(segundo.future);
             e.conferir(false, 'a busca não trouxe nada');
           },
@@ -121,6 +122,7 @@ void main() {
     expect(find.text('Busca'), findsOneWidget);
     expect(find.text('A busca não trouxe nada'), findsOneWidget);
     expect(find.text('O aparelho não gira'), findsOneWidget);
+    expect(find.text('Sem resposta: Cinemateca'), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Falhou')), findsOneWidget);
   });
 
@@ -201,6 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(copiado, startsWith('Heisuca 2.0.57\nAparelho de teste\n'));
     expect(copiado, contains('FALHOU: Busca'));
+    expect(copiado, isNot(contains('Cinemateca')), reason: 'nome de servidor só aparece na tela');
     expect(find.text('Resultado copiado'), findsOneWidget);
   });
 

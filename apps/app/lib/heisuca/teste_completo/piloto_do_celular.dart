@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -21,6 +22,7 @@ import '../../features/titulo/episodios.dart';
 import '../../features/titulo/ligacao.dart';
 import '../../i18n/strings.g.dart';
 import '../../media/ids.dart';
+import '../../media/library_query.dart';
 import '../../media/media_item.dart';
 import '../../media/media_kind.dart';
 import '../../media/media_server_client.dart';
@@ -37,6 +39,7 @@ import '../../widgets/video_controls/mobile_video_controls.dart';
 import '../../widgets/video_controls/sheets/track_sheet.dart';
 import '../../widgets/video_controls/video_controls.dart';
 import '../../widgets/video_controls/widgets/circular_control_button.dart';
+import '../kids/heisuca_kids_flow.dart';
 import '../player/heisuca_player_hud.dart';
 import 'dedo.dart';
 import 'piloto.dart';
@@ -56,6 +59,7 @@ class PilotoDoCelular implements PilotoDoApp {
   static const _candidatosNoMaximo = 12;
 
   static const _prazoDoServidor = Duration(seconds: 10);
+  static const _prazoDaProcura = Duration(seconds: 20);
 
   // --- achar na tela -------------------------------------------------------
 
@@ -136,9 +140,14 @@ class PilotoDoCelular implements PilotoDoApp {
   }
 
   @override
-  Future<List<Duration?>> sondarServidores() => Future.wait([
-    for (final id in servidores.expectedServerIds) _sondar(servidores.getClientForServer(ServerId(id))),
-  ]);
+  Future<List<ServidorSondado>> sondarServidores() =>
+      Future.wait([for (final id in servidores.expectedServerIds.map(ServerId.new)) _sondarServidor(id)]);
+
+  Future<ServidorSondado> _sondarServidor(ServerId id) async => ServidorSondado(
+    nome: servidores.serverManager.serverDisplayName(id),
+    tempo: await _sondar(servidores.getClientForServer(id)),
+    compartilhado: servidores.serverManager.isSharedPlexServer(id),
+  );
 
   Future<Duration?> _sondar(MediaServerClient? servidor) async {
     if (servidor == null) return null;
@@ -265,11 +274,57 @@ class PilotoDoCelular implements PilotoDoApp {
   Future<MediaItem?> acharFilme() => _acharTitulo((titulo, _) => titulo.kind == MediaKind.movie);
 
   @override
-  Future<MediaItem?> acharSerie() => _acharTitulo((titulo, servidor) async {
-    if (titulo.kind != MediaKind.show) return false;
-    final filhos = await servidor.fetchChildren(titulo.id).timeout(_prazoDoServidor);
+  Future<MediaItem?> acharSerie() async =>
+      await _acharTitulo((t, servidor) async => t.kind == MediaKind.show && await _temTemporadas(t, servidor)) ??
+      await _acharSerieNaBiblioteca();
+
+  Future<bool> _temTemporadas(MediaItem serie, MediaServerClient servidor) async {
+    final filhos = await servidor.fetchChildren(serie.id).timeout(_prazoDoServidor);
     return filhos.where((filho) => filho.kind == MediaKind.season).length > 1;
-  });
+  }
+
+  /// O Início pode mostrar só filmes, episódios soltos e séries de uma temporada. Aqui a procura vai às bibliotecas
+  /// dos mesmos servidores, por no máximo [_prazoDaProcura]. No modo infantil não: lá o teste só abre o que já está na
+  /// tela da criança.
+  Future<MediaItem?> _acharSerieNaBiblioteca() async {
+    final inicio = _um<LigacaoDoInicio>();
+    if (inicio == null || heisucaKidsActive(inicio, listen: false)) return null;
+    final onde = {for (final candidato in _candidatos) ?parseGlobalKey(candidato.chave)?.serverId};
+    final relogio = clock.stopwatch()..start();
+
+    // Pedido que falha, passa do prazo ou chega com o teste já encerrado vale como "sem resposta": a procura segue.
+    Future<T?> pedir<T>(Future<T> Function() pedido) async {
+      final resta = _prazoDaProcura - relogio.elapsed;
+      if (!_preparado || resta <= Duration.zero) return null;
+      try {
+        return await pedido().timeout(resta < _prazoDoServidor ? resta : _prazoDoServidor);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    for (final servidor in onde.map(servidores.getClientForServer).nonNulls) {
+      final bibliotecas = await pedir(servidor.fetchLibraries) ?? const [];
+      for (final biblioteca in bibliotecas.where((b) => !b.hidden && b.kind == MediaKind.show)) {
+        for (var vistos = 0; ;) {
+          final pagina = await pedir(
+            () => servidor.fetchLibraryPagedContent(
+              biblioteca.id,
+              query: LibraryQuery(offset: vistos),
+              libraryKind: MediaKind.show,
+            ),
+          );
+          if (pagina == null || pagina.items.isEmpty) break;
+          for (final serie in pagina.items.where((s) => s.kind == MediaKind.show && (s.childCount ?? 2) > 1)) {
+            if (await pedir(() => _temTemporadas(serie, servidor)) ?? false) return serie;
+          }
+          vistos += pagina.items.length;
+          if (vistos >= pagina.totalCount) break;
+        }
+      }
+    }
+    return null;
+  }
 
   @override
   void abrirTitulo(MediaItem titulo) {

@@ -3,6 +3,19 @@ import '../../media/media_item.dart';
 /// Os botões do player que o teste completo usa.
 enum BotaoDoPlayer { pausar, tocar, avancar, faixas }
 
+/// Um servidor da conta, na sonda do teste. [nome] só pode aparecer na tela, nunca no relatório copiado.
+class ServidorSondado {
+  const ServidorSondado({required this.nome, this.tempo, this.compartilhado = false});
+
+  final String nome;
+
+  /// Quanto levou para responder; `null` se não respondeu.
+  final Duration? tempo;
+
+  /// Plex de outra pessoa. Quando está desligado, nem o app nem quem testa tem o que consertar.
+  final bool compartilhado;
+}
+
 /// O que o teste completo enxerga e faz no app do celular.
 ///
 /// Todo `tocar…` devolve `false`, sem tocar, enquanto o botão não existe, está coberto ou fora da tela: quem chama
@@ -17,8 +30,8 @@ abstract interface class PilotoDoApp {
   /// Os tipos dos erros que o app acusou por dentro desde a última vez que alguém perguntou.
   List<String> colherErros();
 
-  /// Quanto cada servidor levou para responder; `null` para o que não respondeu.
-  Future<List<Duration?>> sondarServidores();
+  /// Pergunta a cada servidor da conta se ele está no ar, também aos que o app não conseguiu ligar.
+  Future<List<ServidorSondado>> sondarServidores();
 
   // --- Início e abas -------------------------------------------------------
 
@@ -37,8 +50,10 @@ abstract interface class PilotoDoApp {
 
   // --- página do título ----------------------------------------------------
 
-  /// Um filme e uma série com mais de uma temporada, entre os títulos que o Início mostra; `null` se não houver.
+  /// Um filme, entre os títulos que o Início mostra; `null` se não houver.
   Future<MediaItem?> acharFilme();
+
+  /// Uma série com mais de uma temporada: primeiro no Início, depois nas bibliotecas; `null` se não houver.
   Future<MediaItem?> acharSerie();
   void abrirTitulo(MediaItem titulo);
 

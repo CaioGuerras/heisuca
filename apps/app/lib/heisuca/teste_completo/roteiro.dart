@@ -18,12 +18,14 @@ class Passo {
   final Duration limite;
 }
 
-/// O que aconteceu num passo. Nem [notas] nem [motivo] levam nome de título, de pessoa ou de servidor.
+/// O que aconteceu num passo. Nem [notas] nem [motivo] levam nome de título, de pessoa ou de servidor: eles vão no
+/// relatório que a pessoa copia. O que tem nome fica em [soNaTela].
 class ResultadoDoPasso {
   const ResultadoDoPasso({
     required this.nome,
     this.estado = EstadoDoPasso.naoRodou,
     this.notas = const [],
+    this.soNaTela = const [],
     this.motivo,
     this.duracao = Duration.zero,
   });
@@ -31,6 +33,9 @@ class ResultadoDoPasso {
   final String nome;
   final EstadoDoPasso estado;
   final List<String> notas;
+
+  /// O que só quem está com o aparelho vê. Fora do relatório copiado.
+  final List<String> soNaTela;
   final String? motivo;
   final Duration duracao;
 
@@ -66,6 +71,7 @@ class Execucao {
   static const _intervalo = Duration(milliseconds: 100);
 
   final _notas = <String>[];
+  final _soNaTela = <String>[];
   bool _vale = true;
 
   /// Falso depois que o passo foi interrompido ou passou do limite.
@@ -78,6 +84,12 @@ class Execucao {
   void nota(String texto) {
     _conferirSeVale();
     _notas.add(texto);
+  }
+
+  /// Como [nota], para o que tem nome: aparece na tela e não vai no relatório copiado.
+  void notaSoNaTela(String texto) {
+    _conferirSeVale();
+    _soNaTela.add(texto);
   }
 
   void conferir(bool certo, String motivo) {
@@ -194,6 +206,7 @@ class Roteiro extends ChangeNotifier {
       nome: passo.nome,
       estado: estado,
       notas: List.of(execucao._notas),
+      soNaTela: List.of(execucao._soNaTela),
       motivo: motivo,
       duracao: passou.elapsed,
     );

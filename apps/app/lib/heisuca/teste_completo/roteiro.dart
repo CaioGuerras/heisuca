@@ -134,6 +134,7 @@ class Roteiro extends ChangeNotifier {
   late List<ResultadoDoPasso> _resultados = _emBranco();
   int _atual = 0;
   bool _encerrouBem = true;
+  Duration _duracao = Duration.zero;
   Completer<void>? _interrupcao;
 
   FaseDoRoteiro get fase => _fase;
@@ -142,6 +143,9 @@ class Roteiro extends ChangeNotifier {
   /// O passo que está rodando, ou o último que rodou.
   int get atual => _atual;
   bool get encerrouBem => _encerrouBem;
+
+  /// Quanto o último teste levou, do primeiro passo até o app voltar ao normal.
+  Duration get duracao => _duracao;
   bool get ocupado => _fase == FaseDoRoteiro.rodando || _fase == FaseDoRoteiro.encerrando;
 
   List<ResultadoDoPasso> _emBranco() => [for (final p in passos) ResultadoDoPasso(nome: p.nome)];
@@ -150,6 +154,7 @@ class Roteiro extends ChangeNotifier {
   Future<void> rodar() async {
     if (ocupado) return;
     preparar?.call();
+    final levou = clock.stopwatch()..start();
     final interrupcao = _interrupcao = Completer<void>();
     _resultados = _emBranco();
     _encerrouBem = true;
@@ -167,6 +172,7 @@ class Roteiro extends ChangeNotifier {
     } catch (_) {
       _encerrouBem = false;
     }
+    _duracao = levou.elapsed;
     _fase = interrupcao.isCompleted ? FaseDoRoteiro.interrompido : FaseDoRoteiro.terminado;
     notifyListeners();
   }

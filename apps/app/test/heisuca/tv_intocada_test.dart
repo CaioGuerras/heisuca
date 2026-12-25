@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_config_itens.dart';
 import 'package:heisuca/cgflix/cgflix_dicas.dart';
+import 'package:heisuca/cgflix/cgflix_theme.dart';
 import 'package:heisuca/cgflix/requests/cgflix_seerr.dart';
 import 'package:heisuca/database/tvos_database_recovery_store.dart';
 import 'package:heisuca/design/componentes/toque.dart';
@@ -11,11 +12,14 @@ import 'package:heisuca/heisuca/heisuca_opening_splash.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/main.dart';
 import 'package:heisuca/media/media_version.dart';
+import 'package:heisuca/screens/settings/settings_screen.dart';
 import 'package:heisuca/services/alternativa_de_reproducao.dart';
 import 'package:heisuca/services/playback_initialization_types.dart';
 import 'package:heisuca/utils/dialogs.dart';
 import 'package:heisuca/utils/platform_detector.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
+import '../test_helpers/cgflix_config_harness.dart';
 import '../test_helpers/prefs.dart';
 
 enum _Em { tv, computador, celular }
@@ -178,5 +182,37 @@ void main() {
       expect(primeiraOutraVersao(versoes: [atual, versao('b')], atual: atual)?.rotulo, '2');
       expect(primeiraOutraVersao(versoes: [atual], atual: atual), isNull);
     });
+  });
+
+  group('a linha "Teste completo" das Configurações', () {
+    prepararConfiguracoes();
+    setUp(() => LocaleSettings.setLocale(AppLocale.pt));
+
+    for (final (aparelho, pacote, aparece) in [
+      (_Em.tv, 'app.heisuca.player.teste.home', false),
+      (_Em.computador, 'app.heisuca.player.teste.home', false),
+      (_Em.celular, 'app.heisuca.player', false),
+      (_Em.celular, 'app.heisuca.player.teste.home', true),
+    ]) {
+      testWidgets('${aparelho.name}, $pacote: ${aparece ? 'aparece' : 'não aparece'}', (tester) async {
+        PackageInfo.setMockInitialValues(
+          appName: 'Heisuca',
+          packageName: pacote,
+          version: '2.0.57',
+          buildNumber: '1',
+          buildSignature: '',
+        );
+        em(aparelho);
+        await montarConfiguracoes(
+          tester,
+          CgflixThemeVariant.isis,
+          1,
+          const SettingsScreen(heisucaSection: HeisucaSettingsSection.diagnostics),
+        );
+        expect(tester.takeException(), isNull);
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        expect(find.text('Teste completo'), aparece ? findsOneWidget : findsNothing);
+      });
+    }
   });
 }

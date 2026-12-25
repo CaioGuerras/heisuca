@@ -12,7 +12,10 @@ import 'package:heisuca/features/inicio/ligacao.dart';
 import 'package:heisuca/heisuca/heisuca_login_screen.dart';
 import 'package:heisuca/heisuca/teste_completo/passos.dart';
 import 'package:heisuca/heisuca/teste_completo/piloto_do_celular.dart';
+import 'package:heisuca/heisuca/teste_completo/aviso_do_teste.dart';
+import 'package:heisuca/heisuca/teste_completo/resultado_do_teste.dart';
 import 'package:heisuca/heisuca/teste_completo/roteiro.dart';
+import 'package:heisuca/heisuca/teste_completo/teste_completo.dart';
 import 'package:heisuca/heisuca/teste_completo/sem_rastro.dart';
 import 'package:heisuca/main.dart' as app;
 import 'package:heisuca/media/ids.dart';
@@ -126,7 +129,22 @@ void main() {
     final piloto = PilotoDoCelular(servidores: servidores, baixados: baixados);
     final roteiro = Roteiro(passos: passosDoTeste(piloto), preparar: piloto.preparar, encerrar: piloto.encerrar);
     roteiro.addListener(() => relato['etapa'] = 'passo ${roteiro.atual}');
-    await roteiro.rodar();
+    final navegador = Navigator.of(tester.element(inicio), rootNavigator: true);
+    final fim = TesteCompleto(navegador: navegador, roteiro: roteiro).rodar();
+    await ate(() => find.byType(AvisoDoTeste).evaluate().isNotEmpty, 'aviso do teste', segundos: 10);
+    // Olha só a fase: procurar na árvore durante o teste pesaria na medida de fluidez.
+    await ate(
+      () => roteiro.fase == FaseDoRoteiro.terminado || roteiro.fase == FaseDoRoteiro.interrompido,
+      'fim do teste completo',
+      segundos: 600,
+    );
+    final resultado = find.byType(ResultadoDoTeste);
+    await ate(() => resultado.evaluate().isNotEmpty, 'resultado do teste', segundos: 20);
+    // A bancada fotografa a cada 4 s.
+    await waitBancada(binding, const Duration(seconds: 6));
+    navegador.pop();
+    await fim;
+    expect(roteiro.fase, FaseDoRoteiro.terminado, reason: 'o teste foi interrompido no meio');
     relato['relatorio'] = roteiro.relatorio();
     // ignore: avoid_print
     print('TESTE_COMPLETO:\n${roteiro.relatorio()}');
@@ -168,7 +186,8 @@ void main() {
     expect(
       [
         for (final r in roteiro.resultados)
-          if (r.estado != EstadoDoPasso.passou) '${r.nome}: ${r.motivo}',
+          // Quem pode pular o quê depende do aparelho: a bancada confere em teste_completo.py.
+          if (r.estado != EstadoDoPasso.passou && r.estado != EstadoDoPasso.pulado) '${r.nome}: ${r.motivo}',
       ],
       isEmpty,
       reason: roteiro.relatorio(),

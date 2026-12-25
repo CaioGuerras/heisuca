@@ -91,8 +91,7 @@ def main():
         relatorio['login_pela_interface'] = True
         relatorio['sessoes_depois_do_login'] = sessoes.anotar_login(base, aparelho)
         achados += conferir_medidor(relatorio['sessoes_depois_do_login'])
-        png = adb('exec-out', 'screencap', '-p').stdout
-        (OUT / '01-inicio.png').write_bytes(png)
+        ui.fotografar_sem_conta(OUT / '01-inicio.png')
 
         pids.update(pid_do_app())
         saida = texto('shell', 'monkey', '-p', APP_ID, '-s', str(SEMENTE), '--throttle', '120', '--pct-syskeys', '0',
@@ -107,7 +106,7 @@ def main():
         nos = dump()
         for t in texto_tecnico_na_ui(nos):
             achados.append((VERMELHO, 'texto-tecnico-na-ui', t))
-        (OUT / '02-final.png').write_bytes(adb('exec-out', 'screencap', '-p').stdout)
+        ui.fotografar_sem_conta(OUT / '02-final.png')
         relatorio['marco_final'] = m
         if m is None:
             achados.append((ATENCAO, 'sem-marco', 'nem tela conhecida do app depois de relançar'))

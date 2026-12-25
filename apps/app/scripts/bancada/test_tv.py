@@ -838,7 +838,7 @@ class TestTvBancada(unittest.TestCase):
     @patch('tv.dump_tv')
     def test_login_com_senha_preenche_o_campo_e_nao_aciona_limpar(self, mock_dump, mock_tela, mock_preencher, _tocar,
                                                                 _centro, _aberto, mock_limpar, mock_concluir, _sono):
-        senha = {'text': '•' * 20, 'desc': '', 'cls': 'android.widget.EditText', 'centro': (5, 5), 'bounds': (0, 0, 9, 9),
+        senha = {'text': '•' * len('segredo-ci'), 'desc': '', 'cls': 'android.widget.EditText', 'centro': (5, 5), 'bounds': (0, 0, 9, 9),
                  'focused': True}
         mock_dump.return_value = [senha]
         mock_tela.side_effect = lambda _nos: 'inicio' if mock_concluir.called else 'login'
@@ -850,6 +850,45 @@ class TestTvBancada(unittest.TestCase):
         mock_limpar.assert_not_called()
         mock_concluir.assert_called_once()
         self.assertNotIn('segredo-ci', ' '.join(passos))
+
+    def _entrar_com_senha(self, toque_abre_o_teclado, sobra=0):
+        """Faz o login numa TV de mentira. Devolve (resultado, senhas enviadas).
+
+        No app, tocar no campo já abre o teclado da tela, com o foco na tecla "1"; o centro do controle aperta essa tecla.
+        """
+        tv_falsa = {'aberto': False, 'senha': 'segredo-ci' + 'x' * sobra, 'enviadas': []}
+
+        def dump():
+            campo = {'text': '•' * len(tv_falsa['senha']), 'desc': '', 'hint': '', 'cls': 'android.widget.EditText',
+                     'centro': (5, 5), 'bounds': (0, 0, 9, 9), 'focused': True}
+            teclas = [{'text': t, 'desc': '', 'hint': '', 'cls': 'android.view.View'} for t in ('Space', 'Del', 'Shift')]
+            return [campo] + (teclas if tv_falsa['aberto'] else [])
+
+        def tocar(_no):
+            tv_falsa['aberto'] = tv_falsa['aberto'] or toque_abre_o_teclado
+
+        def centro(*_):
+            if tv_falsa['aberto']:
+                tv_falsa['senha'] += '1'
+            tv_falsa['aberto'] = True
+
+        with patch('tv.dump_tv', side_effect=dump), patch('tv.tocar', side_effect=tocar), \
+             patch('tv.dpad_center', side_effect=centro), patch('tv.preencher_campo_tv', return_value=True), \
+             patch('tv.reconhecer_tela_tv', side_effect=lambda _: 'inicio' if tv_falsa['enviadas'] else 'login'), \
+             patch('tv.campo_abaixo_do_rotulo_tv', side_effect=lambda nos, _: nos[0]), patch('tv.time.sleep'), \
+             patch('tv.acionar_concluir_teclado_virtual',
+                   side_effect=lambda **_: tv_falsa['enviadas'].append(tv_falsa['senha'])):
+            return tv.fazer_login_tv('http://10.0.2.2:8096', 'conta-ci', 'segredo-ci'), tv_falsa['enviadas']
+
+    def test_abrir_o_teclado_da_senha_nao_digita_nada(self):
+        # Run 51785026830: a senha saiu com um "1" a mais, e o servidor respondeu "Usuário ou senha incorretos".
+        for toque_abre in (True, False):
+            with self.subTest(toque_abre_o_teclado=toque_abre):
+                self.assertEqual(self._entrar_com_senha(toque_abre), (True, ['segredo-ci']))
+
+    def test_senha_com_tamanho_errado_nao_e_enviada(self):
+        # Cada envio errado conta para o bloqueio da conta no servidor.
+        self.assertEqual(self._entrar_com_senha(True, sobra=1), (False, []))
 
     @patch('tv.time.sleep')
     def test_senha_que_a_tecla_fisica_nao_preenche_nunca_e_digitada_por_tentativa(self, _sono):
@@ -962,6 +1001,38 @@ class TestTvBancada(unittest.TestCase):
         nos = [{'text': '▶  Assistir', 'desc': '', 'hint': ''}, {'text': 'Áudio e legenda', 'desc': '', 'hint': ''}]
         self.assertTrue(tv.tem_rotulo(nos, {'assistir'}))
         self.assertFalse(tv.tem_rotulo(nos, {'temporada'}))
+
+
+class CobrirContaTest(unittest.TestCase):
+    """Os artefatos da TV são públicos: a linha Perfil dos Ajustes mostra o nome da conta (run 51689919274)."""
+
+    AJUSTES = [{'text': '', 'desc': 'Perfil, Conta-CI', 'bounds': (400, 660, 1530, 730)},
+               {'text': '', 'desc': 'Tema, Glicínia', 'bounds': (400, 730, 1530, 800)}]
+
+    def cobrir(self, nos, ffmpeg=None):
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.subprocess.run', side_effect=ffmpeg) as rodar:
+            png = Path(pasta) / '09.png'
+            png.write_bytes(b'original')
+            tv.cobrir_conta(png, nos, 'conta-ci')
+            return (png.read_bytes() if png.exists() else None), rodar.call_args
+
+    def test_pinta_a_linha_com_o_nome_da_conta(self):
+        def ffmpeg(comando, **_):
+            Path(comando[-1]).write_bytes(b'pintada')
+
+        imagem, chamada = self.cobrir(self.AJUSTES, ffmpeg)
+        self.assertEqual(imagem, b'pintada')
+        filtro = chamada.args[0][chamada.args[0].index('-vf') + 1]
+        self.assertEqual(filtro, 'drawbox=x=400:y=660:w=1130:h=70:color=gray:t=fill')
+
+    def test_sem_conseguir_pintar_a_foto_nao_fica(self):
+        self.assertIsNone(self.cobrir(self.AJUSTES, OSError('sem ffmpeg'))[0])
+
+    def test_tela_sem_o_nome_fica_como_esta(self):
+        self.assertEqual(self.cobrir(self.AJUSTES[1:])[0], b'original')
+
+    def test_sem_leitura_da_tela_a_foto_nao_fica(self):
+        self.assertIsNone(self.cobrir([])[0])
 
 
 if __name__ == '__main__':

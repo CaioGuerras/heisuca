@@ -9,7 +9,6 @@ import argparse
 import json
 import re
 import struct
-import subprocess
 import sys
 import time
 
@@ -24,6 +23,7 @@ from tv import (
     dpad_up,
     dump_tv,
     menu_tv_aberto,
+    pintar_caixas,
     reconhecer_tela_tv,
 )
 
@@ -107,20 +107,7 @@ def cobrir_nomes(png, nos, tamanho):
     cabecalho = png.read_bytes()[16:24] if png.exists() else b''
     if len(cabecalho) < 8:
         return False
-    caixas = caixas_do_nome(nos, tamanho, struct.unpack('>II', cabecalho))
-    if not caixas:
-        return True
-    filtro = ','.join(f'drawbox=x={x}:y={y}:w={w}:h={h}:color=gray:t=fill' for x, y, w, h in caixas)
-    coberta = png.with_suffix('.tmp.png')
-    try:
-        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(png), '-vf', filtro, str(coberta)],
-                       stdin=subprocess.DEVNULL, check=True, timeout=30)
-        coberta.replace(png)
-        return True
-    except (subprocess.SubprocessError, OSError):
-        png.unlink(missing_ok=True)
-        coberta.unlink(missing_ok=True)
-        return False
+    return pintar_caixas(png, caixas_do_nome(nos, tamanho, struct.unpack('>II', cabecalho)))
 
 
 def aplicar(tamanho, densidade, letra):

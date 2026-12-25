@@ -183,6 +183,33 @@ def _acordar_controles_do_player_tv(tentativas, intervalo):
     return nos
 
 
+def pintar_caixas(png, caixas):
+    """Cobre de cinza as [caixas] (x, y, largura, altura) da imagem; sem conseguir pintar, a imagem não fica."""
+    if not caixas:
+        return True
+    filtro = ','.join(f'drawbox=x={x}:y={y}:w={w}:h={h}:color=gray:t=fill' for x, y, w, h in caixas)
+    coberta = png.with_suffix('.tmp.png')
+    try:
+        subprocess.run(['ffmpeg', '-loglevel', 'error', '-y', '-i', str(png), '-vf', filtro, str(coberta)],
+                       stdin=subprocess.DEVNULL, check=True, timeout=30)
+        coberta.replace(png)
+        return True
+    except (subprocess.SubprocessError, OSError):
+        png.unlink(missing_ok=True)
+        coberta.unlink(missing_ok=True)
+        return False
+
+
+def cobrir_conta(png, nos, conta=CONTA):
+    """Cobre os rótulos com o nome da conta: o artefato é público. Sem leitura da tela, a imagem não fica."""
+    if not nos:
+        png.unlink(missing_ok=True)
+        return False
+    return pintar_caixas(png, [(a, b, c - a, d - b) for a, b, c, d in (
+        n['bounds'] for n in nos if conta and n.get('bounds')
+        and any(conta.lower() in (n.get(campo) or '').lower() for campo in ('text', 'desc')))])
+
+
 def capturar_player_pausado_tv(destino, tentativas=6):
     """Acorda e verifica os controles antes de 06; se estiver tocando, pausa pelo botão real.
 
@@ -999,6 +1026,13 @@ def senha_esta_vazia_tv(nos):
     return True
 
 
+def bolinhas_da_senha_tv(nos):
+    """Quantos caracteres a senha tem na tela, ou None se não dá para saber (sem bolinhas, ou só a dica do campo)."""
+    textos = [(n.get('text') or n.get('desc') or '').strip() for n in nos]
+    contagens = {len(t) for t in textos if t and t != '••••••••' and set(t) <= {'•', '*'}}
+    return contagens.pop() if len(contagens) == 1 else None
+
+
 def limpar_overlay_teclado_tv(registrar=None):
     """Aciona a tecla Limpar no overlay do teclado virtual da TV (K5b)."""
     rec = registrar or (lambda msg: None)
@@ -1108,9 +1142,18 @@ def fazer_login_tv(base, conta=CONTA, senha='', registrar=None):
         else:
             dpad_down(0.5)
             time.sleep(0.3)
-        dpad_center(0.8)
-        time.sleep(0.5)
         nos = dump_tv()
+        # O toque já abre o teclado, com o foco na tecla "1": o centro do controle aqui digitaria um "1" na senha.
+        if not teclado_virtual_tv_aberto(nos):
+            dpad_center(0.8)
+            time.sleep(0.5)
+            nos = dump_tv()
+
+    # Senha com tamanho errado nunca é enviada: cada erro conta para o bloqueio da conta no servidor.
+    bolinhas = bolinhas_da_senha_tv(nos) if senha else None
+    if bolinhas is not None and bolinhas != len(senha):
+        rec('Falha no login: a SENHA na tela tem tamanho diferente da senha pedida; login não enviado')
+        return False
 
     # K5b: Conta sem senha: antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
     if not senha and not senha_esta_vazia_tv(nos):
@@ -1587,6 +1630,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_busca = out / '04_busca.png'
     raw_busca = capturar_png(cap_busca)
+    cobrir_conta(cap_busca, nos, conta)
     mudou_busca = captura_mudou(raw_inicio, raw_busca)
     if not mudou_busca:
         achados_busca.append({
@@ -1652,6 +1696,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_config = out / '09_configuracoes.png'
     raw_config = capturar_png(cap_config)
+    cobrir_conta(cap_config, nos, conta)
     mudou_config = captura_mudou(raw_inicio, raw_config)
     if not mudou_config:
         achados_config.append({
@@ -1704,6 +1749,7 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
 
     cap_sobre = out / '10_sobre.png'
     raw_sobre = capturar_png(cap_sobre)
+    cobrir_conta(cap_sobre, nos, conta)
     mudou_sobre = captura_mudou(raw_config, raw_sobre)
     if not mudou_sobre:
         achados_sobre.append({

@@ -485,6 +485,17 @@ class TelasConhecidas(unittest.TestCase):
     def test_busca(self):
         self.assertEqual(self.nome(no('android.widget.EditText', hint='Buscar', b='[0,0][500,100]'), no(text='Buscar')), 'busca')
 
+    def test_ficha_nova_do_titulo(self):
+        # Run 51785026773: a ficha nova não tem "Fechar" nem "Minha lista" e contou como tela desconhecida.
+        self.assertEqual(self.nome(no(desc='Voltar'), no(desc='Mais opções'), no(text='A Guerra do Amanhã'),
+                                   no(desc='Assistir'), no(desc='Favoritar'), no(desc='Já vi'), no(text='Elenco')), 'titulo')
+
+    def test_trocar_perfil_e_voce_da_casca_nova(self):
+        self.assertEqual(self.nome(no(desc='Voltar'), no(text='Trocar perfil'), no(desc='Gerenciar'),
+                                   no(desc='Adicionar perfil Heisuca')), 'perfil')
+        self.assertEqual(self.nome(no(desc='Voltar'), no(desc='Trocar usuário, Entrar com outro perfil salvo'),
+                                   no(desc='Sair, Encerrar a sessão neste aparelho')), 'perfil')
+
     def test_tela_desconhecida_e_vazia(self):
         self.assertIsNone(self.nome(no(text='Carregando')))
         self.assertIsNone(self.nome(no(text='Assistir')))   # só o verbo solto não basta

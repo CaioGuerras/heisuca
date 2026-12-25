@@ -14,7 +14,7 @@ from desastre import (tela_conhecida, aba_voce, VERMELHO, ATENCAO, EtapaAmbiente
                       marco, mensagem_pt, nos_sem_rotulo, pids_do_app, tamanho_da_tela, texto_tecnico_na_ui,
                       usuario_inexistente)
 from servidor import Servidor, BancadaIndisponivel
-from ui import (passo_visivel, preencher_campo, CONTA, SENHA, abrir_app, achar_texto, campos_login, dump, em_primeiro_plano, entrar_pela_interface,
+from ui import (passo_visivel, preencher_campo, CONTA, SENHA, abrir_app, achar_texto, campos_login, dump, em_primeiro_plano, entrar_pela_interface, fotografar_sem_conta,
                 esperar_marco, pid_do_app, recuperar, sair_pela_interface, texto, tocar, digitar)
 
 PRAZO_TOTAL = 50 * 60  # segundos para todas as etapas; o job tem 90 min.
@@ -237,7 +237,7 @@ def e06_aviao(ctx):
         nos = dump()
         passo_visivel(ctx.diag, 'modo avião: tela depois de navegar', nos)
         ctx.aviao['visivel'] = ctx.diag[-1]['visivel']
-        (ctx.saida / '06-modo-aviao.png').write_bytes(adb('exec-out', 'screencap', '-p').stdout)
+        fotografar_sem_conta(ctx.saida / '06-modo-aviao.png')
         ctx.achados += [(g, c, '06-modo-aviao: ' + d) for g, c, d in checar_tela(ctx, 'durante o modo avião')]
     def restaurar():
         adb('shell', 'cmd', 'connectivity', 'airplane-mode', 'disable')

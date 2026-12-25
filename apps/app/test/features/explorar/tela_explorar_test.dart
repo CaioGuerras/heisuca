@@ -411,6 +411,46 @@ void main() {
     expect(pedidos, greaterThan(0));
   });
 
+  // Trocar de filtro ou girar o tablet encolhe a grade, e a rolagem avisa no meio do layout. Quem ouve
+  // mostra o "carregando" na hora, e ali a tela ainda não pode pedir outro desenho.
+  testWidgets('a grade encolheu e passou do fim: pede a próxima página sem erro', (tester) async {
+    _tela(tester, const Size(400, 900));
+    final controle = ScrollController();
+    addTearDown(controle.dispose);
+    final cores = CorPosterCache();
+    late StateSetter trocar;
+    var itens = _itens(60);
+    var pediu = false;
+    await tester.pumpWidget(
+      naTela(
+        StatefulBuilder(
+          builder: (_, set) {
+            trocar = set;
+            return TelaExplorar(
+              bibliotecas: _bibliotecas,
+              bibliotecaAtual: 'f',
+              itens: itens,
+              controle: controle,
+              // Como na ligação: só o primeiro aviso muda a tela, até a página chegar.
+              aoChegarPertoDoFim: () => pediu ? null : set(() => pediu = true),
+              cores: cores,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(pediu, isFalse);
+
+    // O layout corrige a posição sem aviso; aqui ela já chega corrigida, além do novo fim.
+    trocar(() => itens = _itens(12));
+    controle.position.correctPixels(3000);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(pediu, isTrue);
+  });
+
   testWidgets('puxar a grade para baixo chama o atualizar', (tester) async {
     _tela(tester, const Size(400, 900));
     var pedidos = 0;

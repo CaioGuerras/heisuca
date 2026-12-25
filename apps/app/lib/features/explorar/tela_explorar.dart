@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../design/componentes/botao.dart';
@@ -171,7 +172,9 @@ class _TelaExplorarState extends State<TelaExplorar> {
   }
 
   bool _rolou(ScrollNotification aviso) {
-    _conferirOFim(aviso.metrics);
+    // A grade encolheu e a rolagem avisou no meio do layout: quem ouve muda a tela, e ali não pode.
+    // O aviso de tamanho ([_mediu]) vem logo depois do layout e faz a mesma conta.
+    if (SchedulerBinding.instance.schedulerPhase != SchedulerPhase.persistentCallbacks) _conferirOFim(aviso.metrics);
     return false;
   }
 

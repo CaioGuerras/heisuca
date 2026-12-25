@@ -9,6 +9,7 @@ import '../../design/movimento.dart';
 import '../../design/tema.dart';
 import '../../design/tipo.dart';
 import '../../design/vibracao.dart';
+import '../caixa_do_logo.dart';
 import '../meta_do_titulo.dart';
 import 'modelo.dart';
 
@@ -55,13 +56,21 @@ class CabecaDoTitulo extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, limites) {
         final largura = limites.maxWidth;
-        final tamanhoDoLogo = Size(largura * _larguraDoLogo, _alturaDoLogo);
+        final estilo = Tipo.titulo(tema);
+        final tamanhoDoLogo = caixaDoLogo(
+          context,
+          estilo: estilo,
+          largura: largura,
+          fracao: _larguraDoLogo,
+          altura: _alturaDoLogo,
+          margem: Forma.espaco4,
+        );
         final semLogo = Text(
           pagina.titulo,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: Tipo.titulo(tema),
+          style: estilo,
         );
         final temAcoes = pagina.aoAlternarLista != null || pagina.aoAlternarVisto != null;
 

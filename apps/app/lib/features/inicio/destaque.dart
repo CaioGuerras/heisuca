@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,6 +9,7 @@ import '../../design/forma.dart';
 import '../../design/tema.dart';
 import '../../design/tipo.dart';
 import '../../design/vibracao.dart';
+import '../caixa_do_logo.dart';
 import '../meta_do_titulo.dart';
 import 'modelo.dart';
 
@@ -165,13 +164,14 @@ class _Pagina extends StatelessWidget {
       builder: (context, limites) {
         final largura = limites.maxWidth;
         final alturaDaArte = limites.maxHeight * Destaque.fracaoDaArte;
-        // Com a letra do aparelho aumentada, a caixa cresce junto para o título caber em duas linhas.
         final estilo = Tipo.titulo(tema);
-        final letra = MediaQuery.textScalerOf(context).scale(estilo.fontSize!);
-        final aumento = math.max(1.0, letra / estilo.fontSize!);
-        final tamanhoDoLogo = Size(
-          math.min(largura - 2 * Forma.espaco6, largura * _larguraDoLogo * aumento),
-          math.max(_alturaDoLogo, 2 * letra * estilo.height!),
+        final tamanhoDoLogo = caixaDoLogo(
+          context,
+          estilo: estilo,
+          largura: largura,
+          fracao: _larguraDoLogo,
+          altura: _alturaDoLogo,
+          margem: Forma.espaco6,
         );
         final semLogo = Text(
           titulo.titulo,

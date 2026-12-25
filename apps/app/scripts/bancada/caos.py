@@ -187,7 +187,10 @@ def e05_rede_no_video(ctx):
         sid = info.get('Id')
         if not sid:
             raise EtapaAmbiente('System/Info/Public: sem identificador do servidor')
-        video = passo('escolher_video', lambda: cli.escolher_video(min_ticks=0, tipos=None, apenas_intacto=False))
+        # Filme, como a bancada do celular: na mesma lista, a vez de cada trabalho separa os dois (servidor.py, VEZES).
+        # Conta sem filme: escolher_video repete a busca sem o tipo.
+        video = passo('escolher_video',
+                      lambda: cli.escolher_video(min_ticks=0, tipos='Movie', apenas_intacto=False))
         estado['video'] = video
         estado['anterior'] = video['UserData']
         link = f'plezy://play?content_id=plezy_{sid}_{video["Id"]}'

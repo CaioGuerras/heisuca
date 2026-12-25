@@ -7,7 +7,7 @@ from copy import deepcopy
 from pathlib import Path
 from unittest import mock
 
-from servidor import (CONTA_DE_MENTIRA, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado,
+from servidor import (CONTA_DE_MENTIRA, VEZES, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado,
                       exigir_segredos, intacto, limpar_log)
 
 PRISTINO = {'Played': False, 'PlaybackPositionTicks': 0, 'PlayCount': 0, 'LastPlayedDate': None,
@@ -58,22 +58,41 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertEqual('adequado', Videos().escolher_video()['Id'])
         self.assertEqual([0, 200], offsets)
 
-    def test_cada_trabalho_do_ci_comeca_por_um_filme_diferente_entre_os_melhores(self):
-        class Videos(ServidorFalso):
-            def request(self, method, path, body=None, query=None):
-                if path.endswith('/Items'):
-                    bons = [{'Id': f'bom-{i}', 'RunTimeTicks': (900 - i) * 10_000_000, 'UserData': PRISTINO,
-                             'MediaStreams': [{'Type': 'Video', 'Codec': 'h264'}]} for i in range(3)]
-                    return {'Items': bons + [{'Id': 'hevc', 'RunTimeTicks': 9000 * 10_000_000, 'UserData': PRISTINO,
-                                              'MediaStreams': [{'Type': 'Video', 'Codec': 'hevc'}]}]}
-                return {'Id': path.rsplit('/', 1)[-1], 'UserData': PRISTINO}
-        def escolhido(**ambiente):
-            limpo = {k: v for k, v in os.environ.items() if not k.startswith('GITHUB_')}
-            with mock.patch.dict('os.environ', {**limpo, **ambiente}, clear=True):
-                return Videos().escolher_video()['Id']
-        self.assertEqual('bom-0', escolhido())
-        vistos = {escolhido(GITHUB_RUN_ID=str(n), GITHUB_JOB='bancada') for n in range(40)}
-        self.assertEqual({'bom-0', 'bom-1', 'bom-2'}, vistos)
+    def test_trabalhos_simultaneos_nunca_pegam_o_mesmo_filme(self):
+        def escolhidos(bons):
+            class Videos(ServidorFalso):
+                def request(self, method, path, body=None, query=None):
+                    if path.endswith('/Items'):
+                        lista = [{'Id': f'bom-{i}', 'RunTimeTicks': (900 - i) * 10_000_000, 'UserData': PRISTINO,
+                                  'MediaStreams': [{'Type': 'Video', 'Codec': 'h264'}]} for i in range(bons)]
+                        return {'Items': lista + [{'Id': f'hevc-{i}', 'RunTimeTicks': 9000 * 10_000_000,
+                                                   'UserData': PRISTINO, 'MediaStreams': [
+                                                       {'Type': 'Video', 'Codec': 'hevc'}]} for i in range(2)]}
+                    return {'Id': path.rsplit('/', 1)[-1], 'UserData': PRISTINO}
+            vistos = []
+            for job in ('bancada', 'desastrado', 'tv'):
+                with mock.patch.dict('os.environ', {'GITHUB_JOB': job}):
+                    vistos.append(Videos().escolher_video()['Id'])
+            return vistos
+        self.assertEqual(['bom-0', 'bom-1', 'bom-2'], escolhidos(3))
+        self.assertEqual(['bom-0', 'hevc-0', 'hevc-1'], escolhidos(1))
+
+    def test_todo_trabalho_que_usa_a_conta_do_ci_tem_a_sua_vez(self):
+        fluxos = Path(__file__).resolve().parents[4] / '.github/workflows'
+        jobs = set()
+        for fluxo in fluxos.glob('*.yml'):
+            job = None
+            for linha in fluxo.read_text().split('\njobs:\n')[-1].splitlines():
+                if linha[:2] == '  ' and linha[2:3].isalpha() and linha.endswith(':'):
+                    job = linha.strip(' :')
+                elif 'secrets.HEISUCA_CI_CONTA' in linha:
+                    jobs.add(job)
+        self.assertEqual(jobs, set(VEZES))
+        self.assertEqual(len(VEZES), len(set(VEZES)))
+
+    def test_o_desastrado_escolhe_na_mesma_lista_de_filmes_da_bancada(self):
+        self.assertIn("escolher_video(min_ticks=0, tipos='Movie', apenas_intacto=False)",
+                      (Path(__file__).parent / 'caos.py').read_text())
 
     def test_abre_a_conta_do_ci_com_a_senha_e_escolhe_o_video(self):
         entradas = []

@@ -1,6 +1,8 @@
 import unittest
 from pathlib import Path
+from unittest import mock
 
+import teste_completo
 from capturas import APP_ID
 from teste_completo import PERFIS, falhas, travado_de_fora
 
@@ -16,6 +18,25 @@ class AvisoDeFora(unittest.TestCase):
         self.assertIsNone(travado_de_fora(janela % APP_ID))
         self.assertEqual(launcher, travado_de_fora(janela % APP_ID + '\n' + janela % launcher))
         self.assertIsNone(travado_de_fora('Window #3 Window{3f1 u0 NotificationShade}:'))
+
+
+class SoWifi(unittest.TestCase):
+    """O emulador nasce nos dados móveis, e o app (certo) não baixa vídeo neles: o teste espera o Wi-Fi."""
+
+    def rodar(self, respostas):
+        comandos = []
+        with mock.patch.object(teste_completo, 'adb', lambda *a, **k: comandos.append(a)), \
+                mock.patch.object(teste_completo, 'texto', side_effect=respostas), \
+                mock.patch.object(teste_completo.time, 'sleep'):
+            return teste_completo.so_wifi(tentativas=3), comandos
+
+    def test_desliga_os_dados_moveis_e_espera_o_wifi(self):
+        entrou, comandos = self.rodar(['Wifi is enabled\nWifi is not connected', 'Wifi is connected to "AndroidWifi"'])
+        self.assertTrue(entrou)
+        self.assertEqual([('shell', 'svc', 'wifi', 'enable'), ('shell', 'svc', 'data', 'disable')], comandos)
+
+    def test_sem_wifi_avisa_e_deixa_o_teste_dizer_o_que_falhou(self):
+        self.assertFalse(self.rodar(['Wifi is not connected'] * 3)[0])
 
 
 class Perfis(unittest.TestCase):

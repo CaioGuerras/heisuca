@@ -58,7 +58,7 @@ class SessoesDoAparelho(unittest.TestCase):
             sessao('o-medidor', MEU),
         ]
         for alvo, valor in (('Servidor', ServidorFalso), ('CONTA', 'conta'), ('SENHA', 'segredo'),
-                            ('ANOTADAS', Path(pasta.name) / 'sessoes.json')):
+                            ('ANOTADAS', Path(pasta.name) / 'sessoes.json'), ('PAUSA', 0)):
             troca = mock.patch.object(sessoes, alvo, valor)
             troca.start()
             self.addCleanup(troca.stop)
@@ -91,6 +91,25 @@ class SessoesDoAparelho(unittest.TestCase):
         sessoes.anotar(MEU)
         self.passo_final()
         self.assertEqual(ServidorFalso.logins, {'bbbb-2', 'cccc-3', 'dddd-4'})
+
+    def test_login_que_ninguem_viu_nao_e_dado_como_encerrado(self):
+        # O emulador morreu antes da primeira leitura: a sessão já saiu da lista, mas o login pode seguir valendo.
+        sessoes.anotar(MEU)
+        ServidorFalso.abertas = []
+        self.assertIn('::warning::', self.passo_final())
+        self.assertTrue(sessoes.ANOTADAS.exists())
+
+    def test_um_aparelho_encerrado_nao_esconde_o_outro_que_ninguem_viu(self):
+        sessoes.anotar(MEU, ['aaaa-1'])
+        sessoes.anotar('Desastrado 999999')
+        saida = self.passo_final()
+        self.assertIn('1 encerrada(s)', saida)
+        self.assertIn('::warning::', saida)
+
+    def test_login_que_demora_a_aparecer_na_lista_e_procurado_de_novo(self):
+        with mock.patch.object(sessoes, 'ids_do_app', side_effect=[None, [], ['aaaa-1']]):
+            self.assertEqual(sessoes.anotar_login(BASE, MEU), 1)
+        self.assertEqual(sessoes.ler(), {MEU: ['aaaa-1']})
 
     def test_servidor_fora_do_ar_vira_aviso_e_nao_reprova(self):
         sessoes.anotar(MEU, ['aaaa-1'])

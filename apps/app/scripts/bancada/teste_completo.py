@@ -12,6 +12,7 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 import servidor_com_video
@@ -73,6 +74,19 @@ def vestir(perfil):
         print(texto('shell', *pergunta).strip(), flush=True)
 
 
+def so_wifi(tentativas=30):
+    """Tira o emulador dos dados móveis e espera o Wi-Fi: nos dados móveis o app não baixa o vídeo, e é o certo."""
+    adb('shell', 'svc', 'wifi', 'enable')
+    adb('shell', 'svc', 'data', 'disable')
+    for _ in range(tentativas):
+        if 'Wifi is connected' in texto('shell', 'cmd', 'wifi', 'status'):
+            print('Wi-Fi ligado, dados móveis desligados.', flush=True)
+            return True
+        time.sleep(2)
+    print('::warning::O emulador não entrou no Wi-Fi.', flush=True)
+    return False
+
+
 def travado_de_fora(janelas):
     """O pacote que não é o app e pôs na tela o aviso "não está respondendo" (`dumpsys window windows`), ou None."""
     for pacote in re.findall(r'Application Not Responding: ([\w.]+)', janelas):
@@ -126,6 +140,7 @@ def main(perfil='comum'):
         adb('reverse', f'tcp:{PORTA}', f'tcp:{PORTA}', check=True)
         esperar_launcher(60)
         vestir(perfil)
+        so_wifi()
         fotos.start()
         relatorio['codigo'] = rodar_no_app()
     except Exception as erro:

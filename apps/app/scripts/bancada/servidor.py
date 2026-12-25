@@ -7,7 +7,6 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-import zlib
 
 
 class BancadaIndisponivel(Exception):
@@ -33,10 +32,14 @@ def exigir_segredos(base, conta, senha):
 CAMPOS = ('Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate', 'IsFavorite', 'Likes', 'Rating', 'Key')
 
 
+# Trabalhos do CI que usam a conta ao mesmo tempo. A posição de cada um é a do filme que ele pega na lista.
+# Os dois perfis da TV rodam um depois do outro (max-parallel: 1) e dividem a mesma vez.
+VEZES = ('bancada', 'desastrado', 'tv')
+
+
 def vez_do_job():
-    """Número fixo por trabalho do CI (0 fora dele): tira dois trabalhos simultâneos do mesmo filme da mesma conta."""
-    run = os.environ.get('GITHUB_RUN_ID')
-    return zlib.crc32(f"{run}/{os.environ.get('GITHUB_JOB')}".encode()) if run else 0
+    job = os.environ.get('GITHUB_JOB')
+    return VEZES.index(job) if job in VEZES else 0
 
 
 def estado(data):
@@ -149,9 +152,8 @@ class Servidor:
                           for stream in streams)
                 candidatos.append((not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
             candidatos.sort(key=lambda choice: choice[:4])
-            iguais = sum(choice[:3] == candidatos[0][:3] for choice in candidatos[:8])
-            inicio = vez_do_job() % iguais if iguais else 0
-            for *_, row in candidatos[inicio:iguais] + candidatos[:inicio] + candidatos[iguais:]:
+            vez = vez_do_job()
+            for *_, row in candidatos[vez:] + candidatos[:vez]:
                 video = self.item(row['Id'])
                 if not apenas_intacto or intacto(video.get('UserData', {})):
                     return video

@@ -89,8 +89,8 @@ jobs:
           df -h /
       - name: Compilar leitor rápido das janelas PiP (só bancada)
         run: python3 scripts/bancada/compilar_ui.py
-      # Até 3 tentativas, e só quando o qemu do emulador morre por sinal (SIGSEGV do Emulator 37.2.13, ~30% das
-      # execuções; ENTREGA_JARVIS de 16/11). Falha do app não ganha nova tentativa: qemu_caiu.sh exige o core do qemu.
+      # Até 3 tentativas, e só quando o qemu do emulador morre por sinal (no Emulator 37.2.13 foram ~76% das
+      # tentativas até 24/12; o 37.4.5 ainda não caiu). Falha do app não ganha nova tentativa: qemu_caiu.sh exige o core do qemu.
       # O continue-on-error só deixa a próxima tentativa rodar; quem decide o vermelho é a classificação no fim.
       - name: Emulador e percurso autenticado
         id: percurso
@@ -101,9 +101,9 @@ jobs:
           HEISUCA_CI_CONTA: ${{ secrets.HEISUCA_CI_CONTA }}
           HEISUCA_CI_SENHA: ${{ secrets.HEISUCA_CI_SENHA }}
         with: &emulador_percurso
-          # Emulator fixo no 37.2.13 (build 16740729): com o 37.3.10 (imagem do runner de 24/11) as quatro suítes
-          # ficam sem tela (hierarquia vazia); o mesmo código de 17/11 (b61c7dda) passava no 37.2.13 e falha no 37.3.10.
-          emulator-build: 16740729
+          # Emulator fixo no 37.4.5 (build 17302827): nenhuma queda do qemu em 18 partidas do teste completo (24 e 25/12),
+          # contra cerca de 9 em 41 no 37.2.13 (build 16740729). O 37.3.10 não serve: a tela vem com hierarquia vazia.
+          emulator-build: 17302827
           api-level: 35
           # Retoma a imagem da K para comparar foco/Activity sem misturar com a troca para AOSP.
           target: google_apis

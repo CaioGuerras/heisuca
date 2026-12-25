@@ -1,0 +1,31 @@
+import { render } from 'preact';
+import './estilo/tokens-base.css';
+import './estilo/tokens-tv.css';
+import './estilo/tema-glicinia.css';
+import './estilo/app.css';
+import './estilo/servidores.css';
+import './estilo/inicio.css';
+import './estilo/abertura.css';
+import './estilo/visual.css';
+import './estilo/titulo.css';
+import './estilo/tema-oled.css';
+import { App } from './app.tsx';
+import { capturarErros, comecar, enviar, estado, iniciarMedidas, memoria, terminar } from './medidas.ts';
+import { despachar, iniciarTeclado } from './teclado.ts';
+import { aplicarTema, preferencias } from './preferencias.ts';
+import { LG } from './nucleo/lg.ts';
+import { iniciarPonteiro } from './ponteiro.ts';
+import { verificarAtualizacao } from './atualizacao.ts';
+import { aberturaAtiva, iniciarAbertura } from './abertura.ts';
+
+capturarErros();
+aplicarTema(preferencias().tema);
+iniciarMedidas();
+iniciarAbertura();
+iniciarTeclado();
+if (LG) iniciarPonteiro();
+// gancho da sonda da bancada (e do console remoto da TV)
+window.__hstv = { estado, abertura: aberturaAtiva, despachar, comecar, terminar, memoria, versao: __HS_TV_VERSAO__ };
+enviar('abriu', { versao: __HS_TV_VERSAO__, canal: __HS_TV_CANAL__, ua: navigator.userAgent, tela: `${screen.width}x${screen.height}@${devicePixelRatio}` });
+render(<App />, document.getElementById('app')!);
+verificarAtualizacao();

@@ -1,0 +1,17 @@
+/* OLED: o Glicínia com o fundo apagado. Pixel preto fica desligado na tela OLED, então fundo, menu, véus e abertura vão
+   a #000 e as superfícies só sobem o que falta para o cartão aparecer. Vem por último e vence o :root do visual.css. */
+:root[data-tema="oled"] {
+  --hs-fundo-rgb: 0, 0, 0;
+  --hs-tema-cor-fundo: #000000;
+  --hs-tema-cor-superficie: #0d0c10;
+  --hs-tema-cor-superficie-2: #17151b;
+  --hs-tema-cor-borda: #2b2931;
+  --hs-tema-cor-botao-texto: #000000;
+  --hs-menu-cor: #000000;
+  --hs-guia-cor: #0b0a0e;
+  --hs-guia-no-ar: #1a1822;
+  --hs-tecla-fundo: #131218;
+  --hs-entrada-luz: #000000;
+  --hs-entrada-meio: #000000;
+  --hs-abertura-luz: #000000;
+}

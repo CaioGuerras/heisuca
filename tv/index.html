@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR" data-tema="glicinia">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Heisuca TV prova</title>
+    <!-- AVPlay e tizen.* da TV; na bancada a pasta $WEBAPIS traz um arquivo vazio e entra o AVPlay falso -->
+    <script src="$WEBAPIS/webapis/webapis.js"></script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <!-- Abertura fusuma (Base v2; estilo em src/estilo/abertura.css, controle em src/abertura.ts). Mora fora do #app
+         para ser o 1º quadro: nasce parada nas portas fechadas e só anda quando fontes e imagens estão prontas. -->
+    <div id="abertura" class="espera" aria-hidden="true">
+      <div class="nevoa n1"></div><div class="nevoa n2"></div>
+      <div class="lua"></div>
+      <div class="anel r1"></div><div class="anel r2"></div><div class="anel r3"></div>
+      <div class="coluna"><span>炳</span><span>素</span><span>華</span></div>
+      <div class="selo"></div>
+      <i class="vaga a" style="left:560px;top:560px;--d:0.00s"></i><i class="vaga c" style="left:711px;top:613px;--d:0.22s"></i><i class="vaga a" style="left:862px;top:666px;--d:0.44s"></i><i class="vaga d" style="left:1013px;top:719px;--d:0.66s"></i><i class="vaga b" style="left:1164px;top:772px;--d:0.88s"></i><i class="vaga c" style="left:1315px;top:825px;--d:0.00s"></i><i class="vaga a" style="left:666px;top:578px;--d:0.22s"></i><i class="vaga d" style="left:817px;top:631px;--d:0.44s"></i><i class="vaga b" style="left:968px;top:684px;--d:0.66s"></i><i class="vaga c" style="left:1119px;top:737px;--d:0.88s"></i><i class="vaga a" style="left:1270px;top:790px;--d:0.00s"></i><i class="vaga d" style="left:621px;top:843px;--d:0.22s"></i><i class="vaga b" style="left:772px;top:596px;--d:0.44s"></i><i class="vaga c" style="left:923px;top:649px;--d:0.66s"></i><i class="vaga a" style="left:1074px;top:702px;--d:0.88s"></i><i class="vaga d" style="left:1225px;top:755px;--d:0.00s"></i>
+      <div class="marca-ab">HEISUCA</div>
+      <div class="sub">O mundo pode esperar.</div>
+      <div class="carga"><i></i></div>
+      <div class="folha e"><div class="luz"></div><div class="kumiko"></div><div class="moldura"></div><div class="puxador"></div></div>
+      <div class="folha d"><div class="luz"></div><div class="kumiko"></div><div class="moldura"></div><div class="puxador"></div></div>
+      <div class="papel"></div>
+    </div>
+    <!-- login salvo = cena curta de 2 s (decisão do Caio em 14/12); decidido antes da 1ª pintura -->
+    <script>try { if (localStorage.getItem('heisuca.sessao')) document.getElementById('abertura').className += ' curta'; } catch (e) {}</script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

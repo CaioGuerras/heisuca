@@ -1,0 +1,94 @@
+/* Base v2 (decisão do Caio, 14/12): B Hikari + abertura da C (fusuma), glicínia como única cor de destaque.
+   Fonte: tokens da Base v2 (vence o protótipo). Feito à mão para a TV:
+   tokens-base.css e os temas gerados não se editam; este arquivo vem depois deles e só sobrescreve.
+   Fontes locais (o pacote não depende de CDN): Pretendard só com o latino (27 KB, eixo de peso inteiro), Sora só
+   ASCII para a marca, Shippori Mincho B1 800 só com 炳素華 (2 KB). */
+@font-face { font-family: 'Pretendard Variable'; font-weight: 45 930; font-display: swap;
+  src: url(./fontes/pretendard-latin.woff2) format('woff2-variations'), url(./fontes/pretendard-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Sora HS'; font-weight: 100 800; font-display: swap;
+  src: url(./fontes/sora-marca.woff2) format('woff2-variations'), url(./fontes/sora-marca.woff2) format('woff2'); }
+@font-face { font-family: 'Shippori HS'; font-weight: 800; font-display: block; src: url(./fontes/shippori-heisuca.woff2) format('woff2'); }
+
+:root {
+  --hs-fonte-texto: 'Pretendard Variable', system-ui, sans-serif;
+  --hs-fonte-titulo: 'Pretendard Variable', system-ui, sans-serif;
+  --hs-fonte-logotipo: 'Sora HS', 'Pretendard Variable', sans-serif;
+  --hs-v2-fonte-kanji: 'Shippori HS', serif;
+  /* escala da TV: 23 · 29 · 36 · 45 · 56 · 70 */
+  --hs-v2-t1: 23px; --hs-v2-t2: 29px; --hs-v2-t3: 36px; --hs-v2-t4: 45px; --hs-v2-t5: 56px; --hs-v2-t6: 70px;
+  --hs-tamanho-tv-texto: 29px;
+  --hs-tamanho-tv-titulo: 45px;
+  --hs-v2-marca-esp: .3em;
+  --hs-v2-marca-esp-abertura: .62em;
+  /* espaço */
+  --hs-v2-conteudo-x: 96px;
+  --hs-v2-menu-l: 520px; --hs-v2-menu-x: 72px; --hs-v2-menu-item-l: 300px;
+  --hs-v2-card-l: 384px; --hs-v2-card-a: 216px; --hs-v2-card-vao: 40px;
+  --hs-v2-r-card: 16px; --hs-v2-r-menu-item: 32px;
+  /* movimento */
+  --hs-v2-ease: cubic-bezier(.2, .8, .2, 1);
+  --hs-v2-t: 220ms;
+  --hs-v2-menu-t: 280ms;
+  --hs-v2-trilho-t: 320ms;
+  --hs-v2-fundo-t: 600ms;
+  --hs-v2-brilho-t: 900ms;
+  --hs-foco-escala-tv: 1.08;
+  /* cores só da Base v2 (o fundo delas segue o tema: --hs-fundo-rgb) */
+  --hs-v2-gli: #b8adde;
+  --hs-v2-foco-fundo: #ffffff;
+  --hs-v2-foco-tx: #121016;
+  --hs-v2-sinopse: #e4e1ea;
+  --hs-v2-bt-fundo: rgba(245, 244, 248, .16);
+  --hs-v2-bt-cheio: rgba(245, 244, 248, .92);
+  --hs-v2-marca-cor: rgba(245, 244, 248, .8);
+  --hs-v2-vidro: rgba(28, 26, 34, .78);
+  --hs-v2-vidro-borda: rgba(255, 255, 255, .1);
+  --hs-v2-amb-opacidade: .55;
+  --hs-v2-veu-lado: linear-gradient(90deg, rgba(var(--hs-fundo-rgb), .88) 0%, rgba(var(--hs-fundo-rgb), .55) 32%, rgba(var(--hs-fundo-rgb), 0) 58%);
+  --hs-v2-veu-baixo: linear-gradient(0deg, rgba(var(--hs-fundo-rgb), .96) 26%, rgba(var(--hs-fundo-rgb), .35) 50%, rgba(var(--hs-fundo-rgb), 0) 68%);
+  --hs-v2-veu-card: linear-gradient(0deg, rgba(var(--hs-fundo-rgb), .72), rgba(var(--hs-fundo-rgb), 0));
+  --hs-v2-menu-fundo: linear-gradient(90deg, rgba(var(--hs-fundo-rgb), .97) 0, rgba(var(--hs-fundo-rgb), .92) 55%, rgba(var(--hs-fundo-rgb), 0) 100%);
+  --hs-v2-barra-fundo: rgba(255, 255, 255, .3);
+  --hs-v2-borda-class: rgba(245, 244, 248, .4);
+  --hs-v2-brilho: linear-gradient(100deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, .22) 50%, rgba(255, 255, 255, 0));
+  /* abertura fusuma (abertura.css; DESIGN.md seção 6): papel, treliça kumiko e a luz de trás das portas */
+  --hs-v2-abertura-fundo: radial-gradient(900px 640px at 50% 48%, var(--hs-abertura-luz) 0%, var(--hs-tema-cor-fundo) 72%);
+  --hs-v2-abertura-nevoa: radial-gradient(closest-side, rgba(245, 244, 248, .07), rgba(245, 244, 248, 0));
+  --hs-v2-abertura-lua: radial-gradient(circle, rgba(184, 173, 222, .12) 0%, rgba(184, 173, 222, .04) 55%, rgba(245, 244, 248, 0) 70%);
+  --hs-v2-abertura-trilho: rgba(245, 244, 248, .18);
+  --hs-v2-vaga-sombra: 0 0 12px 3px rgba(184, 173, 222, .5);
+  --hs-v2-fusuma-papel: #e6dcc6;
+  --hs-v2-fusuma-trelica: #3b3027;
+  --hs-v2-fusuma-moldura: #2a221b;
+  --hs-v2-fusuma-puxador: #cfc3a8;
+  --hs-v2-fusuma-luz-e: radial-gradient(800px 700px at 100% 50%, rgba(255, 236, 196, .95), rgba(255, 236, 196, 0) 70%);
+  --hs-v2-fusuma-luz-d: radial-gradient(800px 700px at 0% 50%, rgba(255, 236, 196, .95), rgba(255, 236, 196, 0) 70%);
+}
+
+:root {
+  --hs-tema-cor-fundo: #0f0d13;
+  --hs-tema-cor-superficie: #1a181f;
+  --hs-tema-cor-superficie-2: #26242c;
+  --hs-tema-cor-borda: #3e3b44;
+  --hs-tema-cor-texto: #f5f4f8;
+  --hs-tema-cor-texto-2: #b8b4c0;
+  --hs-tema-cor-primaria: #b8adde;
+  --hs-tema-cor-acento: #b8adde;
+  --hs-tema-cor-acento-suave: #2d2a38;
+  --hs-tema-cor-botao-fundo: #ffffff;
+  --hs-tema-cor-botao-texto: #121016;
+  --hs-tema-cor-foco: #ffffff;
+  --hs-tema-cor-selo: #c84127;
+  --hs-tema-cor-sucesso: #8fd4a8;
+  --hs-tema-cor-erro: #f0948c;
+  --hs-tema-cor-aviso: #e8c872;
+  --hs-tema-fonte-titulo: 'Pretendard Variable', system-ui, sans-serif;
+}
+
+/* as teclas coloridas têm a cor da Base v2 (a cor física do controle continua a referência) */
+:root {
+  --hs-tv-tecla-vermelha: #ef7a70;
+  --hs-tv-tecla-verde: #7ccb93;
+  --hs-tv-tecla-amarela: #ebcb63;
+  --hs-tv-tecla-azul: #86aeeb;
+}

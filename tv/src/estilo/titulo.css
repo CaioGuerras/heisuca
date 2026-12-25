@@ -1,0 +1,82 @@
+/* Título: coordenadas fixas, dois planos inteiros. */
+.titulo { overflow: hidden; background: var(--hs-tema-cor-fundo); }
+.titulo-plano-um, .titulo-plano-dois { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transition: transform 260ms ease, opacity 260ms ease; }
+.titulo-plano-dois { transform: translate3d(0,912px,0); opacity: 1; background: transparent; }
+.com-episodios .titulo-plano-dois { transform: translate3d(0,938px,0); }
+.plano-dois .titulo-plano-um { transform: translate3d(0,-1080px,0); opacity: 0; }
+.titulo.plano-dois .titulo-plano-dois { transform: translate3d(0,0,0); opacity: 1; }
+.titulo-info { position: absolute; left: 96px; top: 380px; width: 720px; height: 500px; }
+.titulo .marca-obra { position: absolute; top: 0; left: 0; }
+.titulo-ficha { position: absolute; top: 184px; left: 0; display: flex; align-items: center; width: 1100px; height: 34px; font-size: 24px; font-weight: 500; white-space: nowrap; overflow: hidden; }
+.titulo-ficha span + span::before { content: '·'; margin: 0 10px; }
+.classificacao { font-weight: 500; padding: 0 6px; border: 1px solid rgba(245,242,249,.3); border-radius: 6px; }
+.titulo-sinopse { position: absolute; top: 228px; left: 0; width: 720px; height: 102px; margin: 0; font-size: 24px; line-height: 34px; color: #b9b3c3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.titulo-curta { position: absolute; top: 348px; left: 0; width: 720px; height: 66px; font-size: 24px; white-space: nowrap; }
+.progresso-titulo { position: absolute; left: 0; top: 0; width: 320px; height: 4px; background: rgba(255,255,255,.14); }
+.progresso-titulo i { display: block; width: 320px; height: 4px; background: #b8adde; transform-origin: left center; }
+.titulo-curta > div:last-child { padding-top: 8px; }
+.titulo-botoes { position: absolute; top: 440px; left: 0; height: 60px; display: flex; gap: 14px; }
+.titulo-episodio { position: absolute; top: 206px; left: 0; width: 1100px; height: 36px; font-size: 28px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.com-episodios .titulo-info { top: 56px; height: 488px; }
+.com-episodios .marca-obra { width: 460px; height: 140px; }
+.com-episodios .marca-obra img { max-width: 460px; max-height: 140px; }
+.com-episodios .titulo-ficha { top: 164px; }
+.com-episodios .titulo-sinopse { top: 252px; }
+.com-episodios .titulo-curta { top: 368px; height: 44px; }
+.com-episodios .titulo-botoes { top: 428px; }
+.titulo-temps { position: absolute; left: 0; top: 590px; width: 1920px; height: 76px; overflow: hidden; padding-left: 96px; }
+.trilho-temps { position: absolute; left: 96px; top: 16px; height: 44px; display: flex; gap: 16px; white-space: nowrap; transition: transform 180ms ease; }
+.temp { flex-shrink: 0; max-width: 360px; height: 44px; padding: 4px 20px; font-size: 24px; line-height: 36px; font-weight: 600; border-radius: 22px; }
+.temp-nome { display: block; max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.titulo-eps { position: absolute; left: 0; top: 652px; width: 1920px; height: 326px; overflow: hidden; }
+.titulo-eps > p { margin-left: 96px; }
+.trilho-eps { position: absolute; top: 24px; left: 96px; width: 1728px; height: 290px; will-change: transform; transition: transform 180ms ease; }
+.ep { position: absolute; top: 0; width: 368px; }
+.ep-img, .ep-img img { width: 368px; height: 207px; border-radius: 12px; background: var(--hs-tema-cor-superficie); }
+.ep-img img { display: block; object-fit: cover; }
+.ep-nome { height: 32px; line-height: 32px; margin-top: 8px; font-size: 24px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ep-estado { height: 32px; line-height: 32px; font-size: 24px; color: #b9b3c3; }
+.ep-visto { position: absolute; right: 12px; top: 12px; color: #f5f2f9; }
+.ep-barra { position: absolute; left: 12px; bottom: 12px; right: 12px; height: 4px; background: rgba(255,255,255,.14); }
+.ep-barra-feita { height: 4px; width: 100%; background: #b8adde; transform-origin: left center; }
+.titulo-elenco, .titulo-similares { position: absolute; left: 96px; top: 72px; width: 1728px; }
+.titulo-plano-dois h2 { height: 36px; margin: 0 0 8px; }
+.titulo-janela { position: relative; left: -96px; width: 1920px; padding: 0 0 24px 96px; overflow: hidden; }
+.titulo-trilho { display: flex; padding-top: 12px; transition: transform 180ms ease; }
+.titulo-pessoa { flex: 0 0 232px; width: 232px; margin-right: 16px; font-size: 24px; line-height: 32px; }
+.pessoa-foto { width: 160px; height: 160px; border: 1px solid rgba(255,255,255,.1); border-radius: 80px; background: var(--hs-tema-cor-superficie); margin-bottom: 16px; }
+.pessoa-foto img { position: absolute; top: 0; left: 0; width: 158px; height: 158px; border-radius: 80px; object-fit: cover; }
+.pessoa-foto span { display: flex; align-items: center; justify-content: center; height: 100%; font-size: 42px; }
+.titulo-pessoa > div:last-of-type, .titulo-pessoa small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.titulo-pessoa > div:last-of-type { font-weight: 600; }
+.titulo-similares { top: 470px; }
+.sem-elenco .titulo-similares { top: 72px; }
+.titulo-similar { flex: 0 0 240px; width: 240px; margin-right: 32px; }
+.similar-img { background: var(--hs-tema-cor-superficie); }
+.similar-img, .similar-img img { width: 240px; height: 360px; border-radius: 12px; }
+.similar-img img { display: block; object-fit: cover; }
+.similar-nome { width: 560px; height: 32px; line-height: 32px; margin-top: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; visibility: hidden; }
+.titulo-similar.foco .similar-nome { visibility: visible; }
+.titulo-detalhes { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; z-index: 10; background: var(--hs-tema-cor-fundo); animation: detalhes-entra 140ms ease; }
+.detalhes-esquerda { position: absolute; left: 96px; top: 56px; width: 800px; height: 968px; }
+.detalhes-esquerda h1 { height: 60px; line-height: 60px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.detalhes-sinopse { position: absolute; left: 0; top: 140px; width: 800px; height: 828px; overflow: hidden; }
+.detalhes-sinopse p { margin: 0; font-size: 26px; line-height: 40px; }
+.detalhes-esquerda::after { content: ''; position: absolute; left: 0; bottom: 0; width: 800px; height: 32px; pointer-events: none; background: linear-gradient(0deg,var(--hs-tema-cor-fundo),rgba(var(--hs-fundo-rgb), 0)); }
+.detalhes-direita { position: absolute; left: 1180px; top: 56px; width: 600px; height: 968px; overflow: hidden; }
+.detalhes-direita section { padding: 12px 0; }
+.detalhes-direita h2 { font-size: 24px; font-weight: 600; }
+.detalhes-direita p { font-size: 24px; color: #b9b3c3; margin: 6px 0; }
+.titulo-erro { position: absolute; top: 16px; left: 96px; font-size: 24px; }
+@keyframes detalhes-entra { from { opacity: 0; } to { opacity: 1; } }
+
+.titulo-plano-dois .titulo-janela { opacity: 0; transition: opacity 180ms ease; }
+.plano-dois .titulo-plano-dois .titulo-janela { opacity: 1; }
+.titulo-pessoa > div:last-of-type, .titulo-pessoa small { max-width: 212px; }
+.titulo-detalhes .fundo-comum { opacity: .16; }
+.detalhes-sinopse { top: 208px; height: 760px; }
+.detalhes-direita h2 { color: #b9b3c3; font-weight: 400; }
+.detalhes-direita p { color: #f3f1f8; }
+
+/* Logo e ficha começam na mesma altura. */
+.detalhes-direita { top: 160px; height: 864px; }

@@ -1,0 +1,183 @@
+/* Abertura fusuma da Base v2 (DESIGN.md seção 6; protótipo prototipos/v2.html, #login). A cena mora no index.html
+   (fora do #app), então já é o 1º quadro: o script do <body> escolhe a cena curta (login salvo) ou a cheia (1º login)
+   antes da 1ª pintura. Ela nasce parada (.espera) nas portas fechadas; o abertura.ts solta quando fontes e imagens
+   estão prontas (+ 2 quadros, teto de 3 s). No app a cena não volta ao começo: para no quadro do nome e fica viva
+   (vagalumes e linha de carga) até sair em 400 ms. Só transform e opacity animam; sem filter nem inset (Chromium 85).
+   Tempos da cena cheia em 7 s (1 % = 70 ms): portas 0,9-2,3 s · lua 1,4-3,4 · 炳素華 2,2-4,4 · selo 4,7-5,4 ·
+   HEISUCA 5,4-6,2 (quadro do nome) · slogan e carga 6,2-7,0. */
+#abertura {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; z-index: 50; overflow: hidden;
+  background: var(--hs-v2-abertura-fundo); color: var(--hs-tema-cor-texto); pointer-events: none;
+  transition: opacity 400ms var(--hs-v2-ease);
+}
+#abertura.sai { opacity: 0; }
+#abertura.fora { display: none; }
+#abertura.espera * { animation-play-state: paused !important; }
+/* pausa no começo (prova 8 no QN85, 14/12): soltar a cena custa 1 ou 2 quadros de ~350 ms na TV. Com a cena parada
+   nesse tempo, o movimento fica liso. Cheia: 0,6 s + os 0,9 s de portas fechadas do desenho; curta: 0,7 s.
+   O abertura.ts soma a mesma pausa (PAUSA_MS) na espera do nome. */
+#abertura { --seg: .6s; }
+#abertura.curta { --seg: .7s; }
+#abertura * { animation-delay: var(--seg) !important; }
+#abertura .vaga { animation-delay: calc(var(--seg) + var(--d)) !important; }
+#abertura .carga i { animation-delay: var(--seg), calc(var(--seg) + 7s) !important; }
+#abertura.curta .carga i { animation-delay: var(--seg), calc(var(--seg) + 2s) !important; }
+
+#abertura .nevoa {
+  position: absolute; width: 1600px; height: 420px; border-radius: 50%; opacity: .5;
+  background: var(--hs-v2-abertura-nevoa); animation: abNevoa 10s ease-in-out infinite;
+}
+#abertura .nevoa.n1 { left: -500px; top: 620px; }
+#abertura .nevoa.n2 { left: 900px; top: 120px; animation-direction: reverse; }
+#abertura .lua {
+  position: absolute; left: 760px; top: 140px; width: 400px; height: 400px; border-radius: 50%;
+  background: var(--hs-v2-abertura-lua); animation: abLua 7s var(--hs-v2-ease) both;
+}
+#abertura .coluna { position: absolute; left: 880px; top: 206px; width: 160px; display: flex; flex-direction: column; align-items: center; }
+#abertura .coluna span {
+  font: 800 132px/1.06 var(--hs-v2-fonte-kanji); color: var(--hs-tema-cor-texto);
+  animation: abKanji1 7s var(--hs-v2-ease) both;
+}
+#abertura .coluna span:nth-child(2) { animation-name: abKanji2; }
+#abertura .coluna span:nth-child(3) { animation-name: abKanji3; }
+#abertura .anel {
+  position: absolute; left: 850px; width: 220px; height: 220px; border-radius: 50%; border: 1px solid var(--hs-v2-gli);
+  opacity: 0; animation: abAnel1 7s ease-out both;
+}
+#abertura .anel.r1 { top: 182px; }
+#abertura .anel.r2 { top: 322px; animation-name: abAnel2; }
+#abertura .anel.r3 { top: 462px; animation-name: abAnel3; }
+#abertura .selo {
+  position: absolute; left: 1052px; top: 556px; width: 62px; height: 62px;
+  background: url(./img/selo_peq.svg) center / 62px 62px no-repeat; animation: abSelo 7s var(--hs-v2-ease) both;
+}
+#abertura .marca-ab {
+  position: absolute; left: 0; right: 0; top: 700px; text-align: center;
+  font: 300 46px var(--hs-fonte-logotipo); letter-spacing: var(--hs-v2-marca-esp-abertura); padding-left: var(--hs-v2-marca-esp-abertura);
+  animation: abMarca 7s var(--hs-v2-ease) both;
+}
+#abertura .sub {
+  position: absolute; left: 0; right: 0; top: 788px; text-align: center; font: 400 28px var(--hs-fonte-texto);
+  color: var(--hs-tema-cor-texto-2); animation: abSub 7s var(--hs-v2-ease) both;
+}
+/* a linha de carga avança até a cena acabar; se o servidor demora, segue devagar até 90 % */
+#abertura .carga { position: absolute; left: 840px; top: 864px; width: 240px; height: 1px; background: var(--hs-v2-abertura-trilho); }
+#abertura .carga i {
+  display: block; height: 100%; background: var(--hs-v2-gli); transform-origin: 0 50%;
+  animation: abCarga 7s linear both, abCargaSegue 24s cubic-bezier(.1, .6, .3, 1) forwards;
+}
+#abertura .vaga {
+  position: absolute; width: 6px; height: 6px; border-radius: 3px; background: var(--hs-v2-gli);
+  box-shadow: var(--hs-v2-vaga-sombra); opacity: 0; animation: abVagaA 10s ease-in-out infinite;
+}
+#abertura .vaga.b { animation-name: abVagaB; } #abertura .vaga.c { animation-name: abVagaC; }
+#abertura .vaga.d { animation-name: abVagaD; }
+/* fusuma: duas folhas de papel com treliça; a luz de trás respira antes de abrir */
+#abertura .folha {
+  position: absolute; top: 0; width: 960px; height: 1080px; z-index: 8; background: var(--hs-v2-fusuma-papel);
+  animation: abFolhaE 7s var(--hs-v2-ease) both; will-change: transform;
+}
+#abertura .folha.e { left: 0; }
+#abertura .folha.d { left: 960px; animation-name: abFolhaD; }
+#abertura .folha .kumiko, #abertura .folha .moldura, #abertura .folha .luz { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+#abertura .folha .kumiko {
+  background: repeating-linear-gradient(90deg, var(--hs-v2-fusuma-trelica) 0 8px, transparent 8px 160px),
+    repeating-linear-gradient(0deg, var(--hs-v2-fusuma-trelica) 0 8px, transparent 8px 180px);
+  background-position: -4px -4px;
+}
+#abertura .folha .moldura { border: 22px solid var(--hs-v2-fusuma-moldura); }
+#abertura .folha .luz { background: var(--hs-v2-fusuma-luz-e); opacity: .4; animation: abLuz 7s ease-in-out both; will-change: opacity; }
+#abertura .folha.d .luz { background: var(--hs-v2-fusuma-luz-d); }
+#abertura .folha .puxador {
+  position: absolute; top: 500px; width: 40px; height: 80px; border-radius: 20px;
+  border: 3px solid var(--hs-v2-fusuma-moldura); background: var(--hs-v2-fusuma-puxador);
+}
+#abertura .folha.e .puxador { right: 60px; }
+#abertura .folha.d .puxador { left: 60px; }
+#abertura .papel { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 9; background-image: url(./img/papel06.png); }
+
+@keyframes abNevoa { 0% { transform: translateX(0); } 50% { transform: translateX(260px); } 100% { transform: translateX(0); } }
+@keyframes abFolhaE { 0%, 12.9% { transform: translateX(0); } 32.9%, 100% { transform: translateX(-1000px); } }
+@keyframes abFolhaD { 0%, 12.9% { transform: translateX(0); } 32.9%, 100% { transform: translateX(1000px); } }
+@keyframes abLuz { 0% { opacity: .25; } 5.7% { opacity: .6; } 10% { opacity: .4; } 14.3%, 100% { opacity: .75; } }
+@keyframes abLua { 0%, 20% { opacity: 0; transform: scale(.8); } 48.6%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes abKanji1 { 0%, 31.4% { opacity: 0; transform: translateY(-18px); } 42.9%, 100% { opacity: 1; transform: none; } }
+@keyframes abKanji2 { 0%, 41.4% { opacity: 0; transform: translateY(-18px); } 52.9%, 100% { opacity: 1; transform: none; } }
+@keyframes abKanji3 { 0%, 51.4% { opacity: 0; transform: translateY(-18px); } 62.9%, 100% { opacity: 1; transform: none; } }
+@keyframes abAnel1 { 0%, 34.3% { opacity: 0; transform: scale(.5); } 35.7% { opacity: .8; } 51.4%, 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes abAnel2 { 0%, 44.3% { opacity: 0; transform: scale(.5); } 45.7% { opacity: .8; } 61.4%, 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes abAnel3 { 0%, 54.3% { opacity: 0; transform: scale(.5); } 55.7% { opacity: .8; } 71.4%, 100% { opacity: 0; transform: scale(1.7); } }
+@keyframes abSelo {
+  0%, 67.1% { opacity: 0; transform: scale(1.6) rotate(-6deg); } 72.9% { opacity: 1; transform: scale(.94) rotate(-2deg); }
+  77.1%, 100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+@keyframes abMarca { 0%, 77.1% { opacity: 0; transform: translateY(14px); } 88.6%, 100% { opacity: 1; transform: none; } }
+@keyframes abSub { 0%, 88.6% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes abCarga { 0%, 88.6% { transform: scaleX(0); } 100% { transform: scaleX(.35); } }
+@keyframes abCargaSegue { 0% { transform: scaleX(.35); } 100% { transform: scaleX(.9); } }
+/* deriva lateral em 4 variantes fixas: var() dentro de @keyframes faz o Chromium 85 recalcular o estilo a cada
+   quadro (PARECER_V2, achado 1) */
+@keyframes abVagaA {
+  0%, 30% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .9; } 60% { opacity: .35; } 75% { opacity: .85; }
+  92% { opacity: 0; transform: translate(-60px, -240px); } 100% { opacity: 0; }
+}
+@keyframes abVagaB {
+  0%, 30% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .9; } 60% { opacity: .35; } 75% { opacity: .85; }
+  92% { opacity: 0; transform: translate(-96px, -240px); } 100% { opacity: 0; }
+}
+@keyframes abVagaC {
+  0%, 30% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .9; } 60% { opacity: .35; } 75% { opacity: .85; }
+  92% { opacity: 0; transform: translate(44px, -240px); } 100% { opacity: 0; }
+}
+@keyframes abVagaD {
+  0%, 30% { opacity: 0; transform: translate(0, 0); } 40% { opacity: .9; } 60% { opacity: .35; } 75% { opacity: .85; }
+  92% { opacity: 0; transform: translate(78px, -240px); } 100% { opacity: 0; }
+}
+
+/* cena curta de 2 s (login salvo, decisão do Caio em 14/12): portas em 600 ms, 炳素華 e selo juntos em 500 ms,
+   o nome assenta e a cena para no quadro do nome */
+#abertura.curta .folha.e { animation: abCFolhaE 2s var(--hs-v2-ease) both; }
+#abertura.curta .folha.d { animation: abCFolhaD 2s var(--hs-v2-ease) both; }
+#abertura.curta .folha .luz { animation: none; opacity: .6; }
+#abertura.curta .lua { animation: abCLua 2s var(--hs-v2-ease) both; }
+#abertura.curta .coluna span { animation: abCKanji 2s var(--hs-v2-ease) both; }
+#abertura.curta .selo { animation: abCSelo 2s var(--hs-v2-ease) both; }
+#abertura.curta .marca-ab { animation: abCMarca 2s var(--hs-v2-ease) both; }
+#abertura.curta .sub { animation: abCSub 2s var(--hs-v2-ease) both; }
+#abertura.curta .anel { animation: none; }
+#abertura.curta .carga i { animation: abCCarga 2s linear both, abCargaSegue 24s cubic-bezier(.1, .6, .3, 1) forwards; }
+@keyframes abCFolhaE { 0% { transform: translateX(0); } 30%, 100% { transform: translateX(-1000px); } }
+@keyframes abCFolhaD { 0% { transform: translateX(0); } 30%, 100% { transform: translateX(1000px); } }
+@keyframes abCLua { 0%, 10% { opacity: 0; transform: scale(.8); } 45%, 100% { opacity: 1; transform: scale(1); } }
+@keyframes abCKanji { 0%, 30% { opacity: 0; transform: translateY(-18px); } 55%, 100% { opacity: 1; transform: none; } }
+@keyframes abCSelo {
+  0%, 30% { opacity: 0; transform: scale(1.6) rotate(-6deg); } 50% { opacity: 1; transform: scale(.94) rotate(-2deg); }
+  55%, 100% { opacity: 1; transform: scale(1) rotate(-2deg); }
+}
+@keyframes abCMarca { 0%, 55% { opacity: 0; transform: translateY(14px); } 80%, 100% { opacity: 1; transform: none; } }
+@keyframes abCSub { 0%, 60% { opacity: 0; } 85%, 100% { opacity: 1; } } /* slogan lido antes de a cena sair */
+@keyframes abCCarga { 0%, 80% { transform: scaleX(0); } 100% { transform: scaleX(.35); } }
+
+/* sem conexão: a cena fica no quadro do nome e a linha de carga pulsa só por opacidade; erro: linha parada */
+#abertura.aviso .sub { opacity: 0; animation: none; }
+#abertura.offline .carga i { animation: abPulso 1.6s ease-in-out infinite; transform: scaleX(1); }
+#abertura.erro .carga i { animation: none; transform: scaleX(1); opacity: .6; }
+@keyframes abPulso { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+
+/* texto e botões do estado (Preact, por cima da cena: telas/abertura.tsx) */
+.abertura-aviso {
+  position: absolute; left: 0; top: 788px; width: 1920px; z-index: 51; display: flex; flex-direction: column;
+  align-items: center; gap: 96px; text-align: center;
+}
+.abertura-aviso p { margin: 0; font: 400 28px var(--hs-fonte-texto); color: var(--hs-tema-cor-texto-2); }
+.abertura-aviso .abertura-botoes { display: flex; gap: 32px; }
+
+/* movimento reduzido: só o quadro final, sem portas, vagalumes nem pulso; linha de carga cheia a 60 % */
+@media (prefers-reduced-motion: reduce) {
+  #abertura *, #abertura { animation: none !important; transition: none !important; }
+  #abertura .folha, #abertura .vaga, #abertura .anel, #abertura .nevoa { display: none; }
+  #abertura .lua, #abertura .coluna span, #abertura .marca-ab, #abertura .sub { opacity: 1; transform: none; }
+  #abertura .selo { opacity: 1; transform: rotate(-2deg); }
+  #abertura .carga i { transform: scaleX(1); opacity: .6; }
+  #abertura.aviso .sub { opacity: 0; }
+}

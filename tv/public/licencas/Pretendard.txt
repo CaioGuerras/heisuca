@@ -1,3 +1,9 @@
+HS Texto, a fonte dos textos do Heisuca, é um recorte só com o alfabeto latino da Pretendard 1.3.9
+(src/estilo/fontes/pretendard-latin.woff2). Como a licença reserva o nome Pretendard, o recorte usa outro nome.
+A fonte original: https://github.com/orioncactus/pretendard
+
+----------------------------------------------------------------------------------------------------------------------
+
 Copyright (c) 2021, Kil Hyung-jin (https://github.com/orioncactus/pretendard),
 with Reserved Font Name 'Pretendard'.
 

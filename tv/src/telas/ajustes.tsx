@@ -1,10 +1,10 @@
-/* Tela de Ajustes (etapa 4): tema, áudio e legenda preferidos (valem no próximo vídeo aberto), as últimas reproduções
+/* Tela de Ajustes (etapa 4): permissão de envio de diagnóstico, tema, áudio e legenda preferidos (valem no próximo vídeo aberto), as últimas reproduções
    (diagnóstico), as Medidas, o Sobre (mesmo texto e ordem do site, sem links: o endereço vai escrito) e Sair da conta.
    ↑/↓ andam; ←/→ ou OK trocam o valor; OK abre as outras. Painel aberto: ↑/↓ rolam e Voltar fecha.
    No Estável as ferramentas de teste do Diagnóstico ficam escondidas: → 7 vezes seguidas com o Sobre aberto liga e
    desliga nesta TV (nucleo/ferramentas.ts). */
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { AUDIOS, LEGENDAS, TEMAS, girar, type Opcao, type Preferencias } from '../nucleo/ajustes.ts';
+import { AUDIOS, LEGENDAS, TEMAS, ENVIOS, girar, type Opcao, type Preferencias } from '../nucleo/ajustes.ts';
 import { linhasDoHistorico } from '../nucleo/historico.ts';
 import { historico, mudarPreferencia, preferencias } from '../preferencias.ts';
 import { aoMudar, estado } from '../medidas.ts';
@@ -18,14 +18,14 @@ import { LG } from '../nucleo/lg.ts';
 import { BASICAS, EXTRAS, contarToque, novaSequencia, soltar, TOQUES } from '../nucleo/ferramentas.ts';
 import { FERRAMENTAS_ESCONDIDAS, alternarFerramentas, ferramentas } from '../ferramentas.ts';
 
-type Linha = 'diagnostico' | 'roteiro' | 'autoteste' | 'player' | 'fps' | 'tema' | 'audio' | 'legenda' | 'historico' | 'medidas' | 'sobre' | 'sair';
-export const LINHAS: Linha[] = ['audio', 'legenda', ...(TEMAS.length > 1 ? ['tema'] as Linha[] : []), 'diagnostico', 'sobre', 'sair'];
+type Linha = 'envio' | 'diagnostico' | 'roteiro' | 'autoteste' | 'player' | 'fps' | 'tema' | 'audio' | 'legenda' | 'historico' | 'medidas' | 'sobre' | 'sair';
+export const LINHAS: Linha[] = ['audio', 'legenda', ...(TEMAS.length > 1 ? ['tema'] as Linha[] : []), 'envio', 'diagnostico', 'sobre', 'sair'];
 export const DIAGNOSTICO: Linha[] = [...BASICAS, ...(ferramentas.ligadas ? EXTRAS : [])];
 /** Refaz o Diagnóstico depois da sequência; o mesmo array, porque o Teste completo lê DIAGNOSTICO.indexOf. */
 function aplicarFerramentas() { DIAGNOSTICO.length = 0; DIAGNOSTICO.push(...BASICAS, ...(ferramentas.ligadas ? EXTRAS : [])); }
-const LISTAS: Partial<Record<Linha, Opcao<string>[]>> = { tema: TEMAS, audio: AUDIOS, legenda: LEGENDAS };
+const LISTAS: Partial<Record<Linha, Opcao<string>[]>> = { envio: ENVIOS, tema: TEMAS, audio: AUDIOS, legenda: LEGENDAS };
 const NOMES: Record<Linha, string> = {
-  diagnostico: 'Diagnóstico', roteiro: 'Teste completo', autoteste: 'Autoteste da grade', player: 'Player de prova', fps: 'Contador de fps', tema: 'Tema', audio: 'Áudio preferido', legenda: 'Legenda preferida', historico: 'Últimas reproduções',
+  envio: 'Enviar diagnóstico', diagnostico: 'Diagnóstico', roteiro: 'Teste completo', autoteste: 'Autoteste da grade', player: 'Player de prova', fps: 'Contador de fps', tema: 'Tema', audio: 'Áudio preferido', legenda: 'Legenda preferida', historico: 'Últimas reproduções',
   medidas: 'Medidas', sobre: 'Sobre', sair: 'Sair da conta',
 };
 const DICAS: Partial<Record<Linha, string>> = {
@@ -112,12 +112,12 @@ export function Ajustes(p: Props) {
           const op = lista && lista.find(o => o.valor === pref[l as keyof Preferencias]);
           return (
             <div key={l}>
-              {!diagnostico && (l === 'audio' || l === 'tema' || (l === 'diagnostico' && TEMAS.length <= 1)) && <div class="ajustes-grupo">{l === 'audio' ? 'Reprodução' : 'Aplicativo'}</div>}
+              {!diagnostico && (l === 'audio' || l === 'tema' || (l === 'envio' && TEMAS.length <= 1)) && <div class="ajustes-grupo">{l === 'audio' ? 'Reprodução' : 'Aplicativo'}</div>}
             <div class={'ajustes-linha' + (n === i && !painel && !p.oculto ? ' foco' : '') + (l === 'sair' ? ' perigo' : '')}>
               <div class="ajustes-textos">
                 <div class="ajustes-nome">{NOMES[l]}</div>
                 <div class={'ajustes-dica' + (l === 'sobre' && nova ? ' ajustes-nova' : '')}>
-                  {op ? op.dica : l === 'sobre' && nova ? `Versão nova ${nova.versao} disponível` : DICAS[l] || ''}
+                  {l === 'envio' && pref.envio === 'nao' && ferramentas.ligadas ? 'As ferramentas de teste estão ligadas nesta TV e enviam mesmo assim' : op ? op.dica : l === 'sobre' && nova ? `Versão nova ${nova.versao} disponível` : DICAS[l] || ''}
                 </div>
               </div>
               {['diagnostico', 'sobre', 'historico', 'medidas', 'roteiro', 'autoteste', 'player'].includes(l) && <div class="ajustes-abrir">›</div>}

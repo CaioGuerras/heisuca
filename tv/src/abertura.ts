@@ -26,8 +26,8 @@ const movimentoReduzido = () => !!window.matchMedia && window.matchMedia('(prefe
 function carga(): Promise<unknown> {
   const fontes = document.fonts
     ? Promise.all([
-      document.fonts.load("400 28px 'Pretendard Variable'", 'O mundo pode esperar.'),
-      document.fonts.load("600 29px 'Pretendard Variable'"),
+      document.fonts.load("400 28px 'HS Texto'", 'O mundo pode esperar.'),
+      document.fonts.load("600 29px 'HS Texto'"),
       document.fonts.load("300 46px 'Sora HS'", 'HEISUCA'),
       document.fonts.load("800 132px 'Shippori HS'", '炳素華'),
     ].map((p) => p.catch(() => undefined)))

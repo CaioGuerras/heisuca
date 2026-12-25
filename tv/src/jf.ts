@@ -3,6 +3,8 @@ import { alvoParaAssistir } from './nucleo/assistir.ts';
    mesmos do heisuca-web (etapa 1). Aqui fica só o que é da TV: fileiras, perfis e Título (a reprodução mora em reproducao.ts).
    Com __HS_TIZEN__ = true o site já se identifica ao Jellyfin como "Tizen" com o nome da TV e a versão do pacote.
    O token fica só no localStorage do app; nunca vai para log nem para a telemetria (medidas.ts mascara). */
+import { ordemValida, type OrdemBiblioteca } from '@site/dados/ordem-biblioteca.ts';
+import type { Pagina } from '@site/telas/explorar.ts';
 import type { Item, Sessao } from '@site/api/tipos.ts';
 import * as jf from '@site/api/jellyfin.ts';
 import { cabecalho, obter, pedir } from '@site/api/jellyfin.ts';
@@ -12,7 +14,7 @@ import { esquecerSessao, guardarSessao, servidoresSalvos, sessaoAtual } from '@s
 import { incluirPerfil, perfisDoServidor, tirarPerfil } from './nucleo/perfis.ts';
 import { escolherAlvo } from './nucleo/titulo.ts';
 import { estadoDaSonda, type EstadoServidor } from './nucleo/abertura.ts';
-import { filtrarBibliotecas, juntarContinuar, montarFileiras } from './nucleo/fileiras.ts';
+import { comTotalOpcional, filtrarBibliotecas, juntarContinuar, montarFileiras } from './nucleo/fileiras.ts';
 import { esquecerContaPlex, tokenContaPlex } from './plex-conta.ts';
 import { CARTOES, idCatalogo, imagemCatalogo, type MetaCatalogo } from './nucleo/smarthub.ts';
 
@@ -48,7 +50,7 @@ export async function buscarAcervo(s: Sessao, termo: string): Promise<Item[]> {
 }
 export { descobrir, entrarComSenha, esperarQuickConnect, iniciarQuickConnect, ErroEntrada } from '@site/api/entrada-jellyfin.ts';
 
-export interface Fileira { titulo: string; itens: Item[] }
+export interface Fileira { titulo: string; itens: Item[]; bibliotecaId?: string; total?: number }
 
 export const sessaoGuardada = (): Sessao | null => sessaoAtual();
 /** Último Jellyfin usado (o campo Servidor da entrada é do Jellyfin; o Plex vem pela conta). */
@@ -164,16 +166,41 @@ const CAMPOS = 'Fields=PrimaryImageAspectRatio,Overview&EnableImageTypes=Primary
 const itens = (s: Sessao, consulta: string): Promise<Item[]> =>
   obter<{ Items: Item[] }>(s, consulta).then(r => r.Items || [], () => []);
 
+/** Só bibliotecas de vídeo, na ordem do servidor. */
+export async function bibliotecasDaTv(s: Sessao): Promise<Item[]> {
+  const lista = plex(s) ? await bibliotecasDeVideo(s)
+    : (await obter<{ Items?: Item[] }>(s, `/Users/${s.usuarioId}/Views`)).Items || [];
+  return filtrarBibliotecas(lista);
+}
+
+/** A grade da TV não mistura coleções com filmes e séries. */
+export async function paginaBiblioteca(s: Sessao, bibliotecaId: string, inicio: number, limite: number, escolha: OrdemBiblioteca): Promise<Pagina> {
+  const ordem = ordemValida(escolha.ordem);
+  const d = plex(s) ? await apiDe(s).daBiblioteca(s, bibliotecaId, inicio, limite, escolha)
+    : await obter<Pagina>(s, `/Users/${s.usuarioId}/Items?ParentId=${encodeURIComponent(bibliotecaId)}&Recursive=true&IncludeItemTypes=Movie,Series`
+      + `&SortBy=${ordem.jellyfin}&SortOrder=${ordem.valor === 'nome' ? 'Ascending' : 'Descending'}`
+      + (escolha.naoVistos ? '&Filters=IsUnplayed' : '')
+      + `&StartIndex=${inicio}&Limit=${limite}&EnableTotalRecordCount=true`
+      + '&Fields=ProductionYear,Genres,PrimaryImageAspectRatio,DateCreated&EnableImageTypes=Primary&ImageTypeLimit=1&EnableUserData=true');
+  return { Items: d.Items || [], TotalRecordCount: d.TotalRecordCount || 0 };
+}
+
+async function fileiraBiblioteca(s: Sessao, b: Item, novidades: () => Promise<Item[]>): Promise<Fileira> {
+  const dados = await comTotalOpcional(novidades(),
+    paginaBiblioteca(s, b.Id, 0, 1, { ordem: 'nome', naoVistos: false }).then(d => d.TotalRecordCount));
+  return { titulo: b.Name, bibliotecaId: b.Id, ...dados };
+}
+
 /** Mesma ordem do site, sem completar listas curtas com itens de outra origem. */
 export async function fileiras(s: Sessao): Promise<Fileira[]> {
   if (plex(s)) return fileirasPlex(s);
   const u = s.usuarioId;
-  const libs = filtrarBibliotecas(await obter<{ Items: Item[] }>(s, `/Users/${u}/Views`).then(r => r.Items || [], () => []));
+  const libs = await bibliotecasDaTv(s).catch(() => [] as Item[]);
   const [resume, next, alta, novas, breve] = await Promise.all([
     itens(s, `/Users/${u}/Items/Resume?MediaTypes=Video&Recursive=true&${CAMPOS}&Limit=20`),
     itens(s, `/Shows/NextUp?UserId=${u}&EnableResumable=false&EnableRewatching=false&${CAMPOS}&Limit=20`),
     jf.emAlta(s).catch(() => ({ titulo: '', itens: [] as Item[] })),
-    Promise.all(libs.map(async b => ({ titulo: b.Name, itens: await jf.novidades(s, b.Id, 20).catch(() => []) }))),
+    Promise.all(libs.map(b => fileiraBiblioteca(s, b, () => jf.novidades(s, b.Id, 20)))),
     Promise.all([jf.emBreve(s, 'tv').catch(() => []), jf.emBreve(s, 'movie').catch(() => [])])
       .then(async listas => {
         const ids = [...new Set(listas.flat().map(i => i.jf).filter((id): id is string => !!id))];
@@ -185,18 +212,18 @@ export async function fileiras(s: Sessao): Promise<Fileira[]> {
   return montarFileiras([
     { titulo: 'Continuar assistindo', itens: juntarContinuar(resume, next) }, alta, ...novas,
     { titulo: 'Em breve', itens: breve },
-  ], i => !!capa(s, i));
+  ], (i: Item) => !!capa(s, i));
 }
 
 /** Plex: os mesmos hubs de Continuar e novidades de cada biblioteca. */
 async function fileirasPlex(s: Sessao): Promise<Fileira[]> {
   const api = apiDe(s);
-  const libs = filtrarBibliotecas(await bibliotecasDeVideo(s).catch(() => [] as Item[]));
+  const libs = await bibliotecasDaTv(s).catch(() => [] as Item[]);
   const [resume, next, novas] = await Promise.all([
     api.continuar(s).catch(() => []), api.proximos(s).catch(() => []),
-    Promise.all(libs.map(async b => ({ titulo: b.Name, itens: await api.novidades(s, b.Id, 20).catch(() => []) }))),
+    Promise.all(libs.map(b => fileiraBiblioteca(s, b, () => api.novidades(s, b.Id, 20)))),
   ]);
-  return montarFileiras([{ titulo: 'Continuar assistindo', itens: juntarContinuar(resume, next) }, ...novas], i => !!capa(s, i));
+  return montarFileiras([{ titulo: 'Continuar assistindo', itens: juntarContinuar(resume, next) }, ...novas], (i: Item) => !!capa(s, i));
 }
 
 export const similares = (s: Sessao, id: string): Promise<Item[]> =>

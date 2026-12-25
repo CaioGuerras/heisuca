@@ -3,10 +3,13 @@
    usuário no Jellyfin, nucleo/player.ts). Guardado no localStorage do app; a leitura recebe o getItem para o teste. */
 import { audioInicial, escolherAss, legendaInicial, tipoLegenda, type FluxoMin } from './player.ts';
 
+import { CHAVE_ENVIO } from './diagnostico.ts';
+
+export type PrefEnvio = 'nao' | 'sim';
 export type TemaTv = 'glicinia' | 'oled';
 export type PrefAudio = 'servidor' | 'por' | 'jpn' | 'original';
 export type PrefLegenda = 'servidor' | 'por' | 'forcadas';
-export interface Preferencias { tema: TemaTv; fps: boolean; audio: PrefAudio; legenda: PrefLegenda }
+export interface Preferencias { envio: PrefEnvio; tema: TemaTv; fps: boolean; audio: PrefAudio; legenda: PrefLegenda }
 
 export interface Opcao<T> { valor: T; nome: string; dica: string }
 
@@ -26,7 +29,12 @@ export const LEGENDAS: Opcao<PrefLegenda>[] = [
   { valor: 'forcadas', nome: 'Só as forçadas', dica: 'Desligada, a não ser as falas de placa e de outra língua' },
 ];
 
-export const CHAVES = { fps: 'heisuca.tv.fps', tema: 'heisuca.tema', audio: 'heisuca.tv.audio', legenda: 'heisuca.tv.legenda' } as const;
+export const ENVIOS: Opcao<PrefEnvio>[] = [
+  { valor: 'nao', nome: 'Desligado', dica: 'Nada sai desta TV (padrão)' },
+  { valor: 'sim', nome: 'Ligado', dica: 'Erros e medidas vão ao Heisuca para achar defeitos, sem o endereço do servidor e sem senha' },
+];
+
+export const CHAVES = { envio: CHAVE_ENVIO, fps: 'heisuca.tv.fps', tema: 'heisuca.tema', audio: 'heisuca.tv.audio', legenda: 'heisuca.tv.legenda' } as const;
 
 const valido = <T>(l: Opcao<T>[], v: string | null): T | undefined => l.find(o => o.valor === v)?.valor;
 
@@ -36,6 +44,7 @@ export function lerPreferencias(ler: (chave: string) => string | null): Preferen
   const pega = (k: string) => { try { return ler(k); } catch { return null; } };
   const tema = pega(CHAVES.tema);
   return {
+    envio: valido(ENVIOS, pega(CHAVES.envio)) || 'nao',
     fps: pega(CHAVES.fps) === 'true',
     tema: tema === 'sumi' ? 'oled' : valido(TEMAS, tema) || 'glicinia',
     audio: valido(AUDIOS, pega(CHAVES.audio)) || 'servidor',

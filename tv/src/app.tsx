@@ -17,6 +17,7 @@ import { Medidas } from './telas/medidas.tsx';
 import { memoriaFoco } from './telas/casca.tsx';
 import { Ajustes } from './telas/ajustes.tsx';
 import { Titulo } from './telas/titulo.tsx';
+import { Biblioteca } from './telas/biblioteca.tsx';
 import { Busca } from './telas/busca.tsx';
 import { Servidores } from './telas/servidores.tsx';
 import { Perfis } from './telas/perfis.tsx';
@@ -178,6 +179,7 @@ export function App() {
             aoServidores={() => abrir({ tela: 'servidores' })} aoTitulo={i => abrir({ tela: 'titulo', chave: i.Id, nome: i.Name, tipo: i.Type })}
             aoTocar={(id, inicio) => abrir({ tela: 'player', chave: id, inicio })} />;
         }
+        if (r.tela === 'biblioteca') return <Biblioteca key={r.n} oculto={oculto} semImagens={pilha.some(r => r.tela === 'player')} aoFechar={fechar} sessao={sessao} chave={r.chave} aoAbrir={abrir} aoServidores={() => abrir({ tela: 'servidores' })} />;
         if (r.tela === 'servidores') return <Servidores key={r.n} oculto={oculto} aoFechar={fechar} sessao={sessao} aoTrocar={entrou} />;
         if (r.tela === 'perfis') return <Perfis key={r.n} oculto={oculto} aoFechar={fechar} sessao={sessao} aoTrocar={entrou} />;
         if (r.tela === 'canais') return <Canais aoServidores={() => abrir({ tela: 'servidores' })} key={r.n} oculto={oculto} aoFechar={fechar} sessao={sessao} aoTocar={(canal, lista) => abrir({ tela: 'player', chave: canal.Id, aoVivo: { canal, lista } })} />;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacote .wgt do Heisuca para TV Samsung (Tizen 6.5 ou mais novo).
 
-Uso:  python3 scripts/empacotar-tizen.py          (versão: HS_VERSAO_TV, padrão 0.10.4)
+Uso:  python3 scripts/empacotar-tizen.py          (versão: HS_VERSAO_TV, padrão 0.10.5)
 
 Sai heisuca-tv-<versão>.wgt nesta pasta. O pacote vai sem assinatura: quem instala (o Apps2Samsung, por exemplo)
 assina com o certificado da própria TV. O id é o do pacote publicado (HeisucaApp.Heisuca): instala por cima dele.
@@ -14,7 +14,7 @@ from pathlib import Path
 TV = Path(__file__).resolve().parent.parent
 SAIDA = TV / "dist"
 ICONE = TV / "comum" / "icon-512.png"
-VERSAO = os.environ.get("HS_VERSAO_TV", "0.10.4")
+VERSAO = os.environ.get("HS_VERSAO_TV", "0.10.5")
 # O Tizen exige package com exatamente 10 letras ou números (e o id do app = package + "." + nome).
 PACOTE, APP, NOME, WIDGET = "HeisucaApp", "Heisuca", "Heisuca", "http://docaio.com.br/heisuca-tv-app"
 assert len(PACOTE) == 10 and PACOTE.isalnum()

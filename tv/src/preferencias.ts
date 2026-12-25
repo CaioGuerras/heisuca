@@ -3,6 +3,8 @@ import { CHAVES, lerPreferencias, type Preferencias, type TemaTv } from './nucle
 import { modoTeste } from './modo-teste.ts';
 import { incluirNoHistorico, validarHistorico, type Reproducao } from './nucleo/historico.ts';
 
+import { enviar, permitirEnvio } from './medidas.ts';
+
 const CHAVE_HISTORICO = 'heisuca.tv.historico';
 
 function ler(k: string): string | null { try { return localStorage.getItem(k); } catch { return null; } }
@@ -20,6 +22,11 @@ export function aplicarTema(t: TemaTv) {
 export function mudarPreferencia<K extends keyof Preferencias>(k: K, v: Preferencias[K]) {
   atuais = { ...atuais, [k]: v };
   gravar(CHAVES[k], String(v));
+  if (k === 'envio') {
+    if (v === 'sim') permitirEnvio('ajuste', true);
+    enviar('diagnostico', { ligado: v === 'sim' });
+    if (v !== 'sim') permitirEnvio('ajuste', false);
+  }
   if (k === 'tema') aplicarTema(v as TemaTv);
   ouvintes.forEach(fn => fn());
 }

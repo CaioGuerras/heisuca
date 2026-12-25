@@ -1,0 +1,23 @@
+/* G3: sete pôsteres e só a janela próxima do foco no DOM. */
+.biblioteca { background: var(--hs-tema-cor-fundo); color: #f5f2f9; }
+.bib-pilulas { position: absolute; left: 88px; top: 48px; width: 1450px; padding: 8px; height: 76px; display: flex; overflow: hidden; }
+.bib-pilulas::after { content: ''; flex: none; width: 8px; }
+.bib-pilula { display: flex; flex: none; align-items: center; height: 60px; padding: 0 28px; margin-right: 16px; border-radius: 30px; font-size: 24px; font-weight: 600; white-space: nowrap; background: rgba(255,255,255,.06); color: #b9b3c3; }
+.bib-pilula:last-child { margin-right: 0; }
+.bib-pilula.esc { background: rgba(255,255,255,.16); color: #fff; }
+.biblioteca .bib-nome { position: absolute; margin: 0; left: 96px; top: 140px; width: 1728px; font-size: 42px; font-weight: 600; line-height: 52px; max-height: 104px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.bib-meta { position: absolute; left: 96px; top: 252px; width: 1728px; display: flex; justify-content: space-between; font-size: 24px; line-height: 32px; color: #b9b3c3; }
+.bib-grade { position: absolute; left: 0; top: 304px; width: 1920px; height: 776px; overflow: hidden; }
+.bib-trilho { position: absolute; left: 0; top: 0; width: 1920px; will-change: transform; transition: transform 180ms ease; }
+.biblioteca.rapido .bib-trilho { transition: none; }
+.bib-poster { position: absolute; width: 200px; height: 300px; border-radius: 12px; background: var(--hs-tema-cor-superficie); }
+.bib-poster img { display: block; width: 200px; height: 300px; object-fit: cover; border-radius: 12px; }
+.bib-poster > span { position: absolute; left: 16px; right: 16px; top: 50%; transform: translateY(-50%); font-size: 24px; line-height: 32px; color: #aaa4b6; text-align: center; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
+.bib-vazio { position: absolute; left: 96px; top: 360px; font-size: 28px; color: #b9b3c3; }
+.biblioteca .topo-titulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bib-veu { position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: rgba(0,0,0,.6); z-index: 7; }
+.biblioteca .bib-ordem { width: 560px; display: block; }
+.bib-ordem .painel-titulo { font-size: 42px; line-height: 52px; margin-bottom: 40px; }
+.bib-ordem .painel-op { width: 100%; height: 104px; }
+.bib-ordem .painel-op:last-child { margin-top: 24px; border-top: var(--hs-filete); }
+@media (prefers-reduced-motion: reduce) { .bib-trilho { transition: none; } }

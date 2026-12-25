@@ -6,6 +6,7 @@ import './estilo/app.css';
 import './estilo/servidores.css';
 import './estilo/inicio.css';
 import './estilo/abertura.css';
+import './estilo/biblioteca.css';
 import './estilo/visual.css';
 import './estilo/titulo.css';
 import './estilo/tema-oled.css';

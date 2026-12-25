@@ -31,7 +31,7 @@ python3 scripts/empacotar-tizen.py              # Samsung: heisuca-tv-<versão>.
 HS_ARES=/caminho/node_modules/.bin python3 scripts/empacotar-webos.py saida-lg   # LG: .ipk em saida-lg/
 ```
 
-A versão sai de `HS_VERSAO_TV` (exemplo: `HS_VERSAO_TV=0.10.4`). O pacote da Samsung tem o mesmo id do pacote
+A versão sai de `HS_VERSAO_TV` (exemplo: `HS_VERSAO_TV=0.10.5`). O pacote da Samsung tem o mesmo id do pacote
 publicado (`HeisucaApp.Heisuca`): ele instala por cima.
 
 ## Pastas
@@ -43,12 +43,14 @@ publicado (`HeisucaApp.Heisuca`): ele instala por cima.
   código do site não é público; esta pasta é atualizada junto com cada versão da TV.
 - `servico/preview.js`: serviço em segundo plano da Samsung que mostra os cartões do Heisuca no Smart Hub.
 - `testes/`: testes com `node --test`.
-- `licencas/`: licenças das bibliotecas e das fontes.
+- `public/licencas/`: licenças do Heisuca, das bibliotecas e das fontes. Vão dentro do pacote, em `licencas/`.
 
 ## Diagnóstico
 
-A versão 0.10.4 manda um diagnóstico técnico para `heisuca.docaio.com.br/__tvprova`, para achar defeitos de
-aparelhos que não temos aqui. O código fica em `src/medidas.ts`. O que vai:
+Desde a 0.10.5, nada sai da TV sem a pessoa pedir. Em Ajustes › Enviar diagnóstico, a chave vem desligada. Ligada,
+ela manda um diagnóstico técnico para `heisuca.docaio.com.br/__tvprova`, para achar defeitos de aparelhos que não
+temos aqui. As ferramentas de teste (escondidas no Sobre) também ligam o envio enquanto estão ligadas. O código fica
+em `src/medidas.ts`. O que vai:
 
 - ao abrir: versão do app, canal, modelo da TV (pelo user agent do navegador) e tamanho da tela;
 - erros do app;
@@ -61,18 +63,20 @@ aparelhos que não temos aqui. O código fica em `src/medidas.ts`. O que vai:
   mídia do controle;
 - as medidas de velocidade do teste completo, quando as ferramentas de teste estão ligadas.
 
-O que não vai: títulos do que você assiste, o texto das legendas, senhas e tokens (os tokens são trocados por `***`
-antes do envio). O servidor guarda o endereço IP de quem envia, como em qualquer acesso a um site. Na 0.10.4, uma
-mensagem de erro pode levar o endereço do seu servidor Jellyfin ou Plex.
+O que não vai: títulos do que você assiste, o texto das legendas, senhas, tokens e o endereço do seu servidor
+Jellyfin ou Plex. Antes do envio, os tokens viram `***` e o endereço do servidor vira `<servidor>`. O servidor do
+Heisuca guarda o endereço IP de quem envia, como em qualquer acesso a um site.
 
-Na próxima versão, o diagnóstico ganha uma chave em Ajustes para ligar ou desligar, e o endereço do servidor deixa
-de aparecer nas mensagens de erro.
+Até a 0.10.4, o envio era automático, sem chave, e uma mensagem de erro podia levar o endereço do servidor.
 
 ## Licenças
 
-O Heisuca é [GPL-3.0](../LICENSE). Bibliotecas e fontes, com o texto de cada licença em `licencas/`:
+O Heisuca é [GPL-3.0](../LICENSE). Bibliotecas e fontes, com o texto de cada licença em `public/licencas/` (no
+pacote, em `licencas/`):
 
-- Preact (MIT), Phosphor Icons (MIT, em `public/licencas/`).
-- JASSUB (MIT), para legendas ASS. Leva por dentro libass, FriBidi, FreeType e HarfBuzz, e a fonte Liberation Sans
-  (OFL-1.1). O código delas fica em [github.com/ThaUnknown/jassub](https://github.com/ThaUnknown/jassub).
-- Fontes Pretendard, Sora e Shippori Mincho B1 (OFL-1.1), em recortes menores para caber no pacote.
+- Preact (MIT) e Phosphor Icons (MIT).
+- JASSUB (MIT), para legendas ASS, sem modificação. Leva por dentro libass, FriBidi (LGPL-2.1), FreeType, HarfBuzz e
+  a fonte Liberation Sans (OFL-1.1). O código delas fica em [github.com/ThaUnknown/jassub](https://github.com/ThaUnknown/jassub).
+- Fontes Sora e Shippori Mincho B1 (OFL-1.1), em recortes menores para caber no pacote.
+- Fonte HS Texto: recorte latino da Pretendard (OFL-1.1). A licença da Pretendard reserva o nome para versões
+  modificadas, por isso o recorte tem outro nome.

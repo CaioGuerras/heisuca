@@ -3,6 +3,7 @@ import type { Canal } from './nucleo/canais.ts';
 import { PilhaTelas } from './nucleo/rotas.ts';
 
 export type Rota =
+  | { tela: 'biblioteca'; chave: string }
   | { tela: 'titulo'; chave: string; nome: string; tipo: string }
   | { tela: 'player'; chave?: string; inicio?: number; aoVivo?: { canal: Canal; lista: Canal[] } } // inicio em ticks (Continuar)
   | { tela: 'canais' | 'busca' | 'perfis' | 'servidores' | 'ajustes' | 'medidas'; chave?: undefined };

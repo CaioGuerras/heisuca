@@ -23,9 +23,9 @@ const FILME: FluxoMin[] = [
 ];
 
 test('preferências: padrão, valor estranho e erro de leitura', () => {
-  assert.deepEqual(lerPreferencias(() => null), { fps: false, tema: 'glicinia', audio: 'servidor', legenda: 'servidor' });
+  assert.deepEqual(lerPreferencias(() => null), { envio: 'nao', fps: false, tema: 'glicinia', audio: 'servidor', legenda: 'servidor' });
   const g: Record<string, string> = { 'heisuca.tema': 'sumi', 'heisuca.tv.audio': 'jpn', 'heisuca.tv.legenda': 'xyz' };
-  assert.deepEqual(lerPreferencias(k => g[k] ?? null), { fps: false, tema: 'oled', audio: 'jpn', legenda: 'servidor' });
+  assert.deepEqual(lerPreferencias(k => g[k] ?? null), { envio: 'nao', fps: false, tema: 'oled', audio: 'jpn', legenda: 'servidor' });
   assert.equal(lerPreferencias(k => (k === 'heisuca.tema' ? 'hisui' : null)).tema, 'glicinia');
   assert.equal(lerPreferencias(k => (k === 'heisuca.tema' ? 'shikkoku' : null)).tema, 'glicinia');
   assert.equal(lerPreferencias(() => { throw new Error('sem storage'); }).audio, 'servidor');

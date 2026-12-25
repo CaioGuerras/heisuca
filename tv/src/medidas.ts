@@ -1,6 +1,7 @@
 /* Medidas da prova (etapa 0): quadros por segundo pelo rAF, quadros longos (> 20 ms), tempo da tecla até o quadro
-   (duplo rAF), memória e erros. Tudo vai também para https://heisuca.docaio.com.br/__tvprova?m=… por new Image(),
-   sem token (mascarar), e aparece no access.log do nginx da VPS. */
+   (duplo rAF), memória e erros. O envio por new Image() só acontece com a chave de diagnóstico
+   ou as ferramentas de teste ligadas, sem tokens nem endereço do servidor. As medidas locais continuam funcionando. */
+import { envioInicial } from './nucleo/diagnostico.ts';
 
 export interface Resumo {
   nome: string; segundos: number; quadros: number; fpsMedio: number; fpsMin: number; fpsP5: number;
@@ -11,6 +12,35 @@ export interface Memoria { heapMB?: number; livreMB?: number; totalMB?: number }
 
 const ENDPOINT = 'https://heisuca.docaio.com.br/__tvprova';
 const LONGO_MS = 20;
+const permissao = envioInicial(k => localStorage.getItem(k), __HS_TV_CANAL__);
+export function permitirEnvio(de: 'ajuste' | 'ferramentas', sim: boolean) { permissao[de] = sim; }
+export function envioPermitido(): boolean { return permissao.ajuste || permissao.ferramentas; }
+
+const hostsConhecidos = new Set<string>();
+/** Conserva também hosts anteriores nesta abertura, para proteger erros que ficaram guardados. */
+export function servidoresConhecidos(hosts: string[]) {
+  for (const host of hosts) if (host && host.toLowerCase() !== 'heisuca.docaio.com.br') hostsConhecidos.add(host.toLowerCase());
+}
+
+/** Lê somente endereços dos quatro cadastros usados pela TV, na carga e antes de cada envio.
+    Assim também cobre mudanças feitas pela camada compartilhada do site, sem depender da ordem dos imports. */
+function atualizarServidoresConhecidos() {
+  for (const chave of ['heisuca.tv.perfis', 'heisuca.servidores', 'heisuca.sessoes', 'heisuca.sessao']) {
+    try {
+      const dado: unknown = JSON.parse(localStorage.getItem(chave) || 'null');
+      const entradas = Array.isArray(dado) ? dado : dado && typeof dado === 'object'
+        ? [dado, ...Object.values(dado)] : [];
+      for (const entrada of entradas) {
+        if (!entrada || typeof entrada !== 'object') continue;
+        const e = entrada as { servidor?: unknown; url?: unknown };
+        const endereco = e.servidor || e.url;
+        if (typeof endereco !== 'string') continue;
+        try { servidoresConhecidos([new URL(endereco.includes('://') ? endereco : 'http://' + endereco).hostname]); } catch { /* endereço inválido */ }
+      }
+    } catch { /* armazenamento indisponível ou cadastro inválido */ }
+  }
+}
+atualizarServidoresConhecidos();
 
 export const estado = {
   fps: 0, // do último segundo
@@ -115,11 +145,31 @@ export function anotar(chave: string, valor: unknown) {
   avisar();
 }
 
-/** Tira token do texto: api_key=…, Token="…", X-Emby-Token e qualquer hex de 32. */
+/** Tira credenciais e endereços; preserva caminhos, versões de navegador e linhas da pilha. */
 export function mascarar(t: string): string {
-  return t.replace(/(api_key=|access_token=)[^&\s"]+/gi, '$1***')
+  const semSegredos = t.replace(/(api_key=|access_token=)[^&\s"]+/gi, '$1***')
     .replace(/Token="[^"]*"/g, 'Token="***"')
     .replace(/\b[0-9a-f]{32}\b/gi, (h) => (h === EPISODIO_ID ? h : '***'));
+  // Caminhos internos do pacote não são endereços de servidor.
+  return semSegredos.split(/((?:file|app):\/\/[^\s"'<>]*)/gi).map((parte, i) => {
+    if (i % 2) return parte;
+    let texto = parte.replace(/\b(?:https?|wss?):\/\/[^/\s?\#"'<>]+/gi, (origem) => {
+      try { if (new URL(origem).hostname.toLowerCase() === 'heisuca.docaio.com.br') return origem; } catch { /* mascara mesmo malformado */ }
+      return '<servidor>';
+    });
+    texto = texto.replace(/(^|[^\w./-])((?:\d{1,3}\.){3}\d{1,3})(?::\d+)?(?![\w.])/g,
+      (todo, antes: string, ip: string) => ip.split('.').every(n => Number(n) <= 255) ? antes + '<ip>' : todo);
+    // Só nome com ponto (ou localhost) seguido de porta: "erro:3" e "2026-12-25T07:00" não são servidor.
+    texto = texto.replace(/\b((?:[a-z0-9-]+\.)+[a-z][a-z0-9-]*|localhost):(\d{1,5})\b/gi, (todo, host: string) => {
+      if (host.toLowerCase() === 'heisuca.docaio.com.br' || /\.(?:js|mjs|cjs|ts|tsx|css|html|json|wasm)$/i.test(host)) return todo;
+      return '<servidor>';
+    });
+    // Servidor salvo, só como nome inteiro: "nas" não apaga o meio de "Dinastia".
+    for (const host of hostsConhecidos) {
+      texto = texto.replace(new RegExp('(^|[^a-z0-9-])' + host.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '(?![a-z0-9-])', 'gi'), '$1<servidor>');
+    }
+    return texto;
+  }).join('');
 }
 const EPISODIO_ID = '117cace792b243c7a427f9a0e39f695c';
 
@@ -145,10 +195,12 @@ export function descreverErro(e: unknown): string {
 }
 
 export function enviar(m: string, dados: unknown) {
+  if (!envioPermitido()) return;
+  atualizarServidoresConhecidos();
   try {
     const d = mascarar(typeof dados === 'string' ? dados : JSON.stringify(dados)).slice(0, 1500);
     const img = new Image();
-    img.src = `${ENDPOINT}?m=${encodeURIComponent(m)}&v=${encodeURIComponent(__HS_TV_VERSAO__)}&d=${encodeURIComponent(d)}&t=${Date.now()}`;
+    img.src = `${ENDPOINT}?m=${encodeURIComponent(mascarar(m))}&v=${encodeURIComponent(__HS_TV_VERSAO__)}&d=${encodeURIComponent(d)}&t=${Date.now()}`;
   } catch { /* telemetria nunca derruba o app */ }
 }
 

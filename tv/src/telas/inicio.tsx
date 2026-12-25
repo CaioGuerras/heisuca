@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { Fileira, FormatoCapa, Item, Sessao } from '../jf.ts';
 import { alvoAssistir, favoritar, pode, fundo, logo, quadro } from '../jf.ts';
-import { acionarMenu, criarFoco, mover, voltarAoComeco } from '../nucleo/foco.ts';
+import { acionarMenu, alvoDoCartao, criarFoco, mover, voltarAoComeco } from '../nucleo/foco.ts';
 import { deslocTrilho, janela, janelaX } from '../nucleo/rolagem.ts';
 import { contextoContinuar, legendaCartao, metaDestaque, nomeDestaque, progresso } from '../nucleo/destaque.ts';
 import type { Tecla } from '../nucleo/teclas.ts';
@@ -19,14 +19,17 @@ import { Fundo } from '../comp/fundo.tsx';
 import { GEOMETRIA } from '../nucleo/visual.ts';
 import { medirLogo, alinharLogo } from '../comp/marca-obra.tsx';
 import type { Prova } from '../diagnostico.ts';
+import { TUDO } from '@site/telas/explorar.ts';
+import { legendaBiblioteca, titulos } from '../nucleo/biblioteca.ts';
 import type { Rota } from '../rotas.ts';
 
 // Vermelha: Busca; verde: Perfis; amarela: Teste completo (só com as ferramentas de teste ligadas); azul: Medidas.
-type ItemMenu = 'canais' | 'inicio' | 'busca' | 'perfis' | 'servidores' | 'ajustes' | 'player' | 'autoteste' | 'medidas' | 'roteiro';
+type ItemMenu = 'bibliotecas' | 'canais' | 'inicio' | 'busca' | 'perfis' | 'servidores' | 'ajustes' | 'player' | 'autoteste' | 'medidas' | 'roteiro';
 const MENU: { id: ItemMenu; rotulo: string; icone: string }[] = [
   { id: 'perfis', rotulo: 'Perfil', icone: 'perfis' },
   { id: 'busca', rotulo: 'Busca', icone: 'busca' },
   { id: 'inicio', rotulo: 'Início', icone: 'casa' },
+  { id: 'bibliotecas', rotulo: 'Bibliotecas', icone: 'grade' },
   { id: 'canais', rotulo: 'Canais', icone: 'tv' },
   { id: 'servidores', rotulo: 'Servidores', icone: 'servidores' },
   { id: 'ajustes', rotulo: 'Ajustes', icone: 'ajustes' },
@@ -50,7 +53,7 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
   const arte = useRef<((url: string) => void) | null>(null);
   const menuDisponivel = MENU.filter(m => m.id !== 'canais' || pode(sessao, 'tvaovivo'));
   const n = fileiras.length;
-  const tamanhos = fileiras.map(f => f.itens.length);
+  const tamanhos = fileiras.map(f => f.itens.length + (f.bibliotecaId ? 1 : 0));
   // remontado (sessão de volta, fileiras recarregadas com o mesmo formato): retoma o foco de antes
   const foco = useFocoLembrado('inicio', () => criarFoco(n, BOTOES),
     v => v.memoria.length === n && v.fileira < n && typeof v.botao === 'number');
@@ -66,6 +69,8 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
   const infoMeta = useRef<HTMLSpanElement>(null);
   const infoSinopse = useRef<HTMLParagraphElement>(null);
   const rotuloAssistir = useRef<HTMLSpanElement>(null);
+  const noVerTudo = useRef(false);
+  const dica = useRef<HTMLSpanElement>(null);
   const anterior = useRef<Element | null>(null);
   const filaAtiva = useRef(-1);
   const [jan, setJan] = useState<[number, number]>(() => janela(Math.max(0, foco.current.fileira) * ALT, ALT, n, VIS_ALT));
@@ -172,10 +177,22 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
       const antes = colJan.current[e.fileira];
       if (antes && (antes[0] !== cj[0] || antes[1] !== cj[1])) redesenhar(v => v + 1);
     }
-    const it = e.zona === 'grade' ? fileiras[e.fileira]?.itens[e.coluna] : null;
+    const fil = e.zona === 'grade' ? fileiras[e.fileira] : undefined;
+    const verTudo = !!fil?.bibliotecaId && e.coluna === fil.itens.length;
+    r.classList.toggle('no-ver-tudo', verTudo);
+    if (noVerTudo.current && !verTudo) preencher(atual.current);
+    noVerTudo.current = verTudo;
+    if (dica.current) dica.current.textContent = verTudo ? 'Ver tudo' : 'Mais informações';
+    if (verTudo && fil) {
+      if (infoLogo.current) { infoLogo.current.removeAttribute('src'); infoLogo.current.style.display = 'none'; }
+      if (infoNome.current) { infoNome.current.style.display = ''; infoNome.current.style.fontSize = '52px'; infoNome.current.textContent = fil.titulo; }
+      if (infoMeta.current) infoMeta.current.textContent = fil.total === undefined ? '' : titulos(fil.total);
+      if (infoSinopse.current) infoSinopse.current.textContent = 'A biblioteca inteira em pôsteres, com ordem e filtro.';
+    }
+    const it = fil?.itens[e.coluna];
     if (it) agendarDestaque(it);
     if (titulo.current) {
-      titulo.current.textContent = it ? nomeCompleto(it)
+      titulo.current.textContent = verTudo ? `Ver tudo · ${fil!.titulo}` : it ? nomeCompleto(it)
         : e.zona === 'menu' ? menuDisponivel[e.menu].rotulo : atual.current ? nomeCompleto(atual.current) : '';
     }
     const j = janela(k * ALT, ALT, n, VIS_ALT);
@@ -310,6 +327,7 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
     foco.current = acionarMenu(foco.current);
     aplicar(false);
     if (id === 'inicio') return;
+    if (id === 'bibliotecas') { aoAbrir({ tela: 'biblioteca', chave: TUDO }); return; }
     if (id === 'autoteste') { autoteste(); return; }
     if (id === 'roteiro') { void iniciarRoteiro(); return; }
     aoAbrir({ tela: id });
@@ -381,8 +399,10 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
           if (it) { if (e.botao === 0) assistir(it); else if (e.botao === 1 && pode(sessao, 'favoritos')) void minhaLista(it); else abrirTitulo(it); }
           return;
         }
-        const it = fileiras[e.fileira]?.itens[e.coluna];
-        if (it) abrirTitulo(it);
+        const fil = fileiras[e.fileira];
+        const alvo = fil && alvoDoCartao(fil, e.coluna);
+        if (alvo?.tipo === 'ver-tudo') aoAbrir({ tela: 'biblioteca', chave: alvo.chave });
+        else if (alvo?.tipo === 'item') abrirTitulo(alvo.item);
         return;
       }
       if (t === 'voltar') {
@@ -434,6 +454,10 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
               </div>
             );
           })}
+          {fil.bibliotecaId && <div class="cartao cartao-ver-tudo" data-k={`${f}-${fil.itens.length}`} aria-label={`Ver tudo: ${legendaBiblioteca(fil)}`}>
+            <div class="img"><Icone nome="grade" /><span>Ver tudo</span></div>
+            <div class="leg">{legendaBiblioteca(fil)}</div>
+          </div>}
         </div>
       </section>,
     );
@@ -446,6 +470,7 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
         <div class="info" ref={info}>
           <img class="info-logo" ref={infoLogo} alt="" crossOrigin="anonymous" style={{ display: 'none' }} onLoad={e => {
             const img = e.currentTarget;
+            if (noVerTudo.current) { img.style.display = 'none'; return; }
             const legivel = medirLogo(img);
             alinharLogo(img, 500, 140, 162);
             img.style.display = legivel ? '' : 'none';
@@ -467,7 +492,7 @@ export function Inicio({ sessao, fileiras, oculto, semImagens, aoAbrir }: Props)
             <div class="bt redondo"><Icone nome="info" /><span class="rotulo-foco">Detalhes</span></div>
           </div>
           <div class="dica" aria-hidden="true">
-            <span><kbd>OK</kbd>Mais informações</span>
+            <span><kbd>OK</kbd><span ref={dica}>Mais informações</span></span>
             <span><kbd><Icone nome="tocar" /><Icone nome="pausar" /></kbd>Assistir</span>
           </div>
         </div>

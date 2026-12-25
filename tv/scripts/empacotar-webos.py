@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacote .ipk do Heisuca para TV LG (webOS 22 ou mais novo, TVs de 2022 em diante), com o mesmo código da Samsung.
 
-Uso:  HS_ARES=/pasta/node_modules/.bin python3 scripts/empacotar-webos.py PASTA     (versão: HS_VERSAO_TV, padrão 0.10.4)
+Uso:  HS_ARES=/pasta/node_modules/.bin python3 scripts/empacotar-webos.py PASTA     (versão: HS_VERSAO_TV, padrão 0.10.5)
 
 Precisa do ares-package (@webos-tools/cli, Apache-2.0) em HS_ARES e do ffmpeg para os ícones.
 Sai PASTA/heisuca-tv-lg-<versão>.ipk; a pasta PASTA/app guarda o que foi empacotado.
@@ -12,7 +12,7 @@ from pathlib import Path
 
 TV = Path(__file__).resolve().parent.parent
 ICONE = TV / "comum" / "icon-512.png"
-VERSAO = os.environ.get("HS_VERSAO_TV", "0.10.4")
+VERSAO = os.environ.get("HS_VERSAO_TV", "0.10.5")
 ID = "br.com.docaio.heisuca.tv"
 
 

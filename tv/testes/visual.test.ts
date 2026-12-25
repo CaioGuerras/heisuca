@@ -51,7 +51,7 @@ test('logo escura vira texto; pixels transparentes não rebaixam logo clara', ()
 test('chaves antigas são ignoradas sem apagar armazenamento; fps desligado por padrão', () => {
   const chamadas: string[]=[];
   const p = lerPreferencias(k => {chamadas.push(k); return k === 'heisuca.tema' ? 'sumi' : 'c';});
-  assert.deepEqual(p,{fps:false,tema:'oled',audio:'servidor',legenda:'servidor'});
+  assert.deepEqual(p,{envio:'nao',fps:false,tema:'oled',audio:'servidor',legenda:'servidor'});
   assert.ok(chamadas.every(k => !/\.(base|efeitos|ficha)$/.test(k)));
   assert.doesNotMatch(ler('src/preferencias.ts'),/removeItem|clear\(/);
 });
@@ -83,7 +83,7 @@ test('menu tem só os destinos novos; Diagnóstico e atalho amarelo só com as f
   const inicio = ler('src/telas/inicio.tsx');
   const menu = inicio.slice(inicio.indexOf('const MENU:'),inicio.indexOf('// medidas na base 1920'));
   const ids = runInNewContext(ts.default.transpileModule(menu+'; MENU.map(x => x.id)',{compilerOptions:{target:ts.default.ScriptTarget.ES2020}}).outputText);
-  assert.deepEqual(Array.from(ids),['perfis','busca','inicio','canais','servidores','ajustes']);
+  assert.deepEqual(Array.from(ids),['perfis','busca','inicio','bibliotecas','canais','servidores','ajustes']);
   const lista=ler('src/telas/ajustes.tsx').match(/const DIAGNOSTICO: Linha\[\] = (.*);/)![1];
   const { BASICAS, EXTRAS } = await import('../src/nucleo/ferramentas.ts');
   for (const ligadas of [true, false]) {

@@ -38,3 +38,21 @@ test('rotas: teto tira a mais funda; limpar volta ao Início', () => {
   p.limpar();
   assert.equal(p.tamanho, 0);
 });
+
+test('biblioteca única: corta títulos e troca a chave; teto conserva a biblioteca no fundo', () => {
+  const p = new PilhaTelas<R>();
+  p.abrir({tela: 'biblioteca', chave: 'a'});
+  for (let i = 0; i < 6; i++) p.abrir({tela: 'titulo', chave: String(i)});
+  assert.equal(p.tamanho, 6);
+  assert.equal(p.lista[0].tela, 'biblioteca'); assert.equal(p.lista[0].chave, 'a');
+  assert.equal(p.lista[1].chave, '1');
+  p.abrir({tela: 'biblioteca', chave: 'b'});
+  assert.equal(telas(p), 'biblioteca:b');
+});
+test('teto sem empilhável tira a tela mais funda', () => {
+  const p = new PilhaTelas<R>(['titulo'], 2);
+  for (const tela of ['busca', 'biblioteca', 'ajustes']) p.abrir({tela});
+  assert.equal(telas(p), 'biblioteca ajustes');
+  p.abrir({tela: 'titulo', chave: 'x'});
+  assert.equal(telas(p), 'ajustes titulo:x');
+});

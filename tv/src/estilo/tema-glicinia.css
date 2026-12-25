@@ -1,18 +1,19 @@
 /* Base v2 (decisão do Caio, 14/12): B Hikari + abertura da C (fusuma), glicínia como única cor de destaque.
    Fonte: tokens da Base v2 (vence o protótipo). Feito à mão para a TV:
    tokens-base.css e os temas gerados não se editam; este arquivo vem depois deles e só sobrescreve.
-   Fontes locais (o pacote não depende de CDN): Pretendard só com o latino (27 KB, eixo de peso inteiro), Sora só
+   Fontes locais (o pacote não depende de CDN): HS Texto = recorte latino da Pretendard (27 KB, eixo de peso inteiro;
+   nome trocado na 0.10.5, a OFL dela reserva o nome Pretendard para versões modificadas), Sora só
    ASCII para a marca, Shippori Mincho B1 800 só com 炳素華 (2 KB). */
-@font-face { font-family: 'Pretendard Variable'; font-weight: 45 930; font-display: swap;
+@font-face { font-family: 'HS Texto'; font-weight: 45 930; font-display: swap;
   src: url(./fontes/pretendard-latin.woff2) format('woff2-variations'), url(./fontes/pretendard-latin.woff2) format('woff2'); }
 @font-face { font-family: 'Sora HS'; font-weight: 100 800; font-display: swap;
   src: url(./fontes/sora-marca.woff2) format('woff2-variations'), url(./fontes/sora-marca.woff2) format('woff2'); }
 @font-face { font-family: 'Shippori HS'; font-weight: 800; font-display: block; src: url(./fontes/shippori-heisuca.woff2) format('woff2'); }
 
 :root {
-  --hs-fonte-texto: 'Pretendard Variable', system-ui, sans-serif;
-  --hs-fonte-titulo: 'Pretendard Variable', system-ui, sans-serif;
-  --hs-fonte-logotipo: 'Sora HS', 'Pretendard Variable', sans-serif;
+  --hs-fonte-texto: 'HS Texto', system-ui, sans-serif;
+  --hs-fonte-titulo: 'HS Texto', system-ui, sans-serif;
+  --hs-fonte-logotipo: 'Sora HS', 'HS Texto', sans-serif;
   --hs-v2-fonte-kanji: 'Shippori HS', serif;
   /* escala da TV: 23 · 29 · 36 · 45 · 56 · 70 */
   --hs-v2-t1: 23px; --hs-v2-t2: 29px; --hs-v2-t3: 36px; --hs-v2-t4: 45px; --hs-v2-t5: 56px; --hs-v2-t6: 70px;
@@ -82,7 +83,7 @@
   --hs-tema-cor-sucesso: #8fd4a8;
   --hs-tema-cor-erro: #f0948c;
   --hs-tema-cor-aviso: #e8c872;
-  --hs-tema-fonte-titulo: 'Pretendard Variable', system-ui, sans-serif;
+  --hs-tema-fonte-titulo: 'HS Texto', system-ui, sans-serif;
 }
 
 /* as teclas coloridas têm a cor da Base v2 (a cor física do controle continua a referência) */

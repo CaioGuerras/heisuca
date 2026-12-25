@@ -6,11 +6,11 @@ import { despachar, digitando, interceptado } from './teclado.ts';
 import type { Tecla } from './nucleo/teclas.ts';
 import { rumos } from './nucleo/rumo.ts';
 
-const ITENS = '.cartao, .bt, .botao, .menu-item, .temp, .ep, .titulo-pessoa, .titulo-similar, .painel-op, .ajustes-linha, '
+const ITENS = '.bib-poster, .bib-pilula, .cartao, .bt, .botao, .menu-item, .temp, .ep, .titulo-pessoa, .titulo-similar, .painel-op, .ajustes-linha, '
   + '.tecla, .perfil, .servidor-linha, .canal-programa, .canais-categorias span, .campo, .osd-botao';
 // nestes o contorno vai só na arte (a caixa inclui o espaço do nome)
 const ARTE: Record<string, string> = {
-  '.cartao': '.img', '.ep': '.ep-img', '.perfil': '.perfil-foto', '.titulo-pessoa': '.pessoa-foto', '.titulo-similar': '.similar-img',
+  '.bib-poster': 'img', '.cartao': '.img', '.ep': '.ep-img', '.perfil': '.perfil-foto', '.titulo-pessoa': '.pessoa-foto', '.titulo-similar': '.similar-img',
 };
 const PASSOS = 40;
 const RODA_MS = 130;

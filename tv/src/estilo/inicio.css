@@ -58,3 +58,9 @@
 @media (prefers-reduced-motion: reduce) {
   .inicio .botoes, .inicio .dica, .inicio .filas, .inicio .fila, .inicio .trilho, .inicio::after, .inicio .menu { transition: none; }
 }
+
+.inicio .cartao-ver-tudo .img { width: 384px; height: 216px; border-radius: 12px; background: rgba(255,255,255,.08); border: 1px solid rgba(245,242,249,.08); display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f5f2f9; }
+.inicio .cartao-ver-tudo .img .icone { width: 48px; height: 48px; }
+.inicio .cartao-ver-tudo .img span { margin-top: 16px; font-size: 28px; font-weight: 600; line-height: 36px; }
+.inicio.no-ver-tudo .heroi .fundo-comum { opacity: .4; }
+.inicio.no-ver-tudo .dica > span + span { display: none; }

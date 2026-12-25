@@ -29,7 +29,12 @@ export class PilhaTelas<R extends RotaBase> {
       if (i >= 0) { this.itens = this.itens.slice(0, i).concat(r); return true; }
     }
     const nova = this.itens.concat(r);
-    this.itens = nova.length > this.teto ? nova.slice(nova.length - this.teto) : nova;
+    if (nova.length > this.teto) {
+      // a mais funda que pode sair, nunca a que acabou de abrir
+      const i = nova.findIndex((x, j) => j < nova.length - 1 && this.empilhaveis.includes(x.tela));
+      nova.splice(i < 0 ? 0 : i, 1);
+    }
+    this.itens = nova;
     return true;
   }
 

@@ -102,3 +102,10 @@ export function voltarAoComeco(e: EstadoFoco, tamanhos: readonly number[], botoe
 export function acionarMenu(e: EstadoFoco): EstadoFoco {
   return e.zona === 'menu' ? { ...e, zona: e.volta } : e;
 }
+
+/** O cartão final abre a biblioteca, sem fingir ser um título. */
+export function alvoDoCartao<T>(fileira: { itens: T[]; bibliotecaId?: string }, coluna: number) {
+  if (fileira.bibliotecaId && coluna === fileira.itens.length) return { tipo: 'ver-tudo' as const, chave: fileira.bibliotecaId };
+  const item = fileira.itens[coluna];
+  return item === undefined ? null : { tipo: 'item' as const, item };
+}

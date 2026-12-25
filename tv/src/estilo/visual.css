@@ -133,3 +133,10 @@ h2 { font-size: 26px; font-weight: 600; }
 .info-linha strong { min-width: 0; flex: 1; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .canal-programa.foco { background: #fff; color: #121016; }
+/* Biblioteca: foco imediato, como a grade da Busca. */
+.biblioteca .bib-pilula.foco { background: #fff; color: #121016; transform: scale(1.04); }
+.bib-poster::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border-radius: inherit; box-shadow: var(--hs-foco-anel); opacity: 0; pointer-events: none; }
+.bib-poster.foco { transform: scale(1.04); z-index: 1; }
+.bib-poster.foco::after { opacity: 1; }
+
+.inicio .cartao-ver-tudo.foco .img { background: rgba(255,255,255,.16); }

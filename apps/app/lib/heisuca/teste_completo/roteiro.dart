@@ -68,6 +68,9 @@ class Execucao {
   final _notas = <String>[];
   bool _vale = true;
 
+  /// Falso depois que o passo foi interrompido ou passou do limite.
+  bool get vale => _vale;
+
   void _conferirSeVale() {
     if (!_vale) throw const _Largado();
   }
@@ -98,6 +101,13 @@ class Execucao {
     }
   }
 
+  /// Espera um pedido ao app. Se o passo foi largado enquanto ele não vinha, o passo para aqui.
+  Future<T> aguardar<T>(Future<T> pedido) async {
+    final resposta = await pedido;
+    _conferirSeVale();
+    return resposta;
+  }
+
   /// Pausa que acaba logo quando o teste é interrompido.
   Future<void> dormir(Duration tempo) async {
     final passou = clock.stopwatch()..start();
@@ -111,11 +121,13 @@ class Execucao {
 
 /// Roda os passos do teste automático, um de cada vez, e guarda o resultado para a tela.
 ///
-/// Não conhece tela nem servidor. [encerrar] devolve o app como estava e roda sempre, também depois de interromper.
+/// Não conhece tela nem servidor. [preparar] roda antes do primeiro passo; [encerrar] devolve o app como estava e
+/// roda sempre, também depois de interromper.
 class Roteiro extends ChangeNotifier {
-  Roteiro({required this.passos, required this.encerrar});
+  Roteiro({required this.passos, required this.encerrar, this.preparar});
 
   final List<Passo> passos;
+  final void Function()? preparar;
   final Future<void> Function() encerrar;
 
   FaseDoRoteiro _fase = FaseDoRoteiro.parado;
@@ -137,6 +149,7 @@ class Roteiro extends ChangeNotifier {
   /// Pedido durante outro teste, ou antes de ele acabar de encerrar, não faz nada.
   Future<void> rodar() async {
     if (ocupado) return;
+    preparar?.call();
     final interrupcao = _interrupcao = Completer<void>();
     _resultados = _emBranco();
     _encerrouBem = true;

@@ -163,6 +163,71 @@ void main() {
     });
   });
 
+  // Girar o tablet ou o conteúdo chegar muda o tamanho da lista durante a montagem da tela. A rolagem
+  // avisa ali mesmo, no meio do layout, quando a barra ainda não pode pedir outro desenho.
+  group('a lista mudou de tamanho', () {
+    late StateSetter trocar;
+    late int itens;
+
+    Future<ScrollController> abrir(WidgetTester tester) async {
+      final controle = ScrollController();
+      addTearDown(controle.dispose);
+      itens = 40;
+      await tester.pumpWidget(
+        naTela(
+          SizedBox(
+            width: 400,
+            height: 600,
+            child: AreaDoVeu(
+              child: Stack(
+                children: [
+                  StatefulBuilder(
+                    builder: (_, set) {
+                      trocar = set;
+                      return ListView(
+                        key: const ValueKey('lista'),
+                        controller: controle,
+                        children: [for (var i = 0; i < itens; i++) SizedBox(height: 80, child: Text('$i'))],
+                      );
+                    },
+                  ),
+                  const VeuDoTopo(),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      return controle;
+    }
+
+    testWidgets('parada, e passou do fim: volta sem erro, e a barra fica inteira', (tester) async {
+      final controle = await abrir(tester);
+      expect(_opacidadeDaBarra(tester), 0);
+
+      // O layout corrige a posição sem aviso; aqui ela já chega corrigida, além do novo fim.
+      trocar(() => itens = 10);
+      controle.position.correctPixels(300);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(controle.offset, 200);
+      expect(_opacidadeDaBarra(tester), 1);
+    });
+
+    testWidgets('parada, e coube na tela: a barra some, mesmo sem aviso de rolagem', (tester) async {
+      final controle = await abrir(tester);
+      controle.jumpTo(300);
+      await tester.pump();
+      expect(_opacidadeDaBarra(tester), 1);
+
+      trocar(() => itens = 3);
+      await tester.pumpAndSettle();
+      expect(controle.offset, 0);
+      expect(_opacidadeDaBarra(tester), 0);
+    });
+  });
+
   testWidgets('sem AreaDoVeu fica só o degradê da barra de status', (tester) async {
     await tester.pumpWidget(naTela(const SizedBox(width: 400, height: 600, child: Stack(children: [VeuDoTopo()]))));
     expect(find.byKey(const ValueKey('veu-do-topo-barra')), findsNothing);

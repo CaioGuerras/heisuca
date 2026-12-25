@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../design/forma.dart';
 import '../design/tema.dart';
@@ -34,10 +35,12 @@ class _AreaDoVeuState extends State<AreaDoVeu> {
     super.didUpdateWidget(antiga);
     // O limite pode ter mudado com a lista parada (outro destaque, letra maior). Ele depende do que
     // está desenhado, então só dá para ler depois do layout.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _medir();
-    });
+    _medirDepoisDoLayout();
   }
+
+  void _medirDepoisDoLayout() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted) _medir();
+  });
 
   @override
   void dispose() {
@@ -55,19 +58,29 @@ class _AreaDoVeuState extends State<AreaDoVeu> {
     _forca.value = ((_rolado - comeco) / (fim - comeco)).clamp(0.0, 1.0);
   }
 
-  bool _rolou(ScrollNotification aviso) {
+  bool _rolou(int profundidade, ScrollMetrics lista) {
     // Só a lista principal: as fileiras horizontais e listas internas não contam.
-    if (aviso.depth == 0 && aviso.metrics.axis == Axis.vertical) {
-      _rolado = aviso.metrics.pixels;
-      _medir();
+    if (profundidade == 0 && lista.axis == Axis.vertical) {
+      _rolado = lista.pixels;
+      // Quando a lista muda de tamanho (a tela girou, o conteúdo chegou), a rolagem avisa no meio do
+      // layout, e ali não dá para pedir outro desenho. No dedo, a barra responde no mesmo quadro.
+      if (SchedulerBinding.instance.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+        _medirDepoisDoLayout();
+      } else {
+        _medir();
+      }
     }
     return false;
   }
 
   @override
   Widget build(BuildContext context) => NotificationListener<ScrollNotification>(
-    onNotification: _rolou,
-    child: _ForcaDoVeu(notifier: _forca, child: widget.child),
+    onNotification: (aviso) => _rolou(aviso.depth, aviso.metrics),
+    // Lista parada que encolhe volta ao topo sem aviso de rolagem: só o tamanho dela avisa.
+    child: NotificationListener<ScrollMetricsNotification>(
+      onNotification: (aviso) => _rolou(aviso.depth, aviso.metrics),
+      child: _ForcaDoVeu(notifier: _forca, child: widget.child),
+    ),
   );
 }
 

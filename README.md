@@ -90,7 +90,9 @@ Plex, seu ou de alguém que compartilhou com você.
 - **Três temas:** Shikkoku (escuro), Hisui (claro) e Sumi (preto, para tela OLED).
 - **Pedidos pelo Seerr**, quando o servidor tem: buscar o que falta e acompanhar em "Meus pedidos".
 - **Feito para o Brasil:** tudo em PT-BR, inclusive a busca de legendas em português (Jellyfin).
-- **Sem telemetria.** O app só conversa com o seu servidor.
+- **Sem telemetria**, com uma exceção na TV: a versão 0.10.4 manda um diagnóstico técnico ao Heisuca para achar
+  defeitos ([o que vai](tv/README.md#diagnóstico)). Na versão seguinte ele vem desligado e só sai se você ligar em
+  Ajustes. Fora isso, o app só conversa com o seu servidor.
 
 <p align="center">
   <img src="docs/telas/site_inicio_hisui.webp" alt="Início do site no tema Hisui (claro)" width="49%">

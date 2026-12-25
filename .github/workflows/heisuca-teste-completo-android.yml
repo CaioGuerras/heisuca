@@ -23,9 +23,14 @@ concurrency:
 
 jobs:
   teste-completo:
-    name: Teste completo com servidor de mentira
+    name: Teste completo (${{ matrix.perfil }})
     runs-on: ubuntu-latest
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        # Os aparelhos de PERFIS, em scripts/bancada/teste_completo.py.
+        perfil: [comum, letra-grande, celular-pequeno, tablet, aparelho-em-alemao]
     defaults:
       run:
         working-directory: apps/app
@@ -113,19 +118,12 @@ jobs:
             timeout 45 adb wait-for-device
             adb shell id
             test "$(adb shell id -u | tr -d '\r')" = 0
-            # 40312145102: pressão CPU 91%, main pronta esperando CPU por 169 s.
-            # Pixel 6 mantém ~411 x 914 dp: metade dos pixels por eixo e da densidade.
-            # Só o AVD muda; nenhuma redução de efeitos ou prazo no aplicativo.
-            adb shell wm size 540x1200
-            adb shell wm density 210
-            adb shell wm size
-            adb shell wm density
-            python3 scripts/bancada/teste_completo.py
+            python3 scripts/bancada/teste_completo.py ${{ matrix.perfil }}
       - name: Guardar relatório e fotos
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: heisuca-teste-completo
+          name: heisuca-teste-completo-${{ matrix.perfil }}
           path: apps/app/.bancada/teste-completo/
           if-no-files-found: error
           retention-days: 7

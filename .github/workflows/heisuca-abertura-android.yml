@@ -102,9 +102,9 @@ jobs:
       - name: Emulador e medida
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d
         with:
-          # Emulator fixo no 37.2.13 (build 16740729): com o 37.3.10 (imagem do runner de 24/11) as quatro suítes
-          # ficam sem tela (hierarquia vazia); o mesmo código de 17/11 (b61c7dda) passava no 37.2.13 e falha no 37.3.10.
-          emulator-build: 16740729
+          # Emulator fixo no 37.4.5 (build 17302827): nenhuma queda do qemu em 18 partidas do teste completo (24 e 25/12),
+          # contra cerca de 9 em 41 no 37.2.13 (build 16740729). O 37.3.10 não serve: a tela vem com hierarquia vazia.
+          emulator-build: 17302827
           api-level: 35
           # Retoma a imagem da K para comparar foco/Activity sem misturar com a troca para AOSP.
           target: google_apis

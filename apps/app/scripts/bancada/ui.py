@@ -211,8 +211,10 @@ def entrar_pela_interface(servidor, registrar=None):
 def fotografar_sem_conta(destino):
     """Guarda a foto da tela em [destino] só se o nome da conta não estiver nela. Devolve True se gravou.
 
-    Os artefatos do CI são públicos. A tela é lida antes e depois da foto; sem leitura, não há foto.
+    Os artefatos do CI são públicos. A tela é lida antes e depois da foto; sem leitura, não há foto, nem a anterior.
     """
+    destino.unlink(missing_ok=True)
+
     def limpa():
         nos = dump()
         return bool(nos) and bool(CONTA) and not any(CONTA.lower() in r.lower() for n in nos for r in (n['text'], n['desc']))

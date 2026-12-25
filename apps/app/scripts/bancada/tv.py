@@ -205,9 +205,12 @@ def cobrir_conta(png, nos, conta=CONTA):
     if not nos:
         png.unlink(missing_ok=True)
         return False
-    return pintar_caixas(png, [(a, b, c - a, d - b) for a, b, c, d in (
-        n['bounds'] for n in nos if conta and n.get('bounds')
-        and any(conta.lower() in (n.get(campo) or '').lower() for campo in ('text', 'desc')))])
+    com_nome = [n.get('bounds') or (0, 0, 0, 0) for n in nos
+                if conta and any(conta.lower() in (n.get(campo) or '').lower() for campo in ('text', 'desc'))]
+    if any(c <= a or d <= b for a, b, c, d in com_nome):  # o nome está na tela, mas não se sabe onde
+        png.unlink(missing_ok=True)
+        return False
+    return pintar_caixas(png, [(a, b, c - a, d - b) for a, b, c, d in com_nome])
 
 
 def capturar_player_pausado_tv(destino, tentativas=6):
@@ -1149,11 +1152,19 @@ def fazer_login_tv(base, conta=CONTA, senha='', registrar=None):
             time.sleep(0.5)
             nos = dump_tv()
 
-    # Senha com tamanho errado nunca é enviada: cada erro conta para o bloqueio da conta no servidor.
-    bolinhas = bolinhas_da_senha_tv(nos) if senha else None
-    if bolinhas is not None and bolinhas != len(senha):
-        rec('Falha no login: a SENHA na tela tem tamanho diferente da senha pedida; login não enviado')
-        return False
+    # Senha com tamanho errado, ou que não dá para contar, nunca é enviada: cada erro conta para o bloqueio da conta
+    # no servidor. O teclado da tela mostra um "*" por caractere; a leitura às vezes falha, por isso repete.
+    if senha:
+        for _ in range(4):
+            tamanho = bolinhas_da_senha_tv(nos)
+            if tamanho is not None:
+                break
+            time.sleep(1)
+            nos = dump_tv()
+        if tamanho != len(senha):
+            motivo = 'não dá para contar na tela' if tamanho is None else 'tem tamanho diferente da senha pedida'
+            rec(f'Falha no login: a SENHA {motivo}; login não enviado')
+            return False
 
     # K5b: Conta sem senha: antes de enviar, confira que a SENHA está vazia. Se tiver caractere, apague pelo próprio overlay (Limpar).
     if not senha and not senha_esta_vazia_tv(nos):

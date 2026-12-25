@@ -66,10 +66,12 @@ class Recuperar(unittest.TestCase):
 class FotoSemConta(unittest.TestCase):
     """Os artefatos do CI são públicos: nenhuma foto sai com o nome da conta na tela."""
 
-    def foto(self, antes, depois):
+    def foto(self, antes, depois, ja_havia=False):
         with tempfile.TemporaryDirectory() as pasta, patch('ui.CONTA', 'conta-ci'), \
              patch('ui.dump', side_effect=[antes, depois]), patch('ui.adb', return_value=Mock(stdout=b'png')):
             destino = Path(pasta) / 'foto.png'
+            if ja_havia:
+                destino.write_bytes(b'antiga')
             return ui.fotografar_sem_conta(destino), destino.exists()
 
     def test_foto_so_sai_sem_o_nome_na_tela(self):
@@ -80,6 +82,9 @@ class FotoSemConta(unittest.TestCase):
 
     def test_sem_leitura_da_tela_nao_ha_foto(self):
         self.assertEqual(self.foto([], []), (False, False))
+
+    def test_recusar_a_foto_tira_a_que_ja_estava_la(self):
+        self.assertEqual(self.foto([], [], ja_havia=True), (False, False))
 
 
 if __name__ == '__main__':

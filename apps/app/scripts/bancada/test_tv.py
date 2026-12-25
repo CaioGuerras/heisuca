@@ -851,7 +851,7 @@ class TestTvBancada(unittest.TestCase):
         mock_concluir.assert_called_once()
         self.assertNotIn('segredo-ci', ' '.join(passos))
 
-    def _entrar_com_senha(self, toque_abre_o_teclado, sobra=0):
+    def _entrar_com_senha(self, toque_abre_o_teclado, sobra=0, na_tela=lambda senha: '•' * len(senha)):
         """Faz o login numa TV de mentira. Devolve (resultado, senhas enviadas).
 
         No app, tocar no campo já abre o teclado da tela, com o foco na tecla "1"; o centro do controle aperta essa tecla.
@@ -859,7 +859,7 @@ class TestTvBancada(unittest.TestCase):
         tv_falsa = {'aberto': False, 'senha': 'segredo-ci' + 'x' * sobra, 'enviadas': []}
 
         def dump():
-            campo = {'text': '•' * len(tv_falsa['senha']), 'desc': '', 'hint': '', 'cls': 'android.widget.EditText',
+            campo = {'text': na_tela(tv_falsa['senha']), 'desc': '', 'hint': '', 'cls': 'android.widget.EditText',
                      'centro': (5, 5), 'bounds': (0, 0, 9, 9), 'focused': True}
             teclas = [{'text': t, 'desc': '', 'hint': '', 'cls': 'android.view.View'} for t in ('Space', 'Del', 'Shift')]
             return [campo] + (teclas if tv_falsa['aberto'] else [])
@@ -889,6 +889,17 @@ class TestTvBancada(unittest.TestCase):
     def test_senha_com_tamanho_errado_nao_e_enviada(self):
         # Cada envio errado conta para o bloqueio da conta no servidor.
         self.assertEqual(self._entrar_com_senha(True, sobra=1), (False, []))
+
+    def test_senha_que_nao_da_para_contar_nao_e_enviada(self):
+        # Sem a senha na leitura, ou só com oito bolinhas (iguais à dica do campo), o tamanho é desconhecido.
+        for na_tela in ('', '••••••••'):
+            with self.subTest(na_tela=na_tela):
+                self.assertEqual(self._entrar_com_senha(True, na_tela=lambda _senha: na_tela), (False, []))
+
+    def test_leitura_que_falha_uma_vez_nao_derruba_o_login(self):
+        leituras = iter(['', ''])
+        self.assertEqual(self._entrar_com_senha(True, na_tela=lambda senha: next(leituras, '*' * len(senha))),
+                         (True, ['segredo-ci']))
 
     @patch('tv.time.sleep')
     def test_senha_que_a_tecla_fisica_nao_preenche_nunca_e_digitada_por_tentativa(self, _sono):
@@ -1027,6 +1038,11 @@ class CobrirContaTest(unittest.TestCase):
 
     def test_sem_conseguir_pintar_a_foto_nao_fica(self):
         self.assertIsNone(self.cobrir(self.AJUSTES, OSError('sem ffmpeg'))[0])
+
+    def test_nome_sem_lugar_conhecido_na_tela_a_foto_nao_fica(self):
+        for lugar in (None, (0, 0, 0, 0)):
+            with self.subTest(lugar=lugar):
+                self.assertIsNone(self.cobrir([{'text': 'Conta-CI', 'desc': '', 'bounds': lugar}, *self.AJUSTES[1:]])[0])
 
     def test_tela_sem_o_nome_fica_como_esta(self):
         self.assertEqual(self.cobrir(self.AJUSTES[1:])[0], b'original')

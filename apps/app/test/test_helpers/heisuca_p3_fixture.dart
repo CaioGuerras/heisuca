@@ -100,8 +100,11 @@ class _Profiles extends ChangeNotifier implements ActiveProfileProvider {
 /// Dados locais determinísticos nas TELAS REAIS, sem conta/servidor reais.
 /// Não comprova rede, vídeo nativo, downloads nem revisão física.
 class HeisucaP3Fixture {
-  HeisucaP3Fixture({this.scenario = 'normal'});
+  HeisucaP3Fixture({this.scenario = 'normal', this.duasTemporadas = false});
   final String scenario;
+
+  /// A série tem uma temporada só, a menos que o teste precise trocar de temporada.
+  final bool duasTemporadas;
   final _pendingResponses = <Completer<http.Response>>[];
   bool _released = false;
 
@@ -202,7 +205,7 @@ class HeisucaP3Fixture {
           'Type': 'Series',
           'Overview': show.summary,
           'ProductionYear': 2026,
-          'ChildCount': 1,
+          'ChildCount': duasTemporadas ? 2 : 1,
           'ImageTags': <String, String>{},
         };
         final season = {
@@ -214,6 +217,7 @@ class HeisucaP3Fixture {
           'SeriesName': show.title,
           'ChildCount': 3,
         };
+        final segunda = {...season, 'Id': 'temporada2', 'Name': 'Temporada 2', 'IndexNumber': 2, 'ChildCount': 2};
         if (path.endsWith('/Views'))
           return jsonResponse({
             'Items': [
@@ -227,7 +231,24 @@ class HeisucaP3Fixture {
         if (path.endsWith('/Items/temporada')) return jsonResponse(season);
         if (parent == 'serie')
           return jsonResponse({
-            'Items': [season],
+            'Items': [season, if (duasTemporadas) segunda],
+          });
+        if (parent == 'temporada2')
+          return jsonResponse({
+            'Items': [
+              for (var n = 1; n <= 2; n++)
+                {
+                  'Id': 'episodio2$n',
+                  'Name': 'Um novo encontro $n',
+                  'Type': 'Episode',
+                  'IndexNumber': n,
+                  'ParentIndexNumber': 2,
+                  'SeriesId': 'serie',
+                  'SeriesName': show.title,
+                  'ParentId': 'temporada2',
+                  'RunTimeTicks': 18000000000,
+                },
+            ],
           });
         if (parent == 'temporada')
           return jsonResponse({

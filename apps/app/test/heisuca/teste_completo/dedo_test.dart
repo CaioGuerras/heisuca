@@ -47,6 +47,41 @@ void main() {
     expect(toques, 0);
   });
 
+  testWidgets('acha a fileira abaixo da dobra, mas sabe que o dedo ainda não chega nela', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: SizedBox(height: 3000)),
+            SliverToBoxAdapter(
+              child: SizedBox(key: ValueKey('alvo'), height: 100, child: Text('A')),
+            ),
+          ],
+        ),
+      ),
+    );
+    final dedo = Dedo();
+
+    expect(dedo.alcanca(dedo.achar(alvo).single), isFalse);
+  });
+
+  testWidgets('procura só dentro do que foi pedido', (tester) async {
+    await tester.pumpWidget(
+      app(
+        const Column(
+          children: [
+            Card(child: Text('A')),
+            Text('B'),
+          ],
+        ),
+      ),
+    );
+    final dedo = Dedo();
+    final cartao = dedo.achar((w) => w is Card).single;
+
+    expect([for (final e in dedo.achar((w) => w is Text, dentroDe: cartao)) (e.widget as Text).data], ['A']);
+  });
+
   testWidgets('não acha o que está fora de cena, como a aba escondida', (tester) async {
     await tester.pumpWidget(
       app(

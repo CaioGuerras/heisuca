@@ -1,0 +1,294 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+import 'package:provider/provider.dart';
+import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/cgflix/search/cgflix_search_extras.dart';
+import 'package:heisuca/features/casca/casca.dart';
+import 'package:heisuca/heisuca/kids/heisuca_kids.dart';
+import 'package:heisuca/heisuca/teste_completo/passos.dart';
+import 'package:heisuca/heisuca/teste_completo/piloto_do_celular.dart';
+import 'package:heisuca/heisuca/teste_completo/roteiro.dart';
+import 'package:heisuca/heisuca/teste_completo/sem_rastro.dart';
+import 'package:heisuca/navigation/profile_navigation_scope.dart';
+import 'package:heisuca/profiles/active_profile_binder.dart';
+import 'package:heisuca/profiles/plex_home_service.dart';
+import 'package:heisuca/providers/catalog_sources_provider.dart';
+import 'package:heisuca/providers/playback_state_provider.dart';
+import 'package:heisuca/screens/main_screen.dart';
+import 'package:heisuca/services/offline_watch_sync_service.dart';
+import 'package:heisuca/services/settings_service.dart' as settings;
+import 'package:heisuca/utils/platform_detector.dart';
+import '../../test_helpers/heisuca_p3_fixture.dart';
+import '../../test_helpers/prefs.dart';
+
+class _Binder implements ActiveProfileBinder {
+  @override
+  void start({bool allowInitialPinPrompt = true}) {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _PlexHome implements PlexHomeService {
+  @override
+  Future<void> start() async {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Sync extends ChangeNotifier implements OfflineWatchSyncService {
+  @override
+  void onServersConnected() {}
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+Future<void> _quadros(WidgetTester tester, int n) async {
+  for (var i = 0; i < n; i++) {
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+}
+
+/// O piloto do teste completo mexendo na casca de verdade, com o servidor de mentira da fixture.
+/// O player não entra aqui: ele depende do vídeo nativo e só se prova no emulador ou no aparelho.
+void main() {
+  late HeisucaP3Fixture fixture;
+  late PilotoDoCelular piloto;
+  late GlobalKey<NavigatorState> navegador;
+  final saidas = <String>[];
+
+  Future<void> encerrar(WidgetTester tester) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(seconds: 4));
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await fixture.dispose();
+    });
+  }
+
+  Future<void> montar(WidgetTester tester, {String cenario = 'normal', bool duasTemporadas = false}) async {
+    await tester.runAsync(() async {
+      resetSharedPreferencesForTest();
+      TvDetectionService.debugSetTvOverride(false);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      PackageInfo.setMockInitialValues(
+        appName: 'Heisuca',
+        packageName: 'app.heisuca.player.teste.home',
+        version: '2.0.57',
+        buildNumber: '3042',
+        buildSignature: '',
+      );
+      saidas.clear();
+      final canais = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      canais.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+        saidas.add(call.method);
+        return null;
+      });
+      canais.setMockMethodCallHandler(const MethodChannel('window_manager'), (call) async => null);
+      HeisucaKids.instance.debugReset();
+      fixture = HeisucaP3Fixture(scenario: cenario, duasTemporadas: duasTemporadas);
+      await fixture.initialize(settings.ThemeMode.dark);
+    });
+    addTearDown(() => encerrar(tester));
+    tester.view.physicalSize = const Size(1080, 2340);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    navegador = GlobalKey<NavigatorState>();
+    final observer = RouteObserver<PageRoute<dynamic>>();
+    await tester.pumpWidget(
+      fixture.wrap(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => CatalogSourcesProvider()),
+            ChangeNotifierProvider(create: (_) => PlaybackStateProvider()),
+            Provider<ActiveProfileBinder>.value(value: _Binder()),
+            Provider<PlexHomeService>.value(value: _PlexHome()),
+            ChangeNotifierProvider<OfflineWatchSyncService>.value(value: _Sync()),
+            ChangeNotifierProvider<HeisucaKids>.value(value: HeisucaKids.instance),
+          ],
+          child: MaterialApp(
+            theme: cgflixDarkTheme(),
+            navigatorKey: navegador,
+            navigatorObservers: [observer],
+            home: ProfileNavigationScope(
+              navigatorKey: navegador,
+              routeObserver: observer,
+              mainScaffoldMessengerKey: GlobalKey<ScaffoldMessengerState>(),
+              child: const MainScreen(initialPromptHandled: true, isOfflineMode: false),
+            ),
+          ),
+        ),
+      ),
+    );
+    // A Início tem animação contínua: quadros com tempo fixo, sem esperar tudo parar.
+    await _quadros(tester, 12);
+    expect(find.byType(Casca), findsOneWidget);
+    piloto = PilotoDoCelular(servidores: fixture.servers, baixados: fixture.downloads);
+  }
+
+  /// Insiste como o passo do teste faz, até [feito] dizer que sim.
+  Future<void> ate(WidgetTester tester, bool Function() feito, String motivo) async {
+    for (var i = 0; i < 60; i++) {
+      if (feito()) return;
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    fail(motivo);
+  }
+
+  /// Roda os passos de verdade, pelo nome, e devolve o resultado de cada um.
+  Future<List<ResultadoDoPasso>> rodar(WidgetTester tester, Set<String> nomes) async {
+    final roteiro = Roteiro(
+      passos: [
+        for (final p in passosDoTeste(piloto))
+          if (nomes.contains(p.nome)) p,
+      ],
+      preparar: piloto.preparar,
+      encerrar: piloto.encerrar,
+    );
+    addTearDown(roteiro.dispose);
+    expect(roteiro.resultados, hasLength(nomes.length));
+    final fim = roteiro.rodar();
+    for (var i = 0; i < 1200 && roteiro.ocupado; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+      // O que a fixture carregou fora do relógio de mentira só responde no relógio de verdade.
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    }
+    expect(roteiro.ocupado, isFalse, reason: 'o teste não terminou');
+    await fim;
+    expect(roteiro.encerrouBem, isTrue);
+    return roteiro.resultados;
+  }
+
+  String contar(List<ResultadoDoPasso> r) =>
+      r.map((x) => '${x.nome}: ${x.estado.name} ${x.motivo ?? ''} ${x.notas}').join('\n');
+
+  tearDown(() {
+    final canais = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    canais.setMockMethodCallHandler(const MethodChannel('window_manager'), null);
+    canais.setMockMethodCallHandler(SystemChannels.platform, null);
+    TvDetectionService.debugSetTvOverride(null);
+    PlatformDetector.debugSetIsDesktopOSOverride(null);
+    HeisucaKids.instance.debugReset();
+    SemRastro.desligar();
+  });
+
+  final celular = TargetPlatformVariant.only(TargetPlatform.android);
+
+  testWidgets('abre a aba tocada, e voltar leva ao Início sem sair do app', (tester) async {
+    await montar(tester);
+    expect(piloto.noInicio, isTrue);
+    expect(piloto.abas, 4);
+
+    await ate(tester, () => piloto.tocarAba(3), 'a aba não aceitou o toque');
+    await ate(tester, () => piloto.abaAberta == 3, 'a aba não abriu');
+    expect(piloto.noInicio, isFalse);
+
+    piloto.voltar();
+    await ate(tester, () => piloto.noInicio, 'não voltou ao Início');
+    expect(piloto.abaAberta, 0);
+
+    saidas.clear();
+    piloto.voltar();
+    await _quadros(tester, 2);
+    expect(piloto.noInicio, isTrue);
+    expect(saidas, isNot(contains('SystemNavigator.pop')));
+  }, variant: celular);
+
+  testWidgets('abre um título do Início e volta', (tester) async {
+    await montar(tester);
+    await ate(tester, () => piloto.inicioComTitulos, 'o Início não mostrou títulos');
+    expect(piloto.tituloPronto, isFalse);
+    await ate(tester, piloto.tocarTituloDoInicio, 'nenhum título aceitou o toque');
+    await ate(tester, () => piloto.tituloPronto, 'a página não ficou pronta');
+    expect(piloto.noInicio, isFalse);
+    piloto.voltar();
+    await ate(tester, () => piloto.noInicio, 'não voltou ao Início');
+  }, variant: celular);
+
+  testWidgets('a janela que está na frente fecha primeiro', (tester) async {
+    await montar(tester);
+    await ate(tester, piloto.tocarTituloDoInicio, 'nenhum título aceitou o toque');
+    await ate(tester, () => piloto.tituloPronto, 'a página não ficou pronta');
+    unawaited(
+      showDialog<void>(
+        context: navegador.currentContext!,
+        builder: (_) => const AlertDialog(title: Text('Janela de teste')),
+      ),
+    );
+    await _quadros(tester, 2);
+    expect(find.text('Janela de teste'), findsOneWidget);
+
+    piloto.voltar();
+    await _quadros(tester, 2);
+    expect(find.text('Janela de teste'), findsNothing);
+    expect(piloto.tituloPronto, isTrue, reason: 'só a janela devia fechar');
+  }, variant: celular);
+
+  testWidgets('os passos sem vídeo dão certo no app inteiro e não deixam rastro', (tester) async {
+    await montar(tester);
+    await cgflixWriteSearchHistory(['busca antiga']);
+    final gancho = FlutterError.onError;
+
+    final r = await rodar(tester, {
+      'Servidores respondem',
+      'Início e abas',
+      'Abrir um título e voltar',
+      'Temporadas de uma série',
+      'Busca',
+    });
+
+    final estados = {for (final x in r) x.nome: x.estado};
+    expect(estados, {
+      'Servidores respondem': EstadoDoPasso.passou,
+      'Início e abas': EstadoDoPasso.passou,
+      'Abrir um título e voltar': EstadoDoPasso.passou,
+      // A série da fixture tem uma temporada só: não há outra para abrir.
+      'Temporadas de uma série': EstadoDoPasso.pulado,
+      'Busca': EstadoDoPasso.passou,
+    }, reason: contar(r));
+    expect(piloto.noInicio, isTrue);
+    expect(await cgflixReadSearchHistory(), ['busca antiga']);
+    expect(FlutterError.onError, same(gancho));
+    expect(SemRastro.ativo, isFalse);
+  }, variant: celular);
+
+  testWidgets('troca de temporada pela lista e conta os episódios da outra', (tester) async {
+    await montar(tester, duasTemporadas: true);
+    final r = await rodar(tester, {'Temporadas de uma série'});
+    expect(r.single.estado, EstadoDoPasso.passou, reason: contar(r));
+    expect(r.single.notas, ['2 temporadas', '2 episódios na que foi aberta']);
+  }, variant: celular);
+
+  testWidgets('com o Início vazio, o passo diz que não há título', (tester) async {
+    await montar(tester, cenario: 'vazio');
+    final r = await rodar(tester, {'Abrir um título e voltar'});
+    expect(r.single.estado, EstadoDoPasso.falhou);
+    expect(r.single.motivo, contains('o Início não mostrou nenhum título'));
+  }, variant: celular);
+
+  testWidgets('erro de tela durante o teste é contado, sem levar o texto do erro', (tester) async {
+    await montar(tester);
+    final gancho = FlutterError.onError;
+    final repassados = <FlutterErrorDetails>[];
+    FlutterError.onError = repassados.add;
+    try {
+      piloto.preparar();
+      expect(SemRastro.ativo, isTrue);
+      FlutterError.reportError(FlutterErrorDetails(exception: StateError('Nome da pessoa')));
+      expect(piloto.colherErros(), ['StateError']);
+      expect(piloto.colherErros(), isEmpty);
+      expect(repassados, hasLength(1), reason: 'quem já ouvia os erros continua ouvindo');
+      final fim = piloto.encerrar();
+      await _quadros(tester, 4);
+      await fim;
+      expect(FlutterError.onError, equals(repassados.add));
+    } finally {
+      FlutterError.onError = gancho;
+    }
+    expect(SemRastro.ativo, isFalse);
+  }, variant: celular);
+}

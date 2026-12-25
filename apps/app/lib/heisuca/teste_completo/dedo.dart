@@ -10,15 +10,17 @@ class Dedo {
 
   static int _proximo = 1 << 30;
 
-  /// Tudo o que está em cena e passa em [serve], na ordem da árvore. Abas e páginas escondidas ficam de fora.
-  List<Element> achar(bool Function(Widget w) serve) {
+  /// Tudo o que está em cena e passa em [serve], na ordem da árvore. Abas e páginas escondidas ficam de fora; o que
+  /// só está abaixo da dobra entra, porque a pessoa chega nele rolando. Com [dentroDe], procura só ali.
+  List<Element> achar(bool Function(Widget w) serve, {Element? dentroDe}) {
     final achados = <Element>[];
     void visitar(Element e) {
       if (serve(e.widget)) achados.add(e);
-      e.debugVisitOnstageChildren(visitar);
+      // A área de rolagem diz que o que está abaixo da dobra "não está em cena".
+      e.widget is Viewport ? e.visitChildren(visitar) : e.debugVisitOnstageChildren(visitar);
     }
 
-    WidgetsBinding.instance.rootElement?.debugVisitOnstageChildren(visitar);
+    (dentroDe ?? WidgetsBinding.instance.rootElement)?.debugVisitOnstageChildren(visitar);
     return achados;
   }
 

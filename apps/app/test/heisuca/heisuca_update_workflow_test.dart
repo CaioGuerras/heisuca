@@ -52,4 +52,13 @@ void main() {
     expect(linhas.where((line) => line.contains('HEISUCA_AVISOS_URL=')), hasLength(2));
     expect(linhas.join('\n'), contains('--tests app.heisuca.avisos.AvisosWorkerTest'));
   });
+
+  test('o número da versão é um só; a loja só acrescenta o "p"', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    String sabor(String nome) => gradle.split('create("$nome") {')[1].split('\n    }')[0];
+    expect(sabor('play'), contains('versionNameSuffix = "p"'));
+    expect(sabor('direct'), isNot(contains('versionNameSuffix')));
+    expect('versionNameSuffix'.allMatches(gradle), hasLength(1));
+    expect(File('scripts/heisuca-validar-aab.py').readAsStringSync(), contains("versao + 'p'"));
+  });
 }

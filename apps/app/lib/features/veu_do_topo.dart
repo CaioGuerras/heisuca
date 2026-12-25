@@ -11,11 +11,14 @@ import '../design/tema.dart';
 ///
 /// Envolve o [Stack] da tela (a lista e o véu ficam dentro dele). [limite] é quantos pixels a lista
 /// pode rolar antes de o conteúdo chegar aos botões: na Início, o destaque fica por baixo de propósito
-/// (os botões são feitos para ficar sobre a arte), então o limite é o fim do destaque.
+/// (os botões são feitos para ficar sobre a arte), então o limite é onde o texto do destaque começa.
 class AreaDoVeu extends StatefulWidget {
-  const AreaDoVeu({super.key, this.limite = 0, required this.child});
+  const AreaDoVeu({super.key, this.limite = 0, this.limiteAoRolar, required this.child});
 
   final double limite;
+
+  /// No lugar de [limite] quando ele depende do que está desenhado: é lido a cada aviso de rolagem.
+  final double Function()? limiteAoRolar;
   final Widget child;
 
   @override
@@ -34,7 +37,7 @@ class _AreaDoVeuState extends State<AreaDoVeu> {
   bool _rolou(ScrollNotification aviso) {
     // Só a lista principal: as fileiras horizontais e listas internas não contam.
     if (aviso.depth == 0 && aviso.metrics.axis == Axis.vertical) {
-      _sobConteudo.value = aviso.metrics.pixels > widget.limite;
+      _sobConteudo.value = aviso.metrics.pixels > (widget.limiteAoRolar?.call() ?? widget.limite);
     }
     return false;
   }

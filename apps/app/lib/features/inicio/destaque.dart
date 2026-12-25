@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../design/componentes/botao.dart';
@@ -16,13 +19,20 @@ import 'modelo.dart';
 /// A página troca **só pelo dedo** (não há troca sozinha). Tocar abre o título; quem
 /// toca o vídeo é o botão "Assistir".
 class Destaque extends StatefulWidget {
-  const Destaque({super.key, required this.titulos, required this.altura, this.aoMudar});
+  const Destaque({super.key, required this.titulos, required this.altura, this.aoMudar, this.aoMedirTexto});
 
   final List<TituloEmDestaque> titulos;
   final double altura;
 
   /// Avisa qual título ficou à frente (a tela usa para tingir o fundo).
   final ValueChanged<int>? aoMudar;
+
+  /// Avisa a altura do bloco de texto (título, dados, sinopse e botão) de cada título desenhado, pela chave.
+  /// Chega durante o layout: quem recebe só guarda o número.
+  final void Function(String chave, double altura)? aoMedirTexto;
+
+  /// Faixa das bolinhas, embaixo do bloco de texto.
+  static const double alturaDaPaginacao = Forma.espaco6;
 
   /// Fração da altura que a arte ocupa; o resto é o bloco de texto sobre o fundo.
   static const double fracaoDaArte = 0.82;
@@ -79,12 +89,16 @@ class _DestaqueState extends State<Destaque> {
                 physics: const FisicaDoDestaque(),
                 itemCount: widget.titulos.length,
                 onPageChanged: _mudou,
-                itemBuilder: (context, i) => _Pagina(key: ValueKey(widget.titulos[i].chave), titulo: widget.titulos[i]),
+                itemBuilder: (context, i) => _Pagina(
+                  key: ValueKey(widget.titulos[i].chave),
+                  titulo: widget.titulos[i],
+                  aoMedirTexto: widget.aoMedirTexto,
+                ),
               ),
             ),
           ),
           SizedBox(
-            height: Forma.espaco6,
+            height: Destaque.alturaDaPaginacao,
             child: Center(
               child: Paginacao(total: widget.titulos.length, atual: _atual),
             ),
@@ -126,9 +140,10 @@ class FisicaDoDestaque extends PageScrollPhysics {
 }
 
 class _Pagina extends StatelessWidget {
-  const _Pagina({super.key, required this.titulo});
+  const _Pagina({super.key, required this.titulo, this.aoMedirTexto});
 
   final TituloEmDestaque titulo;
+  final void Function(String chave, double altura)? aoMedirTexto;
 
   static const double _alturaDoLogo = 64;
   static const double _larguraDoLogo = 0.58;
@@ -150,13 +165,20 @@ class _Pagina extends StatelessWidget {
       builder: (context, limites) {
         final largura = limites.maxWidth;
         final alturaDaArte = limites.maxHeight * Destaque.fracaoDaArte;
-        final tamanhoDoLogo = Size(largura * _larguraDoLogo, _alturaDoLogo);
+        // Com a letra do aparelho aumentada, a caixa cresce junto para o título caber em duas linhas.
+        final estilo = Tipo.titulo(tema);
+        final letra = MediaQuery.textScalerOf(context).scale(estilo.fontSize!);
+        final aumento = math.max(1.0, letra / estilo.fontSize!);
+        final tamanhoDoLogo = Size(
+          math.min(largura - 2 * Forma.espaco6, largura * _larguraDoLogo * aumento),
+          math.max(_alturaDoLogo, 2 * letra * estilo.height!),
+        );
         final semLogo = Text(
           titulo.titulo,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           textAlign: TextAlign.center,
-          style: Tipo.titulo(tema),
+          style: estilo,
         );
 
         return Stack(
@@ -195,44 +217,47 @@ class _Pagina extends StatelessWidget {
                     left: Forma.espaco6,
                     right: Forma.espaco6,
                     bottom: 0,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        SizedBox.fromSize(
-                          size: tamanhoDoLogo,
-                          child: titulo.logo == null
-                              ? Align(alignment: Alignment.bottomCenter, child: semLogo)
-                              : titulo.logo!(context, tamanhoDoLogo, Center(child: semLogo)),
-                        ),
-                        const SizedBox(height: Forma.espaco2),
-                        MetaDoTitulo(
-                          nota: titulo.nota,
-                          anos: titulo.anos,
-                          generos: titulo.generos,
-                          classificacao: titulo.classificacao,
-                        ),
-                        if (titulo.sinopse != null) ...[
-                          const SizedBox(height: Forma.espaco2),
-                          Text.rich(
-                            TextSpan(
-                              children: [
-                                TextSpan(
-                                  text: '「${titulo.titulo}」 ',
-                                  style: TextStyle(color: tema.texto, fontWeight: FontWeight.w700),
-                                ),
-                                TextSpan(text: titulo.sinopse),
-                              ],
-                            ),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: Tipo.pequeno(tema),
+                    child: _Medido(
+                      aoMedir: (altura) => aoMedirTexto?.call(titulo.chave, altura),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox.fromSize(
+                            size: tamanhoDoLogo,
+                            child: titulo.logo == null
+                                ? Align(alignment: Alignment.bottomCenter, child: semLogo)
+                                : titulo.logo!(context, tamanhoDoLogo, Center(child: semLogo)),
                           ),
+                          const SizedBox(height: Forma.espaco2),
+                          MetaDoTitulo(
+                            nota: titulo.nota,
+                            anos: titulo.anos,
+                            generos: titulo.generos,
+                            classificacao: titulo.classificacao,
+                          ),
+                          if (titulo.sinopse != null) ...[
+                            const SizedBox(height: Forma.espaco2),
+                            Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: '「${titulo.titulo}」 ',
+                                    style: TextStyle(color: tema.texto, fontWeight: FontWeight.w700),
+                                  ),
+                                  TextSpan(text: titulo.sinopse),
+                                ],
+                              ),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: Tipo.pequeno(tema),
+                            ),
+                          ],
+                          // Lugar do botão "Assistir", que fica por cima (irmão, não filho).
+                          if (titulo.aoAssistir != null) const SizedBox(height: Forma.espaco3 + Botao.altura),
+                          const SizedBox(height: Forma.espaco2),
                         ],
-                        // Lugar do botão "Assistir", que fica por cima (irmão, não filho).
-                        if (titulo.aoAssistir != null) const SizedBox(height: Forma.espaco3 + Botao.altura),
-                        const SizedBox(height: Forma.espaco2),
-                      ],
+                      ),
                     ),
                   ),
                 ],
@@ -263,5 +288,30 @@ class _Pagina extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Repassa a altura do filho a cada layout.
+class _Medido extends SingleChildRenderObjectWidget {
+  const _Medido({required this.aoMedir, required super.child});
+
+  final ValueChanged<double> aoMedir;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMedido(aoMedir);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMedido renderObject) => renderObject.aoMedir = aoMedir;
+}
+
+class _RenderMedido extends RenderProxyBox {
+  _RenderMedido(this.aoMedir);
+
+  ValueChanged<double> aoMedir;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    aoMedir(size.height);
   }
 }

@@ -78,6 +78,9 @@ class _TelaInicioState extends State<TelaInicio> {
   int _atual = 0;
   List<String> _hashes = const [];
 
+  /// Altura do bloco de texto de cada destaque já desenhado, pela chave do título.
+  final _alturasDoTexto = <String, double>{};
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +107,13 @@ class _TelaInicioState extends State<TelaInicio> {
         .clamp(TelaInicio.destaqueMinimo, TelaInicio.destaqueMaximo);
   }
 
+  /// Quanto a lista rola até o texto do destaque encostar nos botões do topo.
+  double _ateOTexto(double alturaDoDestaque, double alturaDaBarra) {
+    final titulo = widget.destaques.elementAtOrNull(_atual);
+    final texto = titulo == null ? 0 : _alturasDoTexto[titulo.chave] ?? 0;
+    return math.max(0, alturaDoDestaque - Destaque.alturaDaPaginacao - texto - alturaDaBarra);
+  }
+
   @override
   Widget build(BuildContext context) {
     final base = TemaHeisuca.de(context);
@@ -112,6 +122,7 @@ class _TelaInicioState extends State<TelaInicio> {
 
     final media = MediaQuery.of(context);
     final alturaDoDestaque = _alturaDoDestaque(context);
+    final alturaDaBarra = VeuDoTopo.alturaDaBarra(context);
     final temDestaque = destaques.isNotEmpty || widget.destaqueCarregando;
 
     final lista = CustomScrollView(
@@ -125,6 +136,7 @@ class _TelaInicioState extends State<TelaInicio> {
                   titulos: destaques,
                   altura: alturaDoDestaque,
                   aoMudar: (indice) => setState(() => _atual = indice),
+                  aoMedirTexto: (chave, altura) => _alturasDoTexto[chave] = altura,
                 )
               : Padding(
                   padding: EdgeInsets.only(top: media.padding.top + TelaInicio.topoSemDestaque),
@@ -143,9 +155,9 @@ class _TelaInicioState extends State<TelaInicio> {
       hash: hash,
       preparar: _hashes,
       cores: widget.cores,
-      // Os botões do topo ficam sobre a arte do destaque; depois dela, o véu vira barra.
+      // Os botões do topo ficam sobre a arte do destaque; quando o texto dele chega, o véu vira barra.
       child: AreaDoVeu(
-        limite: temDestaque ? (alturaDoDestaque - VeuDoTopo.alturaDaBarra(context)).clamp(0, double.infinity) : 0,
+        limiteAoRolar: temDestaque ? () => _ateOTexto(alturaDoDestaque, alturaDaBarra) : null,
         child: Stack(
           fit: StackFit.expand,
           children: [

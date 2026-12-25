@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/design/cor_poster/cor_poster_cache.dart';
 import 'package:heisuca/design/cor_poster/paleta_poster.dart';
@@ -326,5 +327,91 @@ void main() {
       await tester.pump();
       expect(tester.takeException(), isNull, reason: tema.nome);
     }
+  });
+
+  // O texto do destaque (título, nota, sinopse) não pode se misturar com o nome da pessoa e a busca.
+  group('véu do topo sobre o destaque', () {
+    const comTexto = TituloEmDestaque(
+      chave: 'c',
+      titulo: 'Uma viagem para lembrar',
+      nota: '8,1',
+      anos: '2001',
+      generos: 'Animação, Fantasia',
+      sinopse: 'Uma menina atravessa um túnel e chega a uma cidade onde só os espíritos moram.',
+    );
+    const semSinopse = TituloEmDestaque(chave: 'd', titulo: 'Outro', anos: '1999');
+
+    Future<ScrollController> abrir(WidgetTester tester, {double letra = 1}) async {
+      tester.view.physicalSize = const Size(412, 914);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = letra;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final controle = ScrollController();
+      addTearDown(controle.dispose);
+      await tester.pumpWidget(
+        naTela(
+          TelaInicio(
+            destaques: const [comTexto, semSinopse],
+            fileiras: const [SizedBox(height: 2000)],
+            aoBuscar: () {},
+            perfil: PilulaDePerfil(nome: 'Marina', aoTocar: () {}),
+            controle: controle,
+            cores: CorPosterCache(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return controle;
+    }
+
+    double barra(WidgetTester tester) =>
+        tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('veu-do-topo-barra'))).opacity;
+    double fundoDosBotoes(WidgetTester tester) => tester.getRect(find.byTooltip('Buscar')).bottom;
+
+    for (final letra in [1.0, 2.0]) {
+      testWidgets('letra em ${(letra * 100).round()}%: a barra entra antes de o título chegar aos botões', (
+        tester,
+      ) async {
+        final controle = await abrir(tester, letra: letra);
+        final titulo = find.text(comTexto.titulo);
+        final ateEncostar = tester.getRect(titulo).top - fundoDosBotoes(tester);
+        expect(ateEncostar, greaterThan(100), reason: 'parada, a tela tem a arte entre os botões e o texto');
+
+        controle.jumpTo(ateEncostar - 100);
+        await tester.pumpAndSettle();
+        expect(barra(tester), 0, reason: 'só a arte passou por baixo dos botões');
+
+        controle.jumpTo(ateEncostar);
+        await tester.pumpAndSettle();
+        expect(barra(tester), 1, reason: 'o título encostou nos botões');
+
+        controle.jumpTo(0);
+        await tester.pumpAndSettle();
+        expect(barra(tester), 0);
+      });
+    }
+
+    testWidgets('trocou de título: o ponto da barra acompanha o texto do título à frente', (tester) async {
+      final controle = await abrir(tester);
+      await tester.fling(find.byType(PageView), const Offset(-300, 0), 1200);
+      await tester.pumpAndSettle();
+      final ateEncostar = tester.getRect(find.text(semSinopse.titulo)).top - fundoDosBotoes(tester);
+
+      controle.jumpTo(ateEncostar - 60);
+      await tester.pumpAndSettle();
+      expect(barra(tester), 0, reason: 'este título não tem sinopse: o texto começa mais embaixo');
+      controle.jumpTo(ateEncostar);
+      await tester.pumpAndSettle();
+      expect(barra(tester), 1);
+    });
+
+    testWidgets('letra em 200%: o título do destaque aparece em duas linhas inteiras', (tester) async {
+      await abrir(tester, letra: 2);
+      final titulo = tester.renderObject<RenderParagraph>(find.text(comTexto.titulo));
+      final linhas = titulo.getMaxIntrinsicHeight(titulo.size.width);
+      expect(titulo.size.height, greaterThanOrEqualTo(linhas), reason: 'a caixa corta a segunda linha');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

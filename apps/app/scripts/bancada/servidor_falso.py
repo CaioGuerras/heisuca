@@ -53,14 +53,15 @@ def responder(metodo, url):
     return 200, VAZIO
 
 
-class _Tratador(BaseHTTPRequestHandler):
+class Tratador(BaseHTTPRequestHandler):
     protocol_version = 'HTTP/1.1'
+    responder = staticmethod(responder)
 
     def _tratar(self):
         tamanho = int(self.headers.get('Content-Length') or 0)
         if tamanho:
             self.rfile.read(tamanho)
-        codigo, corpo = responder(self.command, self.path)
+        codigo, corpo = self.responder(self.command, self.path)
         dados = b'' if corpo is None else json.dumps(corpo, ensure_ascii=False).encode()
         self.send_response(codigo)
         self.send_header('Content-Type', 'application/json; charset=utf-8')
@@ -75,8 +76,8 @@ class _Tratador(BaseHTTPRequestHandler):
         pass
 
 
-def ligar(porta=PORTA):
+def ligar(porta=PORTA, tratador=Tratador):
     """Sobe o servidor em segundo plano, só em 127.0.0.1. Porta 0 = qualquer livre (`servidor.server_address[1]`)."""
-    servidor = ThreadingHTTPServer(('127.0.0.1', porta), _Tratador)
+    servidor = ThreadingHTTPServer(('127.0.0.1', porta), tratador)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     return servidor

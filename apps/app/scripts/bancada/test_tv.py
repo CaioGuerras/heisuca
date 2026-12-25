@@ -799,6 +799,7 @@ class TestTvBancada(unittest.TestCase):
         cliente.logout.assert_called_once()
         self.assertEqual(mock_percorrer.call_args.kwargs['conta'], 'conta-ci')
         self.assertEqual(mock_percorrer.call_args.kwargs['senha'], 'segredo-ci')
+        self.assertRegex(mock_percorrer.call_args.kwargs['aparelho'], r'^TV [0-9a-f]{8}$')
         self.assertNotIn('conta-ci', relatorio)
         self.assertNotIn('segredo-ci', relatorio)
 
@@ -849,6 +850,53 @@ class TestTvBancada(unittest.TestCase):
         mock_limpar.assert_not_called()
         mock_concluir.assert_called_once()
         self.assertNotIn('segredo-ci', ' '.join(passos))
+
+    @patch('tv.time.sleep')
+    def test_senha_que_a_tecla_fisica_nao_preenche_nunca_e_digitada_por_tentativa(self, _sono):
+        # O teclado da tela só tem minúsculas e alguns sinais: a senha sairia errada, e o servidor bloqueia a conta.
+        campo = {'text': '•••', 'desc': '', 'cls': 'android.widget.EditText', 'bounds': (0, 0, 9, 9), 'centro': (5, 5)}
+        with patch('tv.dump_tv', return_value=[campo]), patch('tv.reconhecer_tela_tv', return_value='login'), \
+                patch('tv.campo_abaixo_do_rotulo_tv', return_value=campo), patch('tv.tamanho_do_campo_tv', return_value=3), \
+                patch('tv.fechar_teclado'), patch('tv.tocar'), patch('tv.dpad_center'), patch('tv.apagar_campo'), \
+                patch('tv.digitar') as fisica, patch('tv.digitar_dpad_tv_virtual_keyboard', return_value=True) as na_tela:
+            self.assertFalse(tv.preencher_campo_tv('SENHA', 'Segredo-CI'))
+            na_tela.assert_not_called()
+            self.assertEqual(fisica.call_count, 2)
+            tv.preencher_campo_tv('SERVIDOR', 'http://10.0.2.2:8096')
+            na_tela.assert_called()
+
+    def entrar(self, sucesso, aparelho='TV 1a2b3c4d'):
+        ordem = []
+        pare = RuntimeError('fim do que interessa')
+        with tempfile.TemporaryDirectory() as pasta, patch('tv.checar_leanback', return_value=True), \
+                patch('tv.achar_apk', return_value=None), patch('tv.time.sleep'), patch('tv.salvar_logcat'), \
+                patch('tv.adb', side_effect=lambda *a, **_: ordem.append(' '.join(a))), \
+                patch('tv.abrir_app_tv', side_effect=lambda **_: ordem.append('abrir')), \
+                patch('tv.fazer_login_tv', side_effect=lambda *a, **_: ordem.append('login') or sucesso), \
+                patch('tv.sessoes.anotar', side_effect=lambda nome: ordem.append(f'anotar {nome}')), \
+                patch('tv.sessoes.anotar_login', side_effect=lambda _b, nome: ordem.append(f'anotar login {nome}')), \
+                patch('tv.capturar_png') as foto, patch('tv.reconhecer_tela_tv', return_value='login'), \
+                patch('tv.teclado_virtual_tv_aberto', return_value=True), \
+                patch('tv.dump_tv', side_effect=pare if sucesso else [[]]):
+            try:
+                res = tv.percorrer_tv('http://teste:8096', out_dir=pasta, conta='conta-ci', senha='s', aparelho=aparelho)
+            except RuntimeError as erro:
+                self.assertIs(erro, pare)
+                res = None
+            foto.assert_not_called()
+        return res, ordem
+
+    def test_login_que_falha_diz_a_tela_e_nunca_fotografa_servidor_e_conta(self):
+        res, _ = self.entrar(False)
+        achado, = res['achados']
+        self.assertEqual(achado['codigo'], 'falha-login')
+        self.assertIn("'login'", achado['detalhe'])
+        self.assertIn('teclado aberto', achado['detalhe'])
+
+    def test_login_da_tv_fica_anotado_para_ser_encerrado_no_fim_do_job(self):
+        _, ordem = self.entrar(True)
+        self.assertEqual(ordem, ["shell settings put global device_name 'TV 1a2b3c4d'", 'anotar TV 1a2b3c4d', 'abrir',
+                                 'login', 'anotar login TV 1a2b3c4d'])
 
     @patch('tv.checar_leanback')
     @patch('tv.achar_apk')

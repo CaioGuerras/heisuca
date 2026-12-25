@@ -196,5 +196,6 @@ void main() {
     expect(SemRastro.ativo, isFalse);
     expect(doTeste, isEmpty, reason: 'o teste completo contou ao servidor o que assistiu');
     expect(normais, isNotEmpty, reason: 'o servidor de mentira não viu nem o filme aberto do jeito normal');
+    expect(erros, isEmpty, reason: 'o app mostrou erro de tela durante o teste');
   }, timeout: const Timeout(Duration(minutes: 18)));
 }

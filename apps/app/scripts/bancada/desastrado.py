@@ -16,7 +16,8 @@ from pathlib import Path
 from capturas import APP_ID, adb
 from desastre import (VERMELHO, ATENCAO, analisar_logcat, analisar_monkey, classificar, eventos_injetados,
                       filtrar_pid, listar_visivel, marco, tela_conhecida, pids_do_app, texto_tecnico_na_ui)
-from servidor import CONTA, SENHA, BancadaIndisponivel, Servidor, exigir_segredos, limpar_log
+from servidor import CONTA, SENHA, BancadaIndisponivel, exigir_segredos, limpar_log
+import sessoes
 import ui
 from ui import (passo_visivel, abrir_app, dump, esperar_launcher, ligar_achados, entrar_pela_interface, pid_do_app, recuperar, sair_pela_interface, texto)
 import caos
@@ -28,33 +29,6 @@ EVENTOS = 5000
 APK = ROOT / 'build/app/outputs/flutter-apk/app-debug.apk'
 
 
-def sessoes_do_app(cliente, aparelho):
-    """Sessões do app abertas por este emulador: a conta é a mesma em todos os jobs do CI.
-
-    O app se anuncia como "CGFLIX <plataforma>" (lib/services/jellyfin_auth_header.dart, jellyfinClientName) e leva
-    o nome do aparelho, que main() troca por um código único antes de abrir o app.
-    """
-    return [s for s in cliente.request('GET', '/Sessions') or []
-            if (s.get('Client') or '').lower().startswith('cgflix') and s.get('DeviceId') != cliente.device
-            and aparelho.lower() in (s.get('DeviceName') or '').lower()]
-
-
-def sessoes_restantes(base, aparelho):
-    """Autentica de novo com a conta da bancada, conta as sessões deste emulador e encerra a própria. None = não deu para ver."""
-    cliente = Servidor(base)
-    try:
-        cliente.autenticar(CONTA, SENHA)
-        return len(sessoes_do_app(cliente, aparelho))
-    except (BancadaIndisponivel, KeyError, TypeError):
-        return None
-    finally:
-        if cliente.token:
-            try:
-                cliente.logout()
-            except BancadaIndisponivel:
-                pass
-
-
 def conferir_medidor(contagem):
     """Logo depois do login tem de haver uma sessão deste emulador; sem ela, o zero do fim não prova nada."""
     if contagem:
@@ -62,33 +36,13 @@ def conferir_medidor(contagem):
     return [(ATENCAO, 'medidor-de-sessoes', f'depois do login a contagem deu {contagem}: a conferência do fim não vale')]
 
 
-def encerrar_sessao_do_app_por_api(base, aparelho):
-    """Último recurso: tenta encerrar a(s) sessão(ões) deste emulador pelo que o Jellyfin permite.
-
-    `DELETE /Devices?id=` exige administrador: se der 403, só registra (o DeviceId sai truncado). Nunca outro aparelho.
-    Devolve (sessões restantes, resumo).
-    """
-    cliente = Servidor(base)
-    resumo = []
-    try:
-        cliente.autenticar(CONTA, SENHA)
-        for sessao in sessoes_do_app(cliente, aparelho):
-            device = str(sessao.get('DeviceId') or '')
-            rotulo = (device[:4] + '…') if device else '?'
-            try:
-                cliente.request('DELETE', '/Devices', query={'id': device})
-                resumo.append(f'DELETE /Devices ok ({rotulo})')
-            except BancadaIndisponivel:
-                resumo.append(f'{cliente.ultimo_erro} ({rotulo})')
-        return len(sessoes_do_app(cliente, aparelho)), resumo
-    except (BancadaIndisponivel, KeyError, TypeError):
-        return None, resumo + [cliente.ultimo_erro or 'sem resposta']
-    finally:
-        if cliente.token:
-            try:
-                cliente.logout()
-            except BancadaIndisponivel:
-                pass
+def conferir_fim(restantes):
+    """Sem leitura não é zero: o relatório diz que não deu para ver."""
+    if restantes is None:
+        return [(ATENCAO, 'sessoes-sem-leitura', 'não consegui ler as sessões no fim: pode ter ficado login aberto')]
+    if restantes:
+        return [(ATENCAO, 'sessao-aberta', f'{restantes} sessão(ões) do app seguem abertas no servidor')]
+    return []
 
 
 def main():
@@ -123,6 +77,7 @@ def main():
         adb('shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
         # O app manda este nome ao servidor (MainActivity.getDeviceName): separa as sessões deste emulador das outras.
         adb('shell', f"settings put global device_name '{aparelho}'")
+        sessoes.anotar(aparelho)
         esperar_launcher(60)
         adb('logcat', '-G', '16M')
         adb('logcat', '-c')
@@ -134,7 +89,7 @@ def main():
         if not entrar_pela_interface(base, registrar):
             raise RuntimeError('Login pela interface não chegou à tela inicial.')
         relatorio['login_pela_interface'] = True
-        relatorio['sessoes_depois_do_login'] = sessoes_restantes(base, aparelho)
+        relatorio['sessoes_depois_do_login'] = sessoes.anotar_login(base, aparelho)
         achados += conferir_medidor(relatorio['sessoes_depois_do_login'])
         png = adb('exec-out', 'screencap', '-p').stdout
         (OUT / '01-inicio.png').write_bytes(png)
@@ -183,13 +138,13 @@ def main():
         # Sessão: sair pela interface (se o monkey não deixou deslogado) e conferir no servidor.
         if marco(dump()) != 'login' and not sair_pela_interface(saida_passos):
             achados.append((ATENCAO, 'sair-pela-ui', 'não consegui sair pela interface'))
-        restantes = sessoes_restantes(base, aparelho)
-        if restantes:
-            restantes, motivo_api = encerrar_sessao_do_app_por_api(base, aparelho)
-            relatorio['encerrar_por_api'] = motivo_api
+        abertas = sessoes.ids_do_app(base, aparelho)
+        if abertas:
+            _, relatorio['encerrar_por_api'] = sessoes.encerrar(base, abertas)
+            abertas = sessoes.ids_do_app(base, aparelho)
+        restantes = None if abertas is None else len(abertas)
         relatorio['sessoes_do_app_restantes'] = restantes
-        if restantes:
-            achados.append((ATENCAO, 'sessao-aberta', f'{restantes} sessão(ões) do app seguem abertas no servidor'))
+        achados += conferir_fim(restantes)
         relatorio['estado'] = classificar(achados, m, retomou)
         codigo = 1 if relatorio['estado'] == 'vermelho' else 0
     except BancadaIndisponivel as erro:

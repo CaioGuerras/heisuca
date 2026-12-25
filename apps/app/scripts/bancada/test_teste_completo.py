@@ -41,6 +41,7 @@ class Falhas(unittest.TestCase):
         self.conferir('deixou rastro', relatosDoTeste=['POST /Sessions/Playing'])
         self.conferir('não viu nem o filme', relatosDoJeitoNormal=[])
         self.conferir('mandar vídeo', trechos=())
+        self.conferir('erro de tela: A RenderFlex overflowed', erros=['A RenderFlex overflowed by 20 pixels'])
         self.conferir('parou em: login', testeEncerrado=False, etapa='login')
 
     def test_so_o_perfil_que_nao_gira_pode_pular_o_giro(self):

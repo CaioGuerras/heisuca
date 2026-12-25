@@ -1,10 +1,14 @@
 import io
+import os
+import subprocess
+import sys
 import unittest
 from copy import deepcopy
+from pathlib import Path
 from unittest import mock
 
-from servidor import (BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado, exigir_segredos,
-                      intacto, limpar_log)
+from servidor import (CONTA_DE_MENTIRA, BancadaIndisponivel, RestauracaoFalhou, Servidor, abrir_conta, estado,
+                      exigir_segredos, intacto, limpar_log)
 
 PRISTINO = {'Played': False, 'PlaybackPositionTicks': 0, 'PlayCount': 0, 'LastPlayedDate': None,
             'IsFavorite': True, 'Likes': True, 'Key': 'filme'}
@@ -54,6 +58,23 @@ class SegurancaDaBancada(unittest.TestCase):
         self.assertEqual('adequado', Videos().escolher_video()['Id'])
         self.assertEqual([0, 200], offsets)
 
+    def test_cada_trabalho_do_ci_comeca_por_um_filme_diferente_entre_os_melhores(self):
+        class Videos(ServidorFalso):
+            def request(self, method, path, body=None, query=None):
+                if path.endswith('/Items'):
+                    bons = [{'Id': f'bom-{i}', 'RunTimeTicks': (900 - i) * 10_000_000, 'UserData': PRISTINO,
+                             'MediaStreams': [{'Type': 'Video', 'Codec': 'h264'}]} for i in range(3)]
+                    return {'Items': bons + [{'Id': 'hevc', 'RunTimeTicks': 9000 * 10_000_000, 'UserData': PRISTINO,
+                                              'MediaStreams': [{'Type': 'Video', 'Codec': 'hevc'}]}]}
+                return {'Id': path.rsplit('/', 1)[-1], 'UserData': PRISTINO}
+        def escolhido(**ambiente):
+            limpo = {k: v for k, v in os.environ.items() if not k.startswith('GITHUB_')}
+            with mock.patch.dict('os.environ', {**limpo, **ambiente}, clear=True):
+                return Videos().escolher_video()['Id']
+        self.assertEqual('bom-0', escolhido())
+        vistos = {escolhido(GITHUB_RUN_ID=str(n), GITHUB_JOB='bancada') for n in range(40)}
+        self.assertEqual({'bom-0', 'bom-1', 'bom-2'}, vistos)
+
     def test_abre_a_conta_do_ci_com_a_senha_e_escolhe_o_video(self):
         entradas = []
         class Fake:
@@ -87,6 +108,16 @@ class SegurancaDaBancada(unittest.TestCase):
             self.assertIn('Segredos da bancada', str(erro.exception))
             self.assertNotIn('segredo', str(erro.exception))
         exigir_segredos('https://exemplo.invalid', 'conta', 'segredo')
+
+    def test_so_a_senha_no_segredo_nao_vira_tentativa_com_a_conta_de_mentira(self):
+        with self.assertRaises(BancadaIndisponivel):
+            exigir_segredos('https://exemplo.invalid', CONTA_DE_MENTIRA, 'segredo')
+
+    def test_senha_do_segredo_chega_inteira(self):
+        codigo = 'import servidor; print(repr(servidor.SENHA))'
+        saida = subprocess.run([sys.executable, '-c', codigo], capture_output=True, text=True, check=True,
+                               cwd=Path(__file__).parent, env={**os.environ, 'HEISUCA_CI_SENHA': ' com espaço \n'})
+        self.assertEqual(saida.stdout.strip(), repr(' com espaço '))
 
     def test_token_vai_no_authorization_porque_o_servidor_recusa_o_cabecalho_legado(self):
         # 30/10: EnableLegacyAuthorization=false; só X-Emby-Token dava 401 em todas as contas.
@@ -156,6 +187,20 @@ class SegurancaDaBancada(unittest.TestCase):
     def test_nao_apaga_uso_de_outra_sessao_no_mesmo_item(self):
         client = ServidorFalso(sessions=[{'UserId': 'abcdef', 'DeviceId': 'externo', 'NowPlayingItem': {'Id': 'filme'}}])
         with self.assertRaises(RestauracaoFalhou): client.restaurar('filme', PRISTINO)
+        self.assertFalse(any(method == 'DELETE' for method, _ in client.calls))
+
+    def test_espera_a_outra_sessao_largar_o_item_antes_de_restaurar(self):
+        ocupada = [{'UserId': 'abcdef', 'DeviceId': 'externo', 'NowPlayingItem': {'Id': 'filme'}}]
+        client = ServidorFalso(sessions=ocupada, data={**PRISTINO, 'PlayCount': 1})
+        with mock.patch('servidor.time.sleep', side_effect=lambda _s: client.sessions.clear()):
+            client.restaurar('filme', PRISTINO, espera=60)
+        self.assertEqual(estado(client.data), estado(PRISTINO))
+
+    def test_desiste_de_esperar_no_prazo_sem_apagar_nada(self):
+        client = ServidorFalso(sessions=[{'UserId': 'abcdef', 'DeviceId': 'externo', 'NowPlayingItem': {'Id': 'filme'}}])
+        relogio = iter(range(0, 10_000, 5))
+        with mock.patch('servidor.time.sleep'), mock.patch('servidor.time.monotonic', side_effect=lambda: next(relogio)):
+            with self.assertRaises(RestauracaoFalhou): client.restaurar('filme', PRISTINO, espera=60)
         self.assertFalse(any(method == 'DELETE' for method, _ in client.calls))
 
     def test_log_omite_nome_cru_codificado_token_e_endereco(self):

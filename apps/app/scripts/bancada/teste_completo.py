@@ -57,6 +57,7 @@ def falhas(resultado, trechos, pode_pular=()):
         lista.append('O medidor de rastro não viu nem o filme aberto do jeito normal.')
     if not trechos:
         lista.append('O servidor não chegou a mandar vídeo.')
+    lista += [f'Apareceu um erro de tela: {erro}' for erro in resultado.get('erros') or []]
     return lista
 
 

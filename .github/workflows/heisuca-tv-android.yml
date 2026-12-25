@@ -161,6 +161,14 @@ jobs:
             adb shell wm density
             python3 scripts/bancada/tv.py --perfil ${{ matrix.perfil.id }}
             python3 scripts/bancada/tamanhos_tv.py --perfil ${{ matrix.perfil.id }}
+      - name: Encerrar o login do app no servidor
+        # Também quando o emulador morre no meio: sem isto o login fica valendo na conta da bancada.
+        if: always()
+        env:
+          HEISUCA_TESTE_SERVIDOR: ${{ secrets.HEISUCA_TESTE_SERVIDOR }}
+          HEISUCA_CI_CONTA: ${{ secrets.HEISUCA_CI_CONTA }}
+          HEISUCA_CI_SENHA: ${{ secrets.HEISUCA_CI_SENHA }}
+        run: python3 scripts/bancada/sessoes.py
       - name: Classificar sem confundir infraestrutura com aprovação
         if: always()
         env:

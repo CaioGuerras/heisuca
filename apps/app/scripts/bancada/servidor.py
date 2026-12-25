@@ -2,10 +2,12 @@
 import json
 import os
 import re
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+import zlib
 
 
 class BancadaIndisponivel(Exception):
@@ -18,16 +20,23 @@ class RestauracaoFalhou(Exception):
 
 # Conta só da bancada, com senha, vinda dos segredos do repositório: as capturas e os registros são públicos e
 # podem mostrar o nome dela. O padrão sem senha é o do servidor falso (abertura.py) e dos testes.
-CONTA = os.environ.get('HEISUCA_CI_CONTA', '').strip() or 'teste-sem-senha'
-SENHA = os.environ.get('HEISUCA_CI_SENHA', '').strip()
+CONTA_DE_MENTIRA = 'teste-sem-senha'
+CONTA = os.environ.get('HEISUCA_CI_CONTA', '').strip() or CONTA_DE_MENTIRA
+SENHA = os.environ.get('HEISUCA_CI_SENHA', '').strip('\r\n')  # espaço pode ser parte da senha
 
 
 def exigir_segredos(base, conta, senha):
-    if not (base and conta and senha):
+    if not (base and conta and senha) or conta == CONTA_DE_MENTIRA:
         raise BancadaIndisponivel('Segredos da bancada não foram disponibilizados ao job.')
 
 
 CAMPOS = ('Played', 'PlaybackPositionTicks', 'PlayCount', 'LastPlayedDate', 'IsFavorite', 'Likes', 'Rating', 'Key')
+
+
+def vez_do_job():
+    """Número fixo por trabalho do CI (0 fora dele): tira dois trabalhos simultâneos do mesmo filme da mesma conta."""
+    run = os.environ.get('GITHUB_RUN_ID')
+    return zlib.crc32(f"{run}/{os.environ.get('GITHUB_JOB')}".encode()) if run else 0
 
 
 def estado(data):
@@ -139,7 +148,10 @@ class Servidor:
                 avc = any(stream.get('Type') == 'Video' and stream.get('Codec', '').lower() in ('h264', 'avc')
                           for stream in streams)
                 candidatos.append((not is_intacto, ticks < 30 * 10_000_000, not avc, -ticks, row))
-            for _, _, _, _, row in sorted(candidatos, key=lambda choice: choice[:4]):
+            candidatos.sort(key=lambda choice: choice[:4])
+            iguais = sum(choice[:3] == candidatos[0][:3] for choice in candidatos[:8])
+            inicio = vez_do_job() % iguais if iguais else 0
+            for *_, row in candidatos[inicio:iguais] + candidatos[:inicio] + candidatos[iguais:]:
                 video = self.item(row['Id'])
                 if not apenas_intacto or intacto(video.get('UserData', {})):
                     return video
@@ -152,11 +164,15 @@ class Servidor:
     def logout(self):
         self.request('POST', '/Sessions/Logout')
 
-    def restaurar(self, item_id, anterior, apenas_intacto=True):
+    def restaurar(self, item_id, anterior, apenas_intacto=True, espera=0):
+        """[espera]: segundos para outra sessão da mesma conta (outro trabalho do CI) largar o item."""
         if apenas_intacto and not intacto(anterior):
             raise RestauracaoFalhou('Restauração recusada: o item já tinha histórico antes do teste.')
-        if self.ocupado(item=item_id):
-            raise RestauracaoFalhou('Restauração pendente: outra sessão está usando o item.')
+        limite = time.monotonic() + espera
+        while self.ocupado(item=item_id):
+            if time.monotonic() >= limite:
+                raise RestauracaoFalhou('Restauração pendente: outra sessão está usando o item.')
+            time.sleep(5)
         if intacto(anterior):
             self.request('DELETE', f'/Users/{self.user}/PlayedItems/{item_id}')
             atual = self.item(item_id)['UserData']

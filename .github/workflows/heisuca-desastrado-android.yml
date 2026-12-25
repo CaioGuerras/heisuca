@@ -128,6 +128,14 @@ jobs:
             adb shell wm size
             adb shell wm density
             python3 scripts/bancada/desastrado.py
+      - name: Encerrar o login do app no servidor
+        # Também quando o emulador morre no meio: sem isto o login fica valendo na conta da bancada.
+        if: always()
+        env:
+          HEISUCA_TESTE_SERVIDOR: ${{ secrets.HEISUCA_TESTE_SERVIDOR }}
+          HEISUCA_CI_CONTA: ${{ secrets.HEISUCA_CI_CONTA }}
+          HEISUCA_CI_SENHA: ${{ secrets.HEISUCA_CI_SENHA }}
+        run: python3 scripts/bancada/sessoes.py
       - name: Classificar sem confundir infraestrutura com aprovação
         if: always()
         env:
@@ -158,7 +166,7 @@ jobs:
               summary.write('\n')
               for item in report.get('achados', [])[:40]:
                   summary.write(f"- [{item['gravidade']}] {item['codigo']}: {item['detalhe']}\n")
-              summary.write('\nConta dedicada com senha vazia; nenhuma tentativa de senha errada. Falha de infraestrutura nunca é verde.\n')
+              summary.write('\nConta só da bancada; a etapa de senha errada usa nomes que não existem. Falha de infraestrutura nunca é verde.\n')
           if report['estado'] == 'vermelho':
               raise SystemExit(1)
           PY

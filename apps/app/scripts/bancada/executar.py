@@ -170,7 +170,7 @@ def main():
                 # O estado do item volta SEMPRE, mesmo se a sessão falhou (run 40247726001 deixou contagem e data
                 # na conta porque a falha da sessão interrompia a restauração antes de chegar aqui).
                 if estado(client.item(video['Id'])['UserData']) != estado(video['UserData']):
-                    client.restaurar(video['Id'], video['UserData'])
+                    client.restaurar(video['Id'], video['UserData'], espera=180)
                 report['restauracao'] = 'confirmada: progresso, assistido, contagem, data e preferências preservados'
                 if falha_sessao:
                     report['restauracao'] += '; sessão do emulador NÃO encerrada'

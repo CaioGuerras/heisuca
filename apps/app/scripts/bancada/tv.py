@@ -16,9 +16,11 @@ from pathlib import Path
 import subprocess
 import sys
 import time
+import uuid
 
 from capturas import APP_ID, adb
 import desastre
+import sessoes
 from desastre import (
     achar_texto,
     app_em_primeiro_plano,
@@ -930,6 +932,12 @@ def preencher_campo_tv(rotulo, valor, registrar=None):
             return False
         campo = campo_novo
 
+        if rotulo == 'SENHA':
+            # O teclado da tela só digita minúsculas e alguns sinais: a senha sairia errada e o servidor bloqueia a
+            # conta depois de alguns erros. Tenta de novo pela tecla física e, se não der, o login não é enviado.
+            rec(f'{rotulo}: tecla física não preencheu (tentativa {tentativa})', nos_digitado)
+            continue
+
         # K3: Se não aceitar tecla física, navega pelas teclas com D-pad
         rec(f'{rotulo}: tecla física não preencheu (tam={tam_digitado}), navegando com D-pad...', nos_digitado)
         tocar(campo)
@@ -1147,8 +1155,11 @@ def fazer_login_tv(base, conta=CONTA, senha='', registrar=None):
     return False
 
 
-def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA, senha=''):
-    """Executa o roteiro completo de TV navegando somente via controle remoto."""
+def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta=CONTA, senha='', aparelho=None):
+    """Executa o roteiro completo de TV navegando somente via controle remoto.
+
+    [aparelho]: nome único deste emulador, para o fim do job encerrar no servidor só o login dele (sessoes.py).
+    """
     rec = registrar or (lambda msg: print(f'[TV-0] {msg}', flush=True))
     out = Path(out_dir or (DEFAULT_OUT / perfil))
     out.mkdir(parents=True, exist_ok=True)
@@ -1200,6 +1211,10 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
         rec('APK não encontrado nos caminhos padrão; assumindo que já está instalado.')
 
     # 2. Abre o app
+    if aparelho:
+        # O app manda este nome ao servidor (MainActivity.getDeviceName).
+        adb('shell', f"settings put global device_name '{aparelho}'")
+        sessoes.anotar(aparelho)
     abrir_app_tv(registrar=rec)
     time.sleep(3)
 
@@ -1207,13 +1222,15 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
     rec('Autenticando via tela com a conta de teste...')
     sucesso_login = fazer_login_tv(base, conta=conta, senha=senha, registrar=rec)
     if not sucesso_login:
-        cap_fail = out / '00_falha_login.png'
-        capturar_png(cap_fail)
+        # Sem foto: a tela de login mostra o servidor e a conta, e o artefato é público.
+        nos = dump_tv()
+        teclado = 'aberto' if teclado_virtual_tv_aberto(nos) else 'fechado'
         salvar_logcat(out / 'logcat-tv.log', base)
         achados_globais.append({
             'gravidade': VERMELHO,
             'codigo': 'falha-login',
-            'detalhe': 'Não conseguiu completar login pela interface na TV'
+            'detalhe': ('Não conseguiu completar login pela interface na TV '
+                        f'(tela: {reconhecer_tela_tv(nos)!r}, teclado {teclado})')
         })
         return {
             'perfil': perfil,
@@ -1223,6 +1240,8 @@ def percorrer_tv(base, perfil='googletv-36', out_dir=None, registrar=None, conta
             'achados': achados_globais,
         }
 
+    if aparelho:
+        sessoes.anotar_login(base, aparelho)
     rec('Login concluído com sucesso. Iniciando navegação exclusivamente por D-pad...')
     time.sleep(3)
 
@@ -1783,7 +1802,8 @@ def main():
     except BancadaIndisponivel as erro:
         relatorio = {'perfil': args.perfil, 'estado': VERMELHO, 'motivo': str(erro), 'telas': [], 'achados': []}
     else:
-        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=CONTA, senha=SENHA)
+        relatorio = percorrer_tv(base, perfil=args.perfil, out_dir=out, conta=CONTA, senha=SENHA,
+                                 aparelho=f'TV {uuid.uuid4().hex[:8]}')
 
     json_str = limpo(json.dumps(relatorio, ensure_ascii=False, indent=2))
     (out / 'relatorio.json').write_text(json_str)

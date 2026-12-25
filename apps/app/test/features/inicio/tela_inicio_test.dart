@@ -15,6 +15,7 @@ import 'package:heisuca/features/inicio/destaque.dart';
 import 'package:heisuca/features/inicio/fileira.dart';
 import 'package:heisuca/features/inicio/modelo.dart';
 import 'package:heisuca/features/inicio/tela_inicio.dart';
+import 'package:heisuca/features/veu_do_topo.dart';
 
 import '../../design/componentes/apoio.dart';
 
@@ -365,8 +366,7 @@ void main() {
       return controle;
     }
 
-    double barra(WidgetTester tester) =>
-        tester.widget<AnimatedOpacity>(find.byKey(const ValueKey('veu-do-topo-barra'))).opacity;
+    double barra(WidgetTester tester) => VeuDoTopo.forcaNaTela(tester.element(find.byType(VeuDoTopo)));
     double fundoDosBotoes(WidgetTester tester) => tester.getRect(find.byTooltip('Buscar')).bottom;
 
     for (final letra in [1.0, 2.0]) {
@@ -383,8 +383,8 @@ void main() {
         expect(barra(tester), 0, reason: 'só a arte passou por baixo dos botões');
 
         controle.jumpTo(ateEncostar);
-        await tester.pumpAndSettle();
-        expect(barra(tester), 1, reason: 'o título encostou nos botões');
+        await tester.pump();
+        expect(barra(tester), 1, reason: 'o título encostou nos botões: nem um quadro sem a barra');
 
         controle.jumpTo(0);
         await tester.pumpAndSettle();
@@ -398,7 +398,7 @@ void main() {
       await tester.pumpAndSettle();
       final ateEncostar = tester.getRect(find.text(semSinopse.titulo)).top - fundoDosBotoes(tester);
 
-      controle.jumpTo(ateEncostar - 60);
+      controle.jumpTo(ateEncostar - 80);
       await tester.pumpAndSettle();
       expect(barra(tester), 0, reason: 'este título não tem sinopse: o texto começa mais embaixo');
       controle.jumpTo(ateEncostar);

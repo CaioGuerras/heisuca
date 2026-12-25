@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FrameTiming;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -19,6 +20,7 @@ import 'package:heisuca/profiles/plex_home_service.dart';
 import 'package:heisuca/providers/catalog_sources_provider.dart';
 import 'package:heisuca/providers/playback_state_provider.dart';
 import 'package:heisuca/screens/main_screen.dart';
+import 'package:heisuca/services/fluidez_da_tela.dart';
 import 'package:heisuca/services/offline_watch_sync_service.dart';
 import 'package:heisuca/services/settings_service.dart' as settings;
 import 'package:heisuca/utils/platform_detector.dart';
@@ -290,5 +292,98 @@ void main() {
       FlutterError.onError = gancho;
     }
     expect(SemRastro.ativo, isFalse);
+  }, variant: celular);
+
+  testWidgets('a medida de fluidez para de ouvir os quadros no fim', (tester) async {
+    await montar(tester);
+    void quadro() => tester.platformDispatcher.onReportTimings!([
+      FrameTiming(
+        vsyncStart: 0,
+        buildStart: 0,
+        buildFinish: 9000,
+        rasterStart: 9000,
+        rasterFinish: 12000,
+        rasterFinishWallTime: 12000,
+      ),
+    ]);
+    final outro = FluidezDaTela()..ligar();
+    addTearDown(outro.desligar);
+    piloto
+      ..preparar()
+      ..comecarMedida();
+    quadro();
+    expect(piloto.quadrosMedidos, 1);
+    final fim = piloto.encerrar();
+    await _quadros(tester, 4);
+    await fim;
+    quadro();
+    expect(piloto.quadrosMedidos, 1);
+    expect(outro.quadros, 2, reason: 'só a medida do teste para');
+  }, variant: celular);
+
+  testWidgets('depois de encerrar, o que sobrou de um passo não gira mais a tela', (tester) async {
+    await montar(tester);
+    piloto
+      ..preparar()
+      ..girar(deitada: true);
+    final fim = piloto.encerrar();
+    await _quadros(tester, 4);
+    await fim;
+    expect(saidas, contains('SystemChrome.setPreferredOrientations'));
+    saidas.clear();
+    piloto.girar(deitada: false);
+    await tester.pump();
+    expect(saidas, isNot(contains('SystemChrome.setPreferredOrientations')));
+  }, variant: celular);
+
+  testWidgets('se o app não voltou ao Início, o encerramento avisa', (tester) async {
+    await montar(tester);
+    piloto.preparar();
+    unawaited(
+      navegador.currentState!.push(
+        MaterialPageRoute<void>(builder: (_) => const PopScope(canPop: false, child: Scaffold())),
+      ),
+    );
+    await _quadros(tester, 2);
+    Object? erro;
+    var acabou = false;
+    unawaited(
+      piloto
+          .encerrar()
+          .catchError((Object e) {
+            erro = e;
+          })
+          .whenComplete(() => acabou = true),
+    );
+    await _quadros(tester, 20);
+    expect(acabou, isTrue);
+    expect(erro, isA<StateError>());
+    expect(SemRastro.ativo, isFalse, reason: 'o resto volta ao normal mesmo assim');
+  }, variant: celular);
+
+  testWidgets('quem saiu do app no meio só vê o aviso se ele não voltar ao Início', (tester) async {
+    await montar(tester);
+    piloto.preparar();
+    await ate(tester, () => piloto.tocarAba(1) && piloto.abaAberta == 1, 'a aba não abriu');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    Object? erro;
+    var acabou = false;
+    unawaited(
+      piloto
+          .encerrar()
+          .catchError((Object e) {
+            erro = e;
+          })
+          .whenComplete(() => acabou = true),
+    );
+    await _quadros(tester, 20);
+    expect(SemRastro.ativo, isFalse, reason: 'o que é da pessoa volta mesmo com o app escondido');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _quadros(tester, 4);
+    expect(acabou, isTrue);
+    expect(erro, isNull);
+    expect(piloto.noInicio, isTrue);
   }, variant: celular);
 }

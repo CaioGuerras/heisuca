@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../cgflix/search/cgflix_search_extras.dart';
@@ -120,6 +121,7 @@ class PilotoDoCelular implements PilotoDoApp {
       // Só depois de fechar a busca: ela ainda pode guardar o que o teste procurou.
       if (_historico case final historico?) await cgflixWriteSearchHistory(await historico);
     } finally {
+      _fluidez?.desligar();
       _girou = false;
       _historico = null;
       FlutterError.onError = _ganchoDeAntes;
@@ -127,6 +129,10 @@ class PilotoDoCelular implements PilotoDoApp {
       SemRastro.desligar();
       _preparado = false;
     }
+    if (noInicio) return;
+    // Com o app escondido a tela não anda: só dá para saber quando a pessoa volta.
+    await SchedulerBinding.instance.endOfFrame;
+    if (!noInicio) throw StateError('o app não voltou ao Início');
   }
 
   @override
@@ -480,6 +486,8 @@ class PilotoDoCelular implements PilotoDoApp {
 
   @override
   void girar({required bool deitada}) {
+    // Um passo largado pode chegar aqui depois do fim, e prenderia a tela da pessoa.
+    if (!_preparado) return;
     _girou = true;
     unawaited(
       deitada
@@ -491,7 +499,10 @@ class PilotoDoCelular implements PilotoDoApp {
   FluidezDaTela? _fluidez;
 
   @override
-  void comecarMedida() => _fluidez = FluidezDaTela()..ligar();
+  void comecarMedida() {
+    _fluidez?.desligar();
+    _fluidez = FluidezDaTela()..ligar();
+  }
 
   @override
   Future<void> rolarInicio({required bool paraBaixo}) {

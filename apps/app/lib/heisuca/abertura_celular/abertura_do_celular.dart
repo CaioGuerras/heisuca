@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../services/device_performance.dart';
 import '../../services/settings_service.dart';
-import '../heisuca_news.dart';
 import 'cena_da_abertura.dart';
 
 /// A abertura do celular: inteira na primeira vez depois de instalar ou atualizar, curta nas outras.
@@ -36,7 +36,10 @@ class _AberturaDoCelularState extends State<AberturaDoCelular> with SingleTicker
   late final Ticker _ticker = createTicker(_andar);
   Timer? _limite;
   CenaDaAbertura? _cena;
-  bool _comecou = false, _curta = true, _parada = false;
+  bool _comecou = false, _parada = false;
+
+  /// Nulo enquanto não se sabe qual das duas mostrar.
+  bool? _curta;
   Duration _antes = Duration.zero;
   double _t = 0, _lacos = 0;
 
@@ -49,24 +52,39 @@ class _AberturaDoCelularState extends State<AberturaDoCelular> with SingleTicker
     if (_comecou) return;
     _comecou = true;
     if (DevicePerformance.isReduced || MediaQuery.disableAnimationsOf(context)) {
-      _parada = true;
+      _parada = _curta = true;
       _t = _depoisDoFim;
       scheduleMicrotask(_avisar);
       return;
     }
-    _curta = !_primeiraVezNestaVersao();
     HapticFeedback.lightImpact();
-    _ticker.start();
-    // Em aparelho lento a história anda mais devagar que o relógio; o app não espera por ela.
-    _limite = Timer(Duration(milliseconds: _curta ? 2650 : 7800), _terminar);
-    unawaited(_esperar());
+    unawaited(_comecar());
   }
 
-  bool _primeiraVezNestaVersao() {
+  Future<void> _comecar() async {
+    final inteira = await _primeiraVezNestaVersao();
+    if (!mounted) return;
+    setState(() => _curta = !inteira);
+    _ticker.start();
+    // Em aparelho lento a história anda mais devagar que o relógio; o app não espera por ela.
+    _limite = Timer(Duration(milliseconds: inteira ? 7800 : 2650), _terminar);
+    await _esperar();
+  }
+
+  /// Vale a compilação instalada: duas versões de teste podem ter o mesmo número de versão.
+  Future<bool> _primeiraVezNestaVersao() async {
     final prefs = SettingsService.instanceOrNull?.prefs;
-    if (prefs == null || prefs.getString(AberturaDoCelular._chaveDaVersao) == heisucaNewsVersion) return false;
-    unawaited(prefs.setString(AberturaDoCelular._chaveDaVersao, heisucaNewsVersion));
-    return true;
+    if (prefs == null) return false;
+    try {
+      final app = await PackageInfo.fromPlatform().timeout(const Duration(milliseconds: 500));
+      if (app.buildNumber.isEmpty) return false;
+      final instalada = '${app.version}+${app.buildNumber}';
+      if (prefs.getString(AberturaDoCelular._chaveDaVersao) == instalada) return false;
+      unawaited(prefs.setString(AberturaDoCelular._chaveDaVersao, instalada));
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> _esperar() async {
@@ -121,11 +139,11 @@ class _AberturaDoCelularState extends State<AberturaDoCelular> with SingleTicker
     }
   }
 
-  CenaDaAbertura _cenaPara(Size tela, double pontosPorPixel) {
+  CenaDaAbertura _cenaPara(Size tela, double pontosPorPixel, bool curta) {
     final cena = _cena;
     if (cena != null && cena.tela == tela) return cena;
     cena?.dispose();
-    return _cena = CenaDaAbertura(tela, pontosPorPixel, curta: _curta);
+    return _cena = CenaDaAbertura(tela, pontosPorPixel, curta: curta);
   }
 
   @override
@@ -160,9 +178,10 @@ class _AberturaDoCelularState extends State<AberturaDoCelular> with SingleTicker
             child: LayoutBuilder(
               builder: (context, limites) {
                 final tela = limites.biggest;
+                final curta = _curta;
                 // Antes da primeira medida do Android a janela pode vir com tamanho zero.
-                if (tela.isEmpty || !tela.isFinite) return const SizedBox.expand();
-                final cena = _cenaPara(tela, pontosPorPixel);
+                if (curta == null || tela.isEmpty || !tela.isFinite) return const SizedBox.expand();
+                final cena = _cenaPara(tela, pontosPorPixel, curta);
                 return CustomPaint(size: tela, painter: _Pintor((c) => _pintar(c, cena), _quadro));
               },
             ),

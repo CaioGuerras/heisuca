@@ -72,6 +72,12 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// O segundo passo nunca responde: o teste espera um pouco por ele antes de encerrar.
+  Future<void> interromperDeVez(WidgetTester tester) async {
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pumpAndSettle();
+  }
+
   testWidgets('enquanto roda, o aviso diz o passo e não fica na frente do toque', (tester) async {
     await abrir(tester);
     unawaited(teste.rodar());
@@ -123,7 +129,7 @@ void main() {
     unawaited(teste.rodar());
     await tester.pump(const Duration(seconds: 2));
     await tester.tapAt(const Offset(200, 200));
-    await tester.pumpAndSettle();
+    await interromperDeVez(tester);
 
     expect(toquesNoApp, 0);
     expect(find.text('Interrompido no passo 2 de 3'), findsOneWidget);
@@ -147,7 +153,7 @@ void main() {
     for (final estado in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
       tester.binding.handleAppLifecycleStateChanged(estado);
     }
-    await tester.pumpAndSettle();
+    await interromperDeVez(tester);
     expect(find.text('Interrompido no passo 2 de 3'), findsOneWidget);
   });
 

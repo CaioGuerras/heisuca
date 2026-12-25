@@ -3,15 +3,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/heisuca/abertura_celular/abertura_do_celular.dart';
-import 'package:heisuca/heisuca/heisuca_news.dart';
 import 'package:heisuca/services/device_performance.dart';
 import 'package:heisuca/services/settings_service.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../test_helpers/prefs.dart';
+
+void instalar(String versao, String compilacao) => PackageInfo.setMockInitialValues(
+  appName: 'Heisuca',
+  packageName: 'app.heisuca.player',
+  version: versao,
+  buildNumber: compilacao,
+  buildSignature: '',
+);
 
 void main() {
   setUp(() async {
     resetSharedPreferencesForTest();
+    instalar('2.0.57', '3043');
     await SettingsService.getInstance();
   });
   tearDown(DevicePerformance.debugReset);
@@ -55,13 +64,22 @@ void main() {
 
   testWidgets('volta a ser inteira quando o app é atualizado', (tester) async {
     final prefs = SettingsService.instanceOrNull!.prefs;
-    await prefs.setString('heisuca.abertura.versao', '1.0.0');
+    await prefs.setString('heisuca.abertura.versao', '2.0.57+3042');
     final terminou = await abrir(tester);
     await andar(tester, 3);
     expect(terminou(), 0);
-    expect(prefs.getString('heisuca.abertura.versao'), heisucaNewsVersion);
+    expect(prefs.getString('heisuca.abertura.versao'), '2.0.57+3043');
     await andar(tester, 4);
     expect(terminou(), 1);
+    await fechar(tester);
+  });
+
+  testWidgets('sem saber a versão instalada, abre a curta e não guarda nada', (tester) async {
+    PackageInfo.setMockInitialValues(appName: '', packageName: '', version: '', buildNumber: '', buildSignature: '');
+    final terminou = await abrir(tester);
+    await andar(tester, 2);
+    expect(terminou(), 1);
+    expect(SettingsService.instanceOrNull!.prefs.getString('heisuca.abertura.versao'), isNull);
     await fechar(tester);
   });
 
@@ -80,7 +98,7 @@ void main() {
   });
 
   testWidgets('espera o Início carregar, mas não mais que 4 s', (tester) async {
-    await SettingsService.instanceOrNull!.prefs.setString('heisuca.abertura.versao', heisucaNewsVersion);
+    await SettingsService.instanceOrNull!.prefs.setString('heisuca.abertura.versao', '2.0.57+3043');
     final inicio = Completer<bool>();
     var terminou = await abrir(tester, preload: inicio.future);
     await andar(tester, 2.5);
@@ -99,7 +117,7 @@ void main() {
   });
 
   testWidgets('erro no Início não prende a abertura', (tester) async {
-    await SettingsService.instanceOrNull!.prefs.setString('heisuca.abertura.versao', heisucaNewsVersion);
+    await SettingsService.instanceOrNull!.prefs.setString('heisuca.abertura.versao', '2.0.57+3043');
     final terminou = await abrir(tester, preload: Future<bool>.delayed(Duration.zero, () => throw StateError('rede')));
     await andar(tester, 2);
     expect(terminou(), 1);

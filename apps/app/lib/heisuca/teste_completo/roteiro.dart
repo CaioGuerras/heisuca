@@ -130,6 +130,9 @@ class Roteiro extends ChangeNotifier {
   final void Function()? preparar;
   final Future<void> Function() encerrar;
 
+  /// Quanto se espera um passo largado desfazer o que fez (voltar a tela em pé, por exemplo).
+  static const _paraDesfazer = Duration(milliseconds: 500);
+
   FaseDoRoteiro _fase = FaseDoRoteiro.parado;
   late List<ResultadoDoPasso> _resultados = _emBranco();
   int _atual = 0;
@@ -221,10 +224,11 @@ class Roteiro extends ChangeNotifier {
       () => terminar(resultado(EstadoDoPasso.falhou, 'passou de ${passo.limite.inSeconds} s sem terminar')),
     );
     unawaited(interrupcao.then((_) => terminar(ResultadoDoPasso(nome: passo.nome))));
-    unawaited(corpo().then(terminar));
+    final acabou = corpo().then(terminar);
     final r = await fim.future;
     limite.cancel();
     execucao._vale = false;
+    await acabou.timeout(_paraDesfazer, onTimeout: () {});
     return r;
   }
 

@@ -103,6 +103,41 @@ void main() {
     });
   });
 
+  test('interromper espera o passo desfazer o que fez antes de encerrar', () {
+    fakeAsync((async) {
+      final ordem = <String>[];
+      final roteiro = Roteiro(
+        passos: [
+          passo('Girar', (e) async {
+            try {
+              await e.dormir(const Duration(seconds: 20));
+            } finally {
+              ordem.add('de volta em pé');
+            }
+          }),
+        ],
+        encerrar: () async => ordem.add('fim'),
+      );
+      unawaited(roteiro.rodar());
+      async.elapse(const Duration(milliseconds: 3050));
+      roteiro.interromper();
+      async.elapse(const Duration(seconds: 1));
+      expect(ordem, ['de volta em pé', 'fim']);
+      expect(roteiro.fase, FaseDoRoteiro.interrompido);
+    });
+  });
+
+  test('interromper não espera para sempre por um passo que não responde', () {
+    fakeAsync((async) {
+      final roteiro = Roteiro(passos: [passo('Preso', (e) => Completer<void>().future)], encerrar: () async {});
+      unawaited(roteiro.rodar());
+      async.elapse(const Duration(seconds: 3));
+      roteiro.interromper();
+      async.elapse(const Duration(seconds: 1));
+      expect(roteiro.fase, FaseDoRoteiro.interrompido);
+    });
+  });
+
   test('passo preso num trabalho que não responde cai no limite', () {
     fakeAsync((async) {
       final roteiro = Roteiro(
@@ -110,7 +145,7 @@ void main() {
         encerrar: () async {},
       );
       unawaited(roteiro.rodar());
-      async.elapse(const Duration(seconds: 31));
+      async.elapse(const Duration(seconds: 32));
       expect(roteiro.fase, FaseDoRoteiro.terminado);
       expect(roteiro.resultados.single.motivo, 'passou de 30 s sem terminar');
     });

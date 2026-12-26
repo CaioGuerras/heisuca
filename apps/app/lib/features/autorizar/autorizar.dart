@@ -57,7 +57,9 @@ class AlvoDaAutorizacao {
     // O código vai no endereço do pedido, e o endereço vai para o log.
     LogRedactionManager.registerCustomValue(codigo);
     try {
-      await cliente.cgflixAuthorizeQuickConnect(codigo);
+      if (!await cliente.cgflixAuthorizeQuickConnect(codigo)) {
+        throw const FormatException('A resposta não é a da Conexão Rápida');
+      }
     } on MediaServerHttpException catch (erro) {
       if (erro.statusCode != 401) rethrow;
       var ligada = true;

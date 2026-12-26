@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../design/componentes/botao.dart';
 import '../../design/componentes/pilula_de_escolha.dart';
 import '../../design/forma.dart';
+import '../../design/movimento.dart';
 import '../../design/tema.dart';
 import '../../design/tipo.dart';
 import '../../design/vibracao.dart';
@@ -26,6 +27,7 @@ class TelaAutorizar extends StatefulWidget {
 class _TelaAutorizarState extends State<TelaAutorizar> {
   final _codigo = TextEditingController();
   final _foco = FocusNode();
+  final _campo = GlobalKey();
   late AlvoDaAutorizacao? _alvo = widget.alvos.firstOrNull;
   FalhaDaAutorizacao? _falha;
   bool _desligada = false;
@@ -50,13 +52,13 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
     super.dispose();
   }
 
-  /// Sem resposta não esconde o campo: quem decide é a autorização.
+  /// Sem resposta, ou com ela atrasada, não esconde o campo: quem decide é a autorização.
   Future<void> _conferirSeEstaLigada() async {
     final alvo = _alvo;
     if (alvo == null) return;
     try {
       final ligada = await alvo.ligada();
-      if (mounted && alvo == _alvo && !ligada) setState(() => _desligada = true);
+      if (mounted && alvo == _alvo && !ligada && !_enviando && !_pronto) setState(() => _desligada = true);
     } catch (_) {}
   }
 
@@ -74,7 +76,24 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
     setState(() {
       if (_codigo.text.isNotEmpty) _falha = null;
     });
-    if (_codigo.text.length == casasDoCodigo) unawaited(_autorizar());
+    if (_codigo.text.length != casasDoCodigo) return;
+    // Com mais de uma conta, a pessoa confere em qual a TV vai entrar antes de enviar.
+    if (!_variosServidores) return unawaited(_autorizar());
+    _foco.unfocus();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mostrarOBotao());
+  }
+
+  /// Leva o campo ao topo: a conta e o botão vêm logo abaixo e podem estar fora da tela.
+  void _mostrarOBotao() {
+    final campo = _campo.currentContext;
+    if (campo == null) return;
+    unawaited(
+      Scrollable.ensureVisible(
+        campo,
+        duration: Movimento.reduzido(context) ? Duration.zero : Movimento.troca,
+        curve: Movimento.padrao,
+      ),
+    );
   }
 
   Future<void> _autorizar() async {
@@ -103,7 +122,8 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
         _desligada = erro is ConexaoRapidaDesligada;
         _falha = _desligada ? null : falha;
       });
-      if (!falha.mesmoCodigo) _codigo.clear();
+      if (falha.mesmoCodigo) return;
+      _codigo.clear();
       if (!_desligada) _foco.requestFocus();
     }
   }
@@ -129,6 +149,7 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
         liveRegion: true,
         child: Text(
           'Em alguns segundos ele abre com a sua conta.',
+          semanticsLabel: 'Pronto, o aparelho já pode entrar. Em alguns segundos ele abre com a sua conta.',
           style: Tipo.texto(tema).copyWith(color: tema.texto2),
         ),
       ),
@@ -150,6 +171,21 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
         Text('Nenhum servidor conectado aceita a Conexão Rápida agora.', style: corrido),
       ];
     }
+    final conta = [
+      const SizedBox(height: Forma.espaco4),
+      Text.rich(
+        TextSpan(
+          children: [
+            const TextSpan(text: 'O aparelho vai entrar como '),
+            TextSpan(text: alvo.usuario, style: forte),
+            const TextSpan(text: ', no servidor '),
+            TextSpan(text: _servidor(alvo), style: forte),
+            const TextSpan(text: '.'),
+          ],
+        ),
+        style: corrido,
+      ),
+    ];
     return [
       const SizedBox(height: Forma.espaco4),
       _Passo(
@@ -188,6 +224,7 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
         ),
         const SizedBox(height: Forma.espaco2),
         CampoDeCodigo(
+          key: _campo,
           controle: _codigo,
           foco: _foco,
           rotulo: 'Código da TV',
@@ -205,25 +242,14 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
             cor: tema.erro,
           ),
         ],
-        // O sexto número envia sozinho. Código completo e parado: faltou resposta ou a pessoa trocou de servidor.
+        if (_variosServidores) ...conta,
+        // Com uma conta só, o sexto número envia sozinho: código completo e parado é falta de resposta.
         if (!_enviando && _codigo.text.length == casasDoCodigo)
           Padding(
             padding: const EdgeInsets.only(top: Forma.espaco3),
             child: Botao(rotulo: _falha == null ? 'Autorizar' : 'Tentar de novo', expandido: true, aoTocar: _autorizar),
           ),
-        const SizedBox(height: Forma.espaco4),
-        Text.rich(
-          TextSpan(
-            children: [
-              const TextSpan(text: 'O aparelho vai entrar como '),
-              TextSpan(text: alvo.usuario, style: forte),
-              const TextSpan(text: ', no servidor '),
-              TextSpan(text: _servidor(alvo), style: forte),
-              const TextSpan(text: '.'),
-            ],
-          ),
-          style: corrido,
-        ),
+        if (!_variosServidores) ...conta,
         const SizedBox(height: Forma.espaco3),
         Text(
           'O código vale por poucos minutos. Só autorize um aparelho que esteja com você.',

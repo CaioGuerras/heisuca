@@ -46,7 +46,7 @@ String heisucaPassosDaConexaoRapida() => PlatformDetector.isTvOrDesktopOS()
     ? '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
           '2. Vá em Configurações > Conexão Rápida\n'
           '3. Digite o código acima para autorizar'
-    : '1. Em um aparelho que já entrou, abra o Heisuca\n'
+    : '1. Em outro celular que já entrou, abra o Heisuca\n'
           '2. Toque na sua foto e em "Autorizar aparelho"\n'
           '3. Digite o código acima\n\n'
           'Também vale pelo Jellyfin no navegador, em Quick Connect.';

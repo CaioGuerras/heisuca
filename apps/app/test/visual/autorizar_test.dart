@@ -41,6 +41,13 @@ Future<void> _digitar(WidgetTester tester, String codigo) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+Future<void> _digitarEAutorizar(WidgetTester t) async {
+  await _digitar(t, '482913');
+  await t.pump(const Duration(milliseconds: 400));
+  await t.tap(find.text('Autorizar').hitTestable());
+  await t.pump(const Duration(milliseconds: 400));
+}
+
 void main() {
   setUp(() {
     resetSharedPreferencesForTest();
@@ -117,9 +124,28 @@ void main() {
         ),
         tema: TemaHeisuca.hisui,
         paleta: CgflixPalette.heitor,
-        antes: () => _digitar(t, '482913'),
+        antes: () => _digitarEAutorizar(t),
       ),
     );
+    for (final (nome, tamanho) in [
+      ('n_conferir', const Size(412, 915)),
+      ('o_conferir_pequena', const Size(360, 640)),
+    ]) {
+      testWidgets(
+        'duas contas, antes de autorizar: $nome',
+        (t) => foto(
+          t,
+          nome,
+          TelaAutorizar(alvos: [_alvo('Servidor da casa dos avós'), _alvo('Sala')]),
+          tamanho: tamanho,
+          antes: () async {
+            await _digitar(t, '482913');
+            // A tela rola até o botão.
+            await t.pump(const Duration(milliseconds: 400));
+          },
+        ),
+      );
+    }
     testWidgets(
       'autorizando',
       (t) => foto(
@@ -162,7 +188,7 @@ void main() {
             _alvo('Sala', endereco: 'casa.example.com:8096'),
           ],
         ),
-        antes: () => _digitar(t, '482913'),
+        antes: () => _digitarEAutorizar(t),
       );
       await foto(
         t,

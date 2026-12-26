@@ -95,7 +95,12 @@ class CampoDeCodigo extends StatelessWidget {
 
   TextEditingValue _soOCodigo(TextEditingValue antes, TextEditingValue depois) {
     if (!ativo) return antes;
-    final numeros = soNumeros(depois.text);
+    var numeros = soNumeros(depois.text);
+    // Um código inteiro colado depois do que já estava nas casas vale no lugar dele.
+    if (depois.text.startsWith(antes.text)) {
+      final colado = soNumeros(depois.text.substring(antes.text.length));
+      if (colado.length >= casasDoCodigo) numeros = colado;
+    }
     final codigo = numeros.length > casasDoCodigo ? numeros.substring(0, casasDoCodigo) : numeros;
     return TextEditingValue(
       text: codigo,

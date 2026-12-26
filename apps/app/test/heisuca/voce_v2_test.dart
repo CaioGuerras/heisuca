@@ -257,6 +257,7 @@ void main() {
     CgflixConta.debugOverride = null;
     cgflixApoioDebugOverride = null;
     HeisucaKids.instance.debugReset();
+    PlatformDetector.debugSetIsDesktopOSOverride(null);
   });
 
   group('cada cartão chama a sua ação', () {
@@ -326,6 +327,7 @@ void main() {
     });
 
     testWidgets('"Autorizar aparelho" aparece com um Jellyfin conectado e chama a ação', (tester) async {
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
       final servidores = _Servidores()..serverManager.clientes = {'jf': _jellyfin()};
       addTearDown(servidores.dispose);
       await _montar(tester, chamadas, servidores: servidores);
@@ -341,6 +343,7 @@ void main() {
     });
 
     testWidgets('"Autorizar aparelho" não aparece onde não serve', (tester) async {
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
       final servidores = _Servidores();
       addTearDown(servidores.dispose);
       servidores.serverManager.clientes = {'emby': _emby(), 'plex': _Cliente()};
@@ -356,6 +359,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
       TvDetectionService.debugReset();
+
+      PlatformDetector.debugSetIsDesktopOSOverride(true);
+      await _montar(tester, chamadas, servidores: servidores);
+      expect(find.text('Meus pedidos', skipOffstage: false), findsOneWidget);
+      expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
 
       await HeisucaKids.instance.save(_registro);
       await _montar(tester, chamadas, ativo: _filho, servidores: servidores);

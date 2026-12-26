@@ -186,9 +186,9 @@ class LigacaoDaVoce extends StatelessWidget {
     }
   }
 
-  /// Há conta conectada que possa aprovar outro aparelho? Na TV não: é ela quem pede o código.
+  /// Há conta conectada que possa aprovar outro aparelho? Só no celular: a TV é quem pede o código.
   static bool _podeAutorizar(BuildContext context) {
-    if (PlatformDetector.isTV()) return false;
+    if (PlatformDetector.isTvOrDesktopOS()) return false;
     try {
       return alvosDaAutorizacao(context.watch<MultiServerProvider?>()).isNotEmpty;
     } on ProviderNotFoundException {

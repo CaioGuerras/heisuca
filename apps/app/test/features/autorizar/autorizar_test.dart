@@ -21,6 +21,7 @@ MediaServerHttpException _rede(MediaServerHttpErrorType tipo) => MediaServerHttp
   int autorizacao = 200,
   Object? ligada = true,
   int statusLigada = 200,
+  String? pagina,
 }) {
   final pedidos = <http.Request>[];
   final cliente = JellyfinClient.forTesting(
@@ -28,6 +29,7 @@ MediaServerHttpException _rede(MediaServerHttpErrorType tipo) => MediaServerHttp
     httpClient: MockClient((pedido) async {
       pedidos.add(pedido);
       const json = {'content-type': 'application/json'};
+      if (pagina != null) return http.Response(pagina, 200, headers: {'content-type': 'text/html'});
       return switch (pedido.url.path) {
         '/QuickConnect/Authorize' => http.Response('true', autorizacao, headers: json),
         '/QuickConnect/Enabled' => http.Response(jsonEncode(ligada), statusLigada, headers: json),
@@ -71,6 +73,14 @@ void main() {
       expect(await _servidor().$1.ligada(), isTrue);
       expect(await _servidor(ligada: false).$1.ligada(), isFalse);
       await expectLater(_servidor(statusLigada: 503).$1.ligada(), throwsA(isA<MediaServerHttpException>()));
+    });
+
+    test('uma página no lugar da resposta (Wi-Fi com login) não vale como desligada nem como pronto', () async {
+      final (alvo, _) = _servidor(pagina: '<html>Entre no Wi-Fi</html>');
+      await expectLater(alvo.ligada(), throwsA(anything));
+      await expectLater(alvo.autorizar('482913'), throwsA(anything));
+      final falha = FalhaDaAutorizacao.de(await alvo.autorizar('482913').then<Object>((_) => '', onError: (e) => e));
+      expect(falha.mesmoCodigo, isTrue);
     });
 
     test('401 com a função desligada não culpa a sessão', () async {

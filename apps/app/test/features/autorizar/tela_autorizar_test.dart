@@ -10,6 +10,8 @@ import 'package:heisuca/features/autorizar/autorizar.dart';
 import 'package:heisuca/features/autorizar/campo_de_codigo.dart';
 import 'package:heisuca/features/autorizar/tela_autorizar.dart';
 
+import '../../visual/heisuca_snapshot.dart' show heisucaLoadFonts;
+
 class _Servidor {
   _Servidor(this.nome, {this.usuario = 'Ana', this.endereco = 'sala.example.com'});
 
@@ -69,6 +71,12 @@ Future<void> _abrir(
 
 Future<void> _digitar(WidgetTester tester, String texto) async {
   await tester.enterText(find.byType(TextField), texto);
+  await tester.pumpAndSettle();
+}
+
+/// Só vale o botão que está à vista: a pessoa não rola para procurar.
+Future<void> _tocarEm(WidgetTester tester, String botao) async {
+  await tester.tap(find.widgetWithText(Botao, botao).hitTestable());
   await tester.pumpAndSettle();
 }
 
@@ -178,6 +186,8 @@ void main() {
     final casa = _Servidor('Casa', endereco: 'casa.example.com')..resposta = () async => _falhar(500);
     await _abrir(tester, [sala, casa]);
     await _digitar(tester, '482913');
+    await _tocarEm(tester, 'Autorizar');
+    expect(sala.codigos, ['482913']);
     await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Casa'));
     await tester.pumpAndSettle();
     expect(_noCampo(tester), '482913');
@@ -191,14 +201,39 @@ void main() {
     expect(find.widgetWithText(Botao, 'Autorizar'), findsNothing);
   });
 
-  testWidgets('apagar um número tira o botão de enviar', (tester) async {
-    final sala = _Servidor('Sala')
-      ..resposta = () async =>
-          throw MediaServerHttpException(type: MediaServerHttpErrorType.connectionError, message: 'x');
-    await _abrir(tester, [sala, _Servidor('Casa', endereco: 'casa.example.com')]);
+  testWidgets('com mais de uma conta, o sexto número não envia: mostra a conta e espera o toque', (tester) async {
+    final ana = _Servidor('Sala');
+    final bia = _Servidor('Sala', usuario: 'Bia');
+    await _abrir(tester, [ana, bia]);
     await _digitar(tester, '482913');
-    await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Casa'));
+    expect([...ana.codigos, ...bia.codigos], isEmpty);
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isFalse);
+    final conta = find.textContaining('vai entrar como Ana', findRichText: true);
+    expect(tester.getBottomLeft(conta).dy, lessThan(tester.getTopLeft(find.widgetWithText(Botao, 'Autorizar')).dy));
+
+    await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Sala · Bia'));
     await tester.pumpAndSettle();
+    await _tocarEm(tester, 'Autorizar');
+    expect(ana.codigos, isEmpty);
+    expect(bia.codigos, ['482913']);
+  });
+
+  testWidgets('colar um código inteiro troca o que já estava nas casas', (tester) async {
+    final sala = _Servidor('Sala');
+    await _abrir(tester, [sala, _Servidor('Casa')]);
+    await _digitar(tester, '12');
+    await _digitar(tester, '12482 913');
+    expect(_noCampo(tester), '482913');
+    await _digitar(tester, '482913555-666');
+    expect(_noCampo(tester), '555666');
+    await _digitar(tester, '5556667');
+    expect(_noCampo(tester), '555666');
+  });
+
+  testWidgets('apagar um número tira o botão de enviar', (tester) async {
+    await _abrir(tester, [_Servidor('Sala'), _Servidor('Casa', endereco: 'casa.example.com')]);
+    await _digitar(tester, '482913');
+    expect(find.widgetWithText(Botao, 'Autorizar'), findsOneWidget);
     await _digitar(tester, '48291');
     expect(find.widgetWithText(Botao, 'Autorizar'), findsNothing);
   });
@@ -234,6 +269,7 @@ void main() {
     expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isFalse);
 
     await _digitar(tester, '482913');
+    await _tocarEm(tester, 'Autorizar');
     expect(sala.codigos, isEmpty);
     expect(casa.codigos, ['482913']);
     expect(find.textContaining('Veja também se a TV está no servidor Casa.'), findsOneWidget);
@@ -250,6 +286,34 @@ void main() {
     expect(find.byType(CampoDeCodigo), findsOneWidget);
   });
 
+  testWidgets('"desligada" que chega atrasada não derruba o envio nem o "Autorizar outro"', (tester) async {
+    final ligada = Completer<bool>();
+    final envio = Completer<void>();
+    final sala = _Servidor('Sala')
+      ..ligada = (() => ligada.future)
+      ..resposta = () => envio.future;
+    await _abrir(tester, [sala]);
+    await tester.enterText(find.byType(TextField), '482913');
+    await tester.pump();
+    ligada.complete(false);
+    await tester.pump();
+    expect(find.text('Autorizando…'), findsOneWidget);
+    envio.complete();
+    await tester.pumpAndSettle();
+    await _tocarEm(tester, 'Autorizar outro');
+    expect(find.byType(CampoDeCodigo), findsOneWidget);
+  });
+
+  testWidgets('"desligada" que chega depois de pronto não trava o "Autorizar outro"', (tester) async {
+    final ligada = Completer<bool>();
+    await _abrir(tester, [_Servidor('Sala')..ligada = () => ligada.future]);
+    await _digitar(tester, '482913');
+    ligada.complete(false);
+    await tester.pumpAndSettle();
+    await _tocarEm(tester, 'Autorizar outro');
+    expect(find.byType(CampoDeCodigo), findsOneWidget);
+  });
+
   testWidgets('mesmo nome e mesmo usuário em servidores diferentes: o endereço separa', (tester) async {
     final outro = _Servidor('Sala', endereco: 'casa.example.com')..resposta = () async => _falhar(404);
     await _abrir(tester, [_Servidor('Sala'), outro, _Servidor('Quarto', endereco: 'quarto.example.com')]);
@@ -262,7 +326,18 @@ void main() {
       findsOneWidget,
     );
     await _digitar(tester, '482913');
+    await _tocarEm(tester, 'Autorizar');
     expect(find.textContaining('Veja também se a TV está no servidor Sala (casa.example.com).'), findsOneWidget);
+  });
+
+  testWidgets('muitas contas em tela pequena: o botão fica à vista depois do sexto número', (tester) async {
+    final contas = [for (var i = 0; i < 6; i++) _Servidor('Servidor número $i de nome comprido')];
+    await _abrir(tester, contas, tamanho: const Size(360, 640));
+    await tester.scrollUntilVisible(find.byType(CampoDeCodigo), 80, scrollable: find.byType(Scrollable).first);
+    await _digitar(tester, '482913');
+    expect(find.textContaining('vai entrar como', findRichText: true).hitTestable(), findsOneWidget);
+    await _tocarEm(tester, 'Autorizar');
+    expect(contas.first.codigos, ['482913']);
   });
 
   testWidgets('dois usuários no mesmo servidor aparecem com o nome', (tester) async {
@@ -281,6 +356,18 @@ void main() {
     await tester.tap(find.widgetWithText(Botao, 'Concluir'));
     await tester.pumpAndSettle();
     expect(find.text('abrir'), findsOneWidget);
+  });
+
+  testWidgets('pronto é lido em voz alta, e autorizar outro põe o cursor no campo com duas contas', (tester) async {
+    final leitor = tester.ensureSemantics();
+    await _abrir(tester, [_Servidor('Sala'), _Servidor('Casa')]);
+    await _digitar(tester, '482913');
+    await _tocarEm(tester, 'Autorizar');
+    final aviso = find.bySemanticsLabel(RegExp('^Pronto, o aparelho já pode entrar. Em alguns segundos'));
+    expect(tester.getSemantics(aviso), isSemantics(isLiveRegion: true));
+    await _tocarEm(tester, 'Autorizar outro');
+    expect(tester.widget<TextField>(find.byType(TextField)).focusNode!.hasFocus, isTrue);
+    leitor.dispose();
   });
 
   testWidgets('sair durante o envio não quebra', (tester) async {
@@ -302,11 +389,16 @@ void main() {
     ('sumi', TemaHeisuca.sumi),
   ]) {
     testWidgets('letra a 200 % em tela de 320 sem estourar: $nome', (tester) async {
+      // A fonte padrão do teste é bem mais larga que a do app.
+      await tester.runAsync(heisucaLoadFonts);
       final sala = _Servidor('Servidor da sala de casa com nome comprido')..resposta = () async => _falhar(404);
       await _abrir(tester, [sala, _Servidor('Casa')], tema: tema, letra: 2, tamanho: const Size(320, 640));
       expect(tester.takeException(), isNull);
       await tester.scrollUntilVisible(find.byType(CampoDeCodigo), 120, scrollable: find.byType(Scrollable).first);
       await _digitar(tester, '482913');
+      expect(tester.takeException(), isNull);
+      await _tocarEm(tester, 'Autorizar');
+      expect(sala.codigos, ['482913']);
       expect(tester.takeException(), isNull);
     });
   }

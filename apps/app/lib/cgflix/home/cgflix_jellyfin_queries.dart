@@ -24,10 +24,17 @@ extension CgflixJellyfinQueries on JellyfinClient {
 
   /// Mesma rota Items/Latest do site, sem transformar novidades em gêneros.
   Future<List<Map<String, dynamic>>> cgflixFetchLatestRaw(String libraryId) async {
-    final response = await _http.get('/Items/Latest', queryParameters: {
-      'UserId': connection.userId, 'ParentId': libraryId, 'Limit': '20',
-      'Fields': '$_hubRowFields,Genres', ...jellyfinImageQueryParameters,
-    }, timeout: const Duration(seconds: 12));
+    final response = await _http.get(
+      '/Items/Latest',
+      queryParameters: {
+        'UserId': connection.userId,
+        'ParentId': libraryId,
+        'Limit': '20',
+        'Fields': '$_hubRowFields,Genres',
+        ...jellyfinImageQueryParameters,
+      },
+      timeout: const Duration(seconds: 12),
+    );
     throwIfHttpError(response);
     final data = response.data;
     return data is List ? data.whereType<Map<String, dynamic>>().toList() : _itemsArray(data);
@@ -74,6 +81,13 @@ extension CgflixJellyfinQueries on JellyfinClient {
       timeout: const Duration(seconds: 10),
     );
     throwIfHttpError(response);
+  }
+
+  /// A Conexão Rápida está ligada neste servidor? Ele responde só `true` ou `false`.
+  Future<bool> cgflixQuickConnectLigado() async {
+    final response = await _http.get('/QuickConnect/Enabled', timeout: const Duration(seconds: 8));
+    throwIfHttpError(response);
+    return response.data == true;
   }
 
   List<MediaItem> cgflixMapItems(Iterable<Map<String, dynamic>> raw) => _mapItems(raw);
@@ -185,7 +199,8 @@ extension CgflixJellyfinQueries on JellyfinClient {
     final data = response.data;
     if (response.statusCode != 200 || data is! Map) throw CgflixKidsException(response.statusCode);
     final token = data['token'], userId = data['usuarioId'], name = data['nome'];
-    if (token is! String || userId is! String || token.isEmpty || userId.isEmpty) throw CgflixKidsException(response.statusCode);
+    if (token is! String || userId is! String || token.isEmpty || userId.isEmpty)
+      throw CgflixKidsException(response.statusCode);
     return (token: token, userId: userId, name: name is String && name.isNotEmpty ? name : 'kids');
   }
 }
@@ -204,4 +219,3 @@ class CgflixKidsException implements Exception {
   @override
   String toString() => 'CgflixKidsException($status)';
 }
-

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:heisuca/cgflix/cgflix_theme.dart';
+import 'package:heisuca/design/componentes/botao.dart';
 import 'package:heisuca/heisuca/heisuca_login_screen.dart';
 import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/utils/platform_detector.dart';
@@ -16,6 +17,7 @@ void main() {
   tearDown(() {
     TvDetectionService.debugReset();
     TvDetectionService.setForceTVSync(false);
+    PlatformDetector.debugSetIsDesktopOSOverride(null);
   });
 
   group('HeisucaLoginScreen F1 QuickConnect TV vs Celular', () {
@@ -29,6 +31,33 @@ void main() {
 
       expect(find.byIcon(Icons.qr_code_2_rounded), findsOneWidget);
       expect(find.byTooltip('Conexão Rápida'), findsOneWidget);
+    });
+
+    testWidgets('no celular o botão diz "Conexão Rápida"; na TV e no computador segue só o ícone', (tester) async {
+      final comNome = find.widgetWithText(Botao, 'Conexão Rápida');
+      for (final (tv, computador) in [(true, false), (false, true)]) {
+        TvDetectionService.debugSetTvOverride(tv);
+        PlatformDetector.debugSetIsDesktopOSOverride(computador);
+        await tester.pumpWidget(_montar(HeisucaLoginScreen(key: UniqueKey())));
+        await tester.pump();
+        expect(find.widgetWithIcon(BotaoDeIcone, Icons.qr_code_2_rounded), findsOneWidget);
+        expect(comNome, findsNothing);
+      }
+      TvDetectionService.debugSetTvOverride(false);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(_montar(HeisucaLoginScreen(key: UniqueKey())));
+      await tester.pump();
+      expect(comNome, findsOneWidget);
+      expect(
+        find.byType(BotaoDeIcone).evaluate().where((e) => (e.widget as BotaoDeIcone).rotulo == 'Conexão Rápida'),
+        isEmpty,
+      );
+      await tester.tap(comNome);
+      await tester.pump();
+      expect(find.text('Digite o endereço do servidor para usar a conexão rápida.'), findsOneWidget);
     });
 
     testWidgets('login em TV exibe o botão de Conexão Rápida (QR)', (tester) async {

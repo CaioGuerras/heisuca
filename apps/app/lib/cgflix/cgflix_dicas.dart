@@ -74,6 +74,13 @@ enum CgflixDica {
     'Veja as opções para sua TV e como entrar com um código.',
     'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
         'use um app compatível com Jellyfin ou Plex.\n\n'
+        'No Jellyfin, escolha Conexão Rápida (Quick Connect) na TV. '
+        'Aqui no celular, toque na sua foto e em "Autorizar aparelho", e digite o código da TV. '
+        'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+        'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+    textoNaTv:
+        'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+        'use um app compatível com Jellyfin ou Plex.\n\n'
         'No Jellyfin, escolha Quick Connect na TV e autorize o código pelo site do servidor onde você já entrou. '
         'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
         'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',

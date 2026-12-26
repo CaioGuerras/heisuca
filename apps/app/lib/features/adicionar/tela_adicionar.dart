@@ -312,7 +312,8 @@ class EtapaDoCodigo extends StatelessWidget {
       filhos: [
         const SizedBox(height: Forma.espaco4),
         Text(
-          'No Jellyfin em que você já entrou, abra o seu perfil, toque em Quick Connect e digite este código.',
+          'Em um aparelho que já entrou, abra o Heisuca, toque na sua foto e em "Autorizar aparelho". '
+          'Depois digite este código. No Jellyfin pelo navegador, a opção fica no seu perfil, em Quick Connect.',
           style: Tipo.texto(tema).copyWith(color: tema.texto2),
         ),
         const SizedBox(height: 36),

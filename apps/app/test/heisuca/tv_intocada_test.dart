@@ -8,6 +8,7 @@ import 'package:heisuca/database/tvos_database_recovery_store.dart';
 import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/exceptions/media_server_exceptions.dart';
 import 'package:heisuca/heisuca/abertura_celular/abertura_do_celular.dart';
+import 'package:heisuca/heisuca/heisuca_login_screen.dart' show heisucaPassosDaConexaoRapida;
 import 'package:heisuca/heisuca/heisuca_opening_splash.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/main.dart';
@@ -71,6 +72,37 @@ void main() {
     }
     em(_Em.celular);
     expect(CgflixDica.navegacao.resumo, 'A barra de baixo leva a Início, Explorar, Minha lista e Baixados.');
+  });
+
+  test('a dica "Ver na TV" só fala de "Autorizar aparelho" no celular, onde a tela existe', () {
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(
+        CgflixDica.verNaTv.texto,
+        'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+        'use um app compatível com Jellyfin ou Plex.\n\n'
+        'No Jellyfin, escolha Quick Connect na TV e autorize o código pelo site do servidor onde você já entrou. '
+        'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+        'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+      );
+    }
+    em(_Em.celular);
+    expect(CgflixDica.verNaTv.texto, contains('toque na sua foto e em "Autorizar aparelho"'));
+    expect(CgflixDica.verNaTv.texto, contains('plex.tv/link'));
+  });
+
+  test('os passos da Conexão Rápida só apontam para o Heisuca no celular', () {
+    for (final aparelho in comoAntes) {
+      em(aparelho);
+      expect(
+        heisucaPassosDaConexaoRapida(),
+        '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
+        '2. Vá em Configurações > Conexão Rápida\n'
+        '3. Digite o código acima para autorizar',
+      );
+    }
+    em(_Em.celular);
+    expect(heisucaPassosDaConexaoRapida(), contains('Toque na sua foto e em "Autorizar aparelho"'));
   });
 
   test('pedido recusado por falta de permissão', () {

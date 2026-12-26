@@ -28,6 +28,9 @@ import '../../screens/updates/update_settings_screen.dart';
 import '../../services/updates/pagina_na_loja.dart';
 import '../../services/updates/update_controller.dart';
 import '../../utils/dialogs.dart';
+import '../../utils/platform_detector.dart';
+import '../autorizar/autorizar.dart';
+import '../autorizar/tela_autorizar.dart';
 import '../tema_da_v2.dart';
 import 'tela_voce.dart';
 
@@ -38,6 +41,7 @@ class AcoesDaVoce {
   const AcoesDaVoce({
     required this.minhaConta,
     required this.meusPedidos,
+    this.autorizarAparelho = _autorizarAparelho,
     required this.perfis,
     required this.modoInfantil,
     required this.perfilInfantil,
@@ -57,6 +61,7 @@ class AcoesDaVoce {
   const AcoesDaVoce.padrao()
     : minhaConta = _minhaConta,
       meusPedidos = _meusPedidos,
+      autorizarAparelho = _autorizarAparelho,
       perfis = _perfis,
       modoInfantil = _modoInfantil,
       perfilInfantil = _perfilInfantil,
@@ -73,6 +78,9 @@ class AcoesDaVoce {
 
   final void Function(BuildContext context) minhaConta;
   final void Function(BuildContext context) meusPedidos;
+
+  /// Aprova o código da Conexão Rápida que apareceu na TV ou em outro aparelho.
+  final void Function(BuildContext context) autorizarAparelho;
   final void Function(BuildContext context, String idDoPerfil) perfis;
   final void Function(BuildContext context) modoInfantil;
   final void Function(BuildContext context, HeisucaKidsRecord perfil) perfilInfantil;
@@ -101,6 +109,17 @@ class AcoesDaVoce {
   }
 
   static void _meusPedidos(BuildContext context) => unawaited(cgflixOpenMyRequests(context));
+
+  static void _autorizarAparelho(BuildContext context) {
+    final alvos = alvosDaAutorizacao(Provider.of<MultiServerProvider?>(context, listen: false));
+    unawaited(
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => SobOTemaDaV2(child: TelaAutorizar(alvos: alvos)),
+        ),
+      ),
+    );
+  }
 
   static void _perfis(BuildContext context, String idDoPerfil) => unawaited(
     Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => HeisucaSecurityScreen(parentId: idDoPerfil))),
@@ -167,6 +186,16 @@ class LigacaoDaVoce extends StatelessWidget {
     }
   }
 
+  /// Há conta conectada que possa aprovar outro aparelho? Na TV não: é ela quem pede o código.
+  static bool _podeAutorizar(BuildContext context) {
+    if (PlatformDetector.isTV()) return false;
+    try {
+      return alvosDaAutorizacao(context.watch<MultiServerProvider?>()).isNotEmpty;
+    } on ProviderNotFoundException {
+      return false;
+    }
+  }
+
   Future<void> _pedirParaSair(BuildContext context) async {
     final confirmou = await acoes.confirmarSaida(context);
     if (confirmou && context.mounted) await acoes.sair(context);
@@ -215,6 +244,14 @@ class LigacaoDaVoce extends StatelessWidget {
               titulo: 'Meus pedidos',
               subtitulo: 'Filmes e séries que você pediu',
               aoTocar: () => acoes.meusPedidos(context),
+            ),
+          if (_podeAutorizar(context))
+            ItemDaVoce(
+              chave: 'autorizar-aparelho',
+              icone: Symbols.connected_tv_rounded,
+              titulo: 'Autorizar aparelho',
+              subtitulo: 'Entrar na TV sem digitar senha',
+              aoTocar: () => acoes.autorizarAparelho(context),
             ),
           ItemDaVoce(
             chave: 'trocar-usuario',

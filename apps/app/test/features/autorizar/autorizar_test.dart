@@ -5,6 +5,7 @@ import 'package:heisuca/exceptions/media_server_exceptions.dart';
 import 'package:heisuca/features/autorizar/autorizar.dart';
 import 'package:heisuca/media/media_browser_dialect.dart';
 import 'package:heisuca/services/jellyfin_client.dart';
+import 'package:heisuca/utils/log_redaction_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
@@ -53,6 +54,17 @@ void main() {
       expect(pedidos.single.method, 'POST');
       expect(pedidos.single.url.path, '/QuickConnect/Authorize');
       expect(pedidos.single.url.queryParameters, {'code': '482913', 'userId': 'ana-1'});
+    });
+
+    test('o código não aparece no log', () async {
+      addTearDown(LogRedactionManager.clearTrackedValues);
+      await _servidor(autorizacao: 500).$1.autorizar('482913').catchError((_) {});
+      expect(LogRedactionManager.redact('POST /QuickConnect/Authorize?code=482913'), isNot(contains('482913')));
+    });
+
+    test('o endereço vem sem o protocolo', () {
+      expect(_servidor().$1.endereco, isNot(contains('://')));
+      expect(_servidor().$1.endereco, isNotEmpty);
     });
 
     test('sabe se a Conexão Rápida está ligada', () async {

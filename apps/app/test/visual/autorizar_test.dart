@@ -22,14 +22,19 @@ const _temas = <(String, TemaHeisuca, CgflixPalette)>[
   ('sumi', TemaHeisuca.sumi, CgflixPalette.sumi),
 ];
 
-AlvoDaAutorizacao _alvo(String servidor, {bool ligada = true, Future<void> Function(String)? autorizar}) =>
-    AlvoDaAutorizacao(
-      chave: servidor,
-      servidor: servidor,
-      usuario: 'ana',
-      ligada: () async => ligada,
-      autorizar: autorizar ?? (_) async {},
-    );
+AlvoDaAutorizacao _alvo(
+  String servidor, {
+  String? endereco,
+  bool ligada = true,
+  Future<void> Function(String)? autorizar,
+}) => AlvoDaAutorizacao(
+  chave: endereco ?? servidor,
+  servidor: servidor,
+  endereco: endereco ?? '${servidor.toLowerCase()}.example.com',
+  usuario: 'ana',
+  ligada: () async => ligada,
+  autorizar: autorizar ?? (_) async {},
+);
 
 Future<void> _digitar(WidgetTester tester, String codigo) async {
   await tester.enterText(find.byType(EditableText), codigo);
@@ -137,6 +142,43 @@ void main() {
       'login com letra grande em tela pequena',
       (t) => foto(t, 'h_login_letra', const HeisucaLoginScreen(), tamanho: const Size(320, 640), letra: 1.6),
     );
+    testWidgets(
+      'login com a maior letra em tela pequena',
+      (t) => foto(t, 'k_login_letra_2', const HeisucaLoginScreen(), tamanho: const Size(320, 640), letra: 2),
+    );
+    testWidgets('sem resposta, servidores de mesmo nome', (t) async {
+      var envios = 0;
+      Future<void> falhar(String _) async => throw MediaServerHttpException(
+        type: MediaServerHttpErrorType.receiveTimeout,
+        statusCode: envios++ == 0 ? null : 500,
+        message: 'x',
+      );
+      await foto(
+        t,
+        'l_sem_resposta',
+        TelaAutorizar(
+          alvos: [
+            _alvo('Sala', endereco: 'sala.example.com', autorizar: falhar),
+            _alvo('Sala', endereco: 'casa.example.com:8096'),
+          ],
+        ),
+        antes: () => _digitar(t, '482913'),
+      );
+      await foto(
+        t,
+        'm_repetido',
+        TelaAutorizar(
+          key: UniqueKey(),
+          alvos: [_alvo('Sala', autorizar: falhar)],
+        ),
+        antes: () async {
+          envios = 0;
+          await _digitar(t, '482913');
+          await t.tap(find.text('Tentar de novo'));
+          await t.pump(const Duration(milliseconds: 400));
+        },
+      );
+    });
     testWidgets(
       'código para mostrar em outro aparelho',
       (t) => foto(t, 'i_codigo', EtapaDoCodigo(codigo: '482913', erro: null, aoCancelar: () {})),

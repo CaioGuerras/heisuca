@@ -1,6 +1,7 @@
 import '../../exceptions/media_server_exceptions.dart';
 import '../../providers/multi_server_provider.dart';
 import '../../services/jellyfin_client.dart';
+import '../../utils/log_redaction_manager.dart';
 
 /// Quantos números tem o código da Conexão Rápida.
 const int casasDoCodigo = 6;
@@ -23,6 +24,7 @@ class AlvoDaAutorizacao {
   const AlvoDaAutorizacao({
     required this.chave,
     required this.servidor,
+    required this.endereco,
     required this.usuario,
     required this.ligada,
     required this.autorizar,
@@ -31,6 +33,7 @@ class AlvoDaAutorizacao {
   factory AlvoDaAutorizacao.doJellyfin(JellyfinClient cliente) => AlvoDaAutorizacao(
     chave: cliente.connection.id,
     servidor: cliente.connection.serverName,
+    endereco: cliente.connection.baseUrl.replaceFirst(RegExp('^https?://'), ''),
     usuario: cliente.connection.userName,
     ligada: cliente.cgflixQuickConnectLigado,
     autorizar: (codigo) => _autorizar(cliente, codigo),
@@ -38,6 +41,9 @@ class AlvoDaAutorizacao {
 
   final String chave;
   final String servidor;
+
+  /// Sem o protocolo. Só aparece quando o nome do servidor e o usuário se repetem.
+  final String endereco;
   final String usuario;
 
   /// O servidor aceita a Conexão Rápida agora?
@@ -48,6 +54,8 @@ class AlvoDaAutorizacao {
 
   /// O Jellyfin responde 401 tanto para sessão vencida quanto para a função desligada: pergunta de novo para saber.
   static Future<void> _autorizar(JellyfinClient cliente, String codigo) async {
+    // O código vai no endereço do pedido, e o endereço vai para o log.
+    LogRedactionManager.registerCustomValue(codigo);
     try {
       await cliente.cgflixAuthorizeQuickConnect(codigo);
     } on MediaServerHttpException catch (erro) {
@@ -74,7 +82,9 @@ List<AlvoDaAutorizacao> alvosDaAutorizacao(MultiServerProvider? servidores) => [
 class FalhaDaAutorizacao {
   const FalhaDaAutorizacao(this.mensagem, {this.mesmoCodigo = false});
 
-  factory FalhaDaAutorizacao.de(Object erro) {
+  /// [repetido]: este código já foi enviado a este servidor e a resposta não chegou. O primeiro envio pode ter
+  /// valido, e o servidor recusa o segundo: culpar o código seria mentira.
+  factory FalhaDaAutorizacao.de(Object erro, {bool repetido = false}) {
     if (erro is ConexaoRapidaDesligada) return desligada;
     if (erro is SessaoVencida) return _sessao;
     if (erro is! MediaServerHttpException) return _semMotivo;
@@ -85,11 +95,11 @@ class FalhaDaAutorizacao {
         MediaServerHttpErrorType.connectionError => _semRede,
         _ => _semMotivo,
       },
-      400 || 404 => _codigo,
+      400 || 404 => repetido ? _talvezJaEntrou : _codigo,
       401 => _sessao,
       403 => _semPermissao,
       502 || 503 || 504 => _servidorFora,
-      >= 500 => _recusado,
+      >= 500 => repetido ? _talvezJaEntrou : _recusado,
       _ => _semMotivo,
     };
   }
@@ -108,6 +118,9 @@ class FalhaDaAutorizacao {
   );
   static const _semPermissao = FalhaDaAutorizacao('A sua conta não pode autorizar aparelhos neste servidor.');
   static const _recusado = FalhaDaAutorizacao('O servidor não aceitou esse código. Peça um código novo no aparelho.');
+  static const _talvezJaEntrou = FalhaDaAutorizacao(
+    'O servidor não aceitou o código outra vez. Veja se o aparelho já entrou. Se não entrou, peça um código novo nele.',
+  );
   static const _servidorFora = FalhaDaAutorizacao(
     'O servidor não respondeu agora. Tente de novo em instantes.',
     mesmoCodigo: true,

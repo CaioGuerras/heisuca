@@ -28,6 +28,7 @@ class Botao extends StatelessWidget {
     this.icone,
     this.tipo = TipoDeBotao.principal,
     this.expandido = false,
+    this.linhas = 1,
     this.vibracao,
     this.foco,
     this.focoInicial = false,
@@ -50,6 +51,9 @@ class Botao extends StatelessWidget {
 
   /// Ocupa toda a largura disponível.
   final bool expandido;
+
+  /// Em quantas linhas o [rotulo] pode quebrar antes de ser cortado (letra grande em tela estreita).
+  final int linhas;
   final Vibracao? vibracao;
 
   static const double altura = Forma.toqueMinimo;
@@ -76,7 +80,10 @@ class Botao extends StatelessWidget {
       child: Container(
         constraints: const BoxConstraints(minHeight: altura, minWidth: altura),
         width: expandido ? double.infinity : null,
-        padding: EdgeInsets.symmetric(horizontal: tipo == TipoDeBotao.discreto ? Forma.espaco3 : Forma.espaco6),
+        padding: EdgeInsets.symmetric(
+          horizontal: tipo == TipoDeBotao.discreto ? Forma.espaco3 : Forma.espaco6,
+          vertical: linhas > 1 ? Forma.espaco2 : 0,
+        ),
         decoration: ShapeDecoration(color: fundo, shape: forma),
         child: Row(
           mainAxisSize: expandido ? MainAxisSize.max : MainAxisSize.min,
@@ -87,7 +94,13 @@ class Botao extends StatelessWidget {
               const SizedBox(width: Forma.espaco2),
             ],
             Flexible(
-              child: Text(rotulo, style: texto, maxLines: 1, overflow: TextOverflow.ellipsis),
+              child: Text(
+                rotulo,
+                style: texto,
+                maxLines: linhas,
+                overflow: TextOverflow.ellipsis,
+                textWidthBasis: linhas > 1 ? TextWidthBasis.longestLine : null,
+              ),
             ),
           ],
         ),

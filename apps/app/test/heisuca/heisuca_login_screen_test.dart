@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,7 @@ import 'package:heisuca/services/settings_service.dart';
 import 'package:heisuca/utils/platform_detector.dart';
 
 import '../test_helpers/prefs.dart';
+import '../visual/heisuca_snapshot.dart';
 
 Widget _montar(Widget child) => MaterialApp(theme: cgflixAppTheme(CgflixThemeVariant.isis), home: child);
 
@@ -58,6 +60,36 @@ void main() {
       await tester.tap(comNome);
       await tester.pump();
       expect(find.text('Digite o endereço do servidor para usar a conexão rápida.'), findsOneWidget);
+    });
+
+    testWidgets('com letra grande em tela estreita o botão cabe e continua fácil de tocar', (tester) async {
+      await tester.runAsync(heisucaLoadFonts);
+      TvDetectionService.debugSetTvOverride(false);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final letra in [1.0, 1.6, 2.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: cgflixAppTheme(CgflixThemeVariant.isis),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(letra)),
+              child: child!,
+            ),
+            home: HeisucaLoginScreen(key: UniqueKey()),
+          ),
+        );
+        await tester.pump();
+        final area = tester.getRect(find.widgetWithText(Botao, 'Conexão Rápida'));
+        expect(area.height, greaterThanOrEqualTo(48), reason: 'letra $letra');
+        expect(area.left, greaterThanOrEqualTo(0));
+        expect(area.right, lessThanOrEqualTo(320));
+        // O nome sai na letra pedida, inteiro: nem encolhido, nem com reticências.
+        final nome = tester.renderObject<RenderParagraph>(find.text('Conexão Rápida'));
+        expect(nome.didExceedMaxLines, isFalse, reason: 'letra $letra');
+        expect(MatrixUtils.getAsTranslation(nome.getTransformTo(null)), isNotNull, reason: 'letra $letra');
+      }
     });
 
     testWidgets('login em TV exibe o botão de Conexão Rápida (QR)', (tester) async {

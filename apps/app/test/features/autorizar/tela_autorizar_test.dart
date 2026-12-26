@@ -11,17 +11,19 @@ import 'package:heisuca/features/autorizar/campo_de_codigo.dart';
 import 'package:heisuca/features/autorizar/tela_autorizar.dart';
 
 class _Servidor {
-  _Servidor(this.nome, {this.usuario = 'Ana'});
+  _Servidor(this.nome, {this.usuario = 'Ana', this.endereco = 'sala.example.com'});
 
   final String nome;
   final String usuario;
+  final String endereco;
   final codigos = <String>[];
   Future<bool> Function() ligada = () async => true;
   Future<void> Function() resposta = () async {};
 
   late final alvo = AlvoDaAutorizacao(
-    chave: '$nome/$usuario',
+    chave: '$endereco/$usuario',
     servidor: nome,
+    endereco: endereco,
     usuario: usuario,
     ligada: () => ligada(),
     autorizar: (codigo) {
@@ -147,6 +149,60 @@ void main() {
     expect(find.text('Pronto, o aparelho já pode entrar'), findsOneWidget);
   });
 
+  testWidgets('a resposta se perdeu e a repetição foi recusada: manda olhar o aparelho antes', (tester) async {
+    final sala = _Servidor('Sala')
+      ..resposta = () async =>
+          throw MediaServerHttpException(type: MediaServerHttpErrorType.receiveTimeout, message: 'x');
+    for (final status in [500, 404]) {
+      await _abrir(tester, [sala]);
+      sala.resposta = () async =>
+          throw MediaServerHttpException(type: MediaServerHttpErrorType.receiveTimeout, message: 'x');
+      await _digitar(tester, '482913');
+      sala.resposta = () async => _falhar(status);
+      await tester.tap(find.widgetWithText(Botao, 'Tentar de novo'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Veja se o aparelho já entrou'), findsOneWidget, reason: '$status');
+      expect(_noCampo(tester), '');
+
+      // Outro código recusado é outra história.
+      await _digitar(tester, '555666');
+      expect(find.textContaining('Veja se o aparelho já entrou'), findsNothing, reason: '$status');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('sem rede e troca de servidor: o código fica e só vai com um toque', (tester) async {
+    final sala = _Servidor('Sala')
+      ..resposta = () async =>
+          throw MediaServerHttpException(type: MediaServerHttpErrorType.connectionError, message: 'x');
+    final casa = _Servidor('Casa', endereco: 'casa.example.com')..resposta = () async => _falhar(500);
+    await _abrir(tester, [sala, casa]);
+    await _digitar(tester, '482913');
+    await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Casa'));
+    await tester.pumpAndSettle();
+    expect(_noCampo(tester), '482913');
+    expect(casa.codigos, isEmpty);
+    expect(find.widgetWithText(Botao, 'Tentar de novo'), findsNothing);
+
+    await tester.tap(find.widgetWithText(Botao, 'Autorizar'));
+    await tester.pumpAndSettle();
+    expect(casa.codigos, ['482913']);
+    expect(find.textContaining('Veja se o aparelho já entrou'), findsNothing);
+    expect(find.widgetWithText(Botao, 'Autorizar'), findsNothing);
+  });
+
+  testWidgets('apagar um número tira o botão de enviar', (tester) async {
+    final sala = _Servidor('Sala')
+      ..resposta = () async =>
+          throw MediaServerHttpException(type: MediaServerHttpErrorType.connectionError, message: 'x');
+    await _abrir(tester, [sala, _Servidor('Casa', endereco: 'casa.example.com')]);
+    await _digitar(tester, '482913');
+    await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Casa'));
+    await tester.pumpAndSettle();
+    await _digitar(tester, '48291');
+    expect(find.widgetWithText(Botao, 'Autorizar'), findsNothing);
+  });
+
   testWidgets('desligada no servidor: explica e não pede código', (tester) async {
     await _abrir(tester, [_Servidor('Sala')..ligada = () async => false]);
     expect(find.textContaining('está desligada neste servidor'), findsOneWidget);
@@ -192,6 +248,21 @@ void main() {
     resposta.complete(false);
     await tester.pumpAndSettle();
     expect(find.byType(CampoDeCodigo), findsOneWidget);
+  });
+
+  testWidgets('mesmo nome e mesmo usuário em servidores diferentes: o endereço separa', (tester) async {
+    final outro = _Servidor('Sala', endereco: 'casa.example.com')..resposta = () async => _falhar(404);
+    await _abrir(tester, [_Servidor('Sala'), outro, _Servidor('Quarto', endereco: 'quarto.example.com')]);
+    expect(find.widgetWithText(PilulaDeEscolha, 'Sala (sala.example.com) · Ana'), findsOneWidget);
+    expect(find.widgetWithText(PilulaDeEscolha, 'Quarto'), findsOneWidget);
+    await tester.tap(find.widgetWithText(PilulaDeEscolha, 'Sala (casa.example.com) · Ana'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('vai entrar como Ana, no servidor Sala (casa.example.com).', findRichText: true),
+      findsOneWidget,
+    );
+    await _digitar(tester, '482913');
+    expect(find.textContaining('Veja também se a TV está no servidor Sala (casa.example.com).'), findsOneWidget);
   });
 
   testWidgets('dois usuários no mesmo servidor aparecem com o nome', (tester) async {

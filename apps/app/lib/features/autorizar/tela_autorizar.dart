@@ -32,6 +32,9 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
   bool _enviando = false;
   bool _pronto = false;
 
+  /// Servidor e código dos envios que ficaram sem resposta: podem ter valido.
+  final _semResposta = <(String, String)>{};
+
   bool get _variosServidores => widget.alvos.length > 1;
 
   @override
@@ -68,13 +71,16 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
   }
 
   void _aoMudar() {
-    if (_codigo.text.isNotEmpty && _falha != null) setState(() => _falha = null);
+    setState(() {
+      if (_codigo.text.isNotEmpty) _falha = null;
+    });
     if (_codigo.text.length == casasDoCodigo) unawaited(_autorizar());
   }
 
   Future<void> _autorizar() async {
     final alvo = _alvo;
     if (alvo == null || _enviando || _codigo.text.length != casasDoCodigo) return;
+    final envio = (alvo.chave, _codigo.text);
     setState(() {
       _enviando = true;
       _falha = null;
@@ -82,7 +88,7 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
     try {
       await alvo.autorizar(_codigo.text);
       if (!mounted) return;
-      Vibracao.confirmar.tocar();
+      unawaited(Vibracao.confirmar.tocar());
       _foco.unfocus();
       setState(() {
         _enviando = false;
@@ -90,7 +96,8 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
       });
     } catch (erro) {
       if (!mounted) return;
-      final falha = FalhaDaAutorizacao.de(erro);
+      final falha = FalhaDaAutorizacao.de(erro, repetido: _semResposta.contains(envio));
+      if (falha.mesmoCodigo) _semResposta.add(envio);
       setState(() {
         _enviando = false;
         _desligada = erro is ConexaoRapidaDesligada;
@@ -193,16 +200,17 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
         if (_falha case final falha?) ...[
           _Aviso(
             _variosServidores && !falha.mesmoCodigo
-                ? '${falha.mensagem} Veja também se a TV está no servidor ${alvo.servidor}.'
+                ? '${falha.mensagem} Veja também se a TV está no servidor ${_servidor(alvo)}.'
                 : falha.mensagem,
             cor: tema.erro,
           ),
-          if (falha.mesmoCodigo && _codigo.text.length == casasDoCodigo)
-            Padding(
-              padding: const EdgeInsets.only(top: Forma.espaco3),
-              child: Botao(rotulo: 'Tentar de novo', expandido: true, aoTocar: _autorizar),
-            ),
         ],
+        // O sexto número envia sozinho. Código completo e parado: faltou resposta ou a pessoa trocou de servidor.
+        if (!_enviando && _codigo.text.length == casasDoCodigo)
+          Padding(
+            padding: const EdgeInsets.only(top: Forma.espaco3),
+            child: Botao(rotulo: _falha == null ? 'Autorizar' : 'Tentar de novo', expandido: true, aoTocar: _autorizar),
+          ),
         const SizedBox(height: Forma.espaco4),
         Text.rich(
           TextSpan(
@@ -210,7 +218,7 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
               const TextSpan(text: 'O aparelho vai entrar como '),
               TextSpan(text: alvo.usuario, style: forte),
               const TextSpan(text: ', no servidor '),
-              TextSpan(text: alvo.servidor, style: forte),
+              TextSpan(text: _servidor(alvo), style: forte),
               const TextSpan(text: '.'),
             ],
           ),
@@ -228,7 +236,13 @@ class _TelaAutorizarState extends State<TelaAutorizar> {
   /// O nome do servidor; com dois iguais, o usuário desempata.
   String _nome(AlvoDaAutorizacao alvo) {
     final repetido = widget.alvos.where((outro) => outro.servidor == alvo.servidor).length > 1;
-    return repetido ? '${alvo.servidor} · ${alvo.usuario}' : alvo.servidor;
+    return repetido ? '${_servidor(alvo)} · ${alvo.usuario}' : alvo.servidor;
+  }
+
+  /// O nome do servidor; se outro tem o mesmo nome e o mesmo usuário, o endereço separa os dois.
+  String _servidor(AlvoDaAutorizacao alvo) {
+    final iguais = widget.alvos.where((outro) => outro.servidor == alvo.servidor && outro.usuario == alvo.usuario);
+    return iguais.length > 1 ? '${alvo.servidor} (${alvo.endereco})' : alvo.servidor;
   }
 }
 

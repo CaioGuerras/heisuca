@@ -448,17 +448,15 @@ class _HeisucaLoginScreenState extends State<HeisucaLoginScreen> {
                               : Tooltip(
                                   message: 'Conexão Rápida',
                                   excludeFromSemantics: true,
-                                  // Letra grande em tela estreita: o botão encolhe inteiro, sem cortar o nome.
                                   child: Padding(
                                     padding: const EdgeInsets.only(bottom: Forma.espaco4),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Botao(
-                                        tipo: TipoDeBotao.secundario,
-                                        icone: Icons.qr_code_2_rounded,
-                                        rotulo: 'Conexão Rápida',
-                                        aoTocar: _isLoading ? null : _showQuickConnectModal,
-                                      ),
+                                    child: Botao(
+                                      tipo: TipoDeBotao.secundario,
+                                      icone: Icons.qr_code_2_rounded,
+                                      rotulo: 'Conexão Rápida',
+                                      // Letra grande em tela estreita: o nome quebra, não encolhe nem é cortado.
+                                      linhas: 2,
+                                      aoTocar: _isLoading ? null : _showQuickConnectModal,
                                     ),
                                   ),
                                 ),

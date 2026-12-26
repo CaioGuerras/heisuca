@@ -44,8 +44,10 @@ minimalista, capa em primeiro lugar e nenhum menu entre você e o play.
 | App | Aparelho e download |
 |---|---|
 | Windows | Computador de 64 bits. Versão 2.1.6 estável; baixe pelo [site](https://heisuca.docaio.com.br/#/apps) ou pelos [Releases](https://github.com/CaioGuerras/heisuca/releases/tag/windows-v2.1.6). |
-| Android | Celular e tablet. APK arm64 nos Releases. |
+| Android | Celular e tablet. Pela [Google Play](https://play.google.com/store/apps/details?id=app.heisuca.player) ou APK arm64 nos Releases. |
 | Android TV / Google TV / Fire TV | APK nos Releases. Use o universal para TV box antiga e aparelhos de 32 bits. |
+| TV Samsung | Modelos de 2022 em diante. Baixe pelo [guia da Samsung](https://heisuca.docaio.com.br/tv/#samsung); a instalação usa um computador ou celular Android. |
+| TV LG | Modelos de 2022 em diante. Baixe pelo [guia da LG](https://heisuca.docaio.com.br/tv/#lg), do mesmo jeito; ainda não testado em uma TV LG de verdade. |
 
 Os APKs ficam nos [**Releases**](https://github.com/CaioGuerras/heisuca/releases/latest). Em cada versão há dois
 arquivos:
@@ -107,7 +109,7 @@ Plex, seu ou de alguém que compartilhou com você.
 | Android TV e TV box | em uso — o mesmo código, com interface de controle remoto |
 | Navegador | em uso — [heisuca.docaio.com.br](https://heisuca.docaio.com.br) |
 | TV Samsung | em uso — [`tv`](tv) (TypeScript e Preact), modelos de 2022 em diante; guia em [heisuca.docaio.com.br/tv](https://heisuca.docaio.com.br/tv) |
-| TV LG | disponível — o mesmo código de [`tv`](tv), modelos de 2022 em diante; ainda não testado em uma TV LG de verdade |
+| TV LG | disponível — o mesmo código de [`tv`](tv), modelos de 2022 em diante; guia em [heisuca.docaio.com.br/tv](https://heisuca.docaio.com.br/tv/#lg); ainda não testado em uma TV LG de verdade |
 | iPhone | planejado |
 
 ## Pedir ou relatar

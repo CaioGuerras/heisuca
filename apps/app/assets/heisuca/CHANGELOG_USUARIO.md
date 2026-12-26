@@ -1,3 +1,13 @@
+## 2.0.58 — O que mudou
+
+### Novo
+- Celular: "Autorizar aparelho". Toque na sua foto, digite o código que está na TV e ela entra com a sua conta, sem senha.
+- Celular: na tela de entrar, o botão da Conexão Rápida agora tem nome. Antes era só um desenho.
+
+### Melhor
+- Celular: as ajudas de entrar com código mostram o caminho dentro do app, sem precisar do navegador.
+- Android TV: a ajuda da Conexão Rápida mostra como autorizar pelo Heisuca do celular.
+
 ## 2.0.57 — O que mudou
 
 ### Novo

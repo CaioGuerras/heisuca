@@ -39,6 +39,24 @@ import '../design/tipo.dart';
 import '../features/fundo_tingido.dart';
 import '../features/tema_da_v2.dart';
 
+/// O que fazer com o código da Conexão Rápida.
+///
+/// Quem autoriza é o celular, em "Autorizar aparelho". No computador o texto segue o de antes.
+/// Na TV não há linha em branco: com a letra do sistema em 130% ela empurra o "Cancelar" para fora.
+String heisucaPassosDaConexaoRapida() {
+  const autorizar =
+      '2. Toque na sua foto e em "Autorizar aparelho"\n'
+      '3. Digite o código acima\n';
+  const navegador = 'Também vale pelo Jellyfin no navegador, em Quick Connect.';
+  if (PlatformDetector.isTV()) return '1. No celular em que você já entrou, abra o Heisuca\n$autorizar$navegador';
+  if (PlatformDetector.isDesktopOS()) {
+    return '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
+        '2. Vá em Configurações > Conexão Rápida\n'
+        '3. Digite o código acima para autorizar';
+  }
+  return '1. Em outro celular que já entrou, abra o Heisuca\n$autorizar\n$navegador';
+}
+
 /// Tela de Conexão e Login Heisuca Flagship 2026.
 /// Conexão Rápida (Quick Connect), 3 campos limpos, autenticação direta no Jellyfin
 /// e acesso discreto a outras fontes e servidores locais/nuvem.
@@ -352,7 +370,11 @@ class _HeisucaLoginScreenState extends State<HeisucaLoginScreen> {
                 const SizedBox(height: 12.0),
                 _SourceTile(
                   brandColor: palette.textMuted,
-                  leading: Icon(Icons.folder_shared_rounded, color: palette.textOn(palette.surface, preferred: palette.textMuted), size: 24.0),
+                  leading: Icon(
+                    Icons.folder_shared_rounded,
+                    color: palette.textOn(palette.surface, preferred: palette.textMuted),
+                    size: 24.0,
+                  ),
                   title: 'Pasta de Rede Local (SMB / Samba)',
                   subtitle: 'Em breve · ainda não reproduz por aqui',
                   onTap: null,
@@ -360,7 +382,11 @@ class _HeisucaLoginScreenState extends State<HeisucaLoginScreen> {
                 const SizedBox(height: 12.0),
                 _SourceTile(
                   brandColor: palette.textMuted,
-                  leading: Icon(Icons.cloud_queue_rounded, color: palette.textOn(palette.surface, preferred: palette.textMuted), size: 24.0),
+                  leading: Icon(
+                    Icons.cloud_queue_rounded,
+                    color: palette.textOn(palette.surface, preferred: palette.textMuted),
+                    size: 24.0,
+                  ),
                   title: 'Servidor WebDAV',
                   subtitle: 'Em breve · ainda não reproduz por aqui',
                   onTap: null,
@@ -368,7 +394,11 @@ class _HeisucaLoginScreenState extends State<HeisucaLoginScreen> {
                 const SizedBox(height: 12.0),
                 _SourceTile(
                   brandColor: palette.textMuted,
-                  leading: Icon(Icons.sd_storage_rounded, color: palette.textOn(palette.surface, preferred: palette.textMuted), size: 24.0),
+                  leading: Icon(
+                    Icons.sd_storage_rounded,
+                    color: palette.textOn(palette.surface, preferred: palette.textMuted),
+                    size: 24.0,
+                  ),
                   title: 'Arquivos deste Dispositivo',
                   subtitle: 'Em breve · ainda não reproduz por aqui',
                   onTap: null,
@@ -412,14 +442,30 @@ class _HeisucaLoginScreenState extends State<HeisucaLoginScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        // Quick Connect no canto, no celular e na TV: entrar sem digitar a senha.
+                        // Quick Connect no canto: entrar sem digitar a senha. No celular o botão diz o nome.
                         Align(
                           alignment: Alignment.centerRight,
-                          child: BotaoDeIcone(
-                            icone: Icons.qr_code_2_rounded,
-                            rotulo: 'Conexão Rápida',
-                            aoTocar: _isLoading ? null : _showQuickConnectModal,
-                          ),
+                          child: PlatformDetector.isTvOrDesktopOS()
+                              ? BotaoDeIcone(
+                                  icone: Icons.qr_code_2_rounded,
+                                  rotulo: 'Conexão Rápida',
+                                  aoTocar: _isLoading ? null : _showQuickConnectModal,
+                                )
+                              : Tooltip(
+                                  message: 'Conexão Rápida',
+                                  excludeFromSemantics: true,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(bottom: Forma.espaco4),
+                                    child: Botao(
+                                      tipo: TipoDeBotao.secundario,
+                                      icone: Icons.qr_code_2_rounded,
+                                      rotulo: 'Conexão Rápida',
+                                      // Letra grande em tela estreita: o nome quebra, não encolhe nem é cortado.
+                                      linhas: 2,
+                                      aoTocar: _isLoading ? null : _showQuickConnectModal,
+                                    ),
+                                  ),
+                                ),
                         ),
 
                         AutofillGroup(
@@ -967,7 +1013,7 @@ class _HeisucaQuickConnectModalState extends State<_HeisucaQuickConnectModal> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16.0),
                 child: Text(
-                  '1. No seu computador ou celular, abra o Jellyfin no navegador\n2. Vá em Configurações > Conexão Rápida\n3. Digite o código acima para autorizar',
+                  heisucaPassosDaConexaoRapida(),
                   style: TextStyle(
                     fontFamily: HeisucaTheme.fonteTexto,
                     fontSize: 13.5,

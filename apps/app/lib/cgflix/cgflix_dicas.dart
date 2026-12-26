@@ -74,6 +74,21 @@ enum CgflixDica {
     'Veja as opções para sua TV e como entrar com um código.',
     'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
         'use um app compatível com Jellyfin ou Plex.\n\n'
+        'No Jellyfin, escolha Conexão Rápida (Quick Connect) na TV. '
+        'Aqui no celular, toque na sua foto e em "Autorizar aparelho", e digite o código da TV. '
+        'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+        'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+    textoNaTv:
+        'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+        'use um app compatível com Jellyfin ou Plex.\n\n'
+        'No Jellyfin, escolha Conexão Rápida (Quick Connect) na TV. '
+        'No celular, abra o Heisuca, toque na sua foto e em "Autorizar aparelho", e digite o código da TV. '
+        'Também vale pelo site do servidor onde você já entrou. '
+        'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+        'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+    textoNoComputador:
+        'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+        'use um app compatível com Jellyfin ou Plex.\n\n'
         'No Jellyfin, escolha Quick Connect na TV e autorize o código pelo site do servidor onde você já entrou. '
         'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
         'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
@@ -127,7 +142,15 @@ enum CgflixDica {
         'Como usam mais processamento, gastam mais bateria e podem esquentar celulares mais simples; para voltar ao padrão, basta escolher "Desligado".',
   );
 
-  const CgflixDica(this.icone, this.titulo, this._resumo, this._texto, {this.resumoNaTv, this.textoNaTv});
+  const CgflixDica(
+    this.icone,
+    this.titulo,
+    this._resumo,
+    this._texto, {
+    this.resumoNaTv,
+    this.textoNaTv,
+    this.textoNoComputador,
+  });
   final IconData icone;
   final String titulo;
   final String _resumo;
@@ -137,8 +160,15 @@ enum CgflixDica {
   final String? resumoNaTv;
   final String? textoNaTv;
 
+  /// Só quando o computador pede frase diferente da TV.
+  final String? textoNoComputador;
+
   String get resumo => PlatformDetector.isTvOrDesktopOS() ? resumoNaTv ?? _resumo : _resumo;
-  String get texto => PlatformDetector.isTvOrDesktopOS() ? textoNaTv ?? _texto : _texto;
+  String get texto {
+    if (!PlatformDetector.isTvOrDesktopOS()) return _texto;
+    final doComputador = PlatformDetector.isTV() ? null : textoNoComputador;
+    return doComputador ?? textoNaTv ?? _texto;
+  }
 }
 
 /// Guardado no aparelho: a dica do player já foi vista (não volta mais).

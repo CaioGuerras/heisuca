@@ -66,14 +66,26 @@ extension CgflixJellyfinQueries on JellyfinClient {
   String get cgflixBaseUrl => _http.baseUrl;
 
   /// Aprova um código do Quick Connect com o token da própria pessoa (Etapa 1E: entrada
-  /// automática nos Pedidos, sem tela de login).
-  Future<void> cgflixAuthorizeQuickConnect(String code) async {
+  /// automática nos Pedidos, sem tela de login). Falso: a resposta veio, mas não é a do servidor.
+  Future<bool> cgflixAuthorizeQuickConnect(String code) async {
     final response = await _http.post(
       '/QuickConnect/Authorize',
       queryParameters: {'code': code, 'userId': connection.userId},
       timeout: const Duration(seconds: 10),
     );
     throwIfHttpError(response);
+    return response.data == true;
+  }
+
+  /// A Conexão Rápida está ligada neste servidor? Ele responde só `true` ou `false`; outra coisa é página de
+  /// Wi-Fi com login ou de proxy.
+  Future<bool> cgflixQuickConnectLigado() async {
+    final response = await _http.get('/QuickConnect/Enabled', timeout: const Duration(seconds: 8));
+    throwIfHttpError(response);
+    return switch (response.data) {
+      final bool ligada => ligada,
+      _ => throw const FormatException('A resposta não é a da Conexão Rápida'),
+    };
   }
 
   List<MediaItem> cgflixMapItems(Iterable<Map<String, dynamic>> raw) => _mapItems(raw);

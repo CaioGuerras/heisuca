@@ -8,6 +8,7 @@ import 'package:heisuca/database/tvos_database_recovery_store.dart';
 import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/exceptions/media_server_exceptions.dart';
 import 'package:heisuca/heisuca/abertura_celular/abertura_do_celular.dart';
+import 'package:heisuca/heisuca/heisuca_login_screen.dart' show heisucaPassosDaConexaoRapida;
 import 'package:heisuca/heisuca/heisuca_opening_splash.dart';
 import 'package:heisuca/i18n/strings.g.dart';
 import 'package:heisuca/main.dart';
@@ -24,7 +25,8 @@ import '../test_helpers/prefs.dart';
 
 enum _Em { tv, computador, celular }
 
-/// O celular ganhou telas e textos novos; a Android TV e o computador ficam como foram publicados.
+/// O celular ganhou telas e textos novos; a Android TV e o computador ficam como foram publicados, salvo a
+/// ajuda da Conexão Rápida na TV.
 /// Cada caso confere os três lados, para o conserto de um não mudar o outro.
 void main() {
   setUp(() => LocaleSettings.setLocale(AppLocale.pt));
@@ -71,6 +73,60 @@ void main() {
     }
     em(_Em.celular);
     expect(CgflixDica.navegacao.resumo, 'A barra de baixo leva a Início, Explorar, Minha lista e Baixados.');
+  });
+
+  // As ajudas da Conexão Rápida mudaram na TV na 2.0.58, a pedido: o celular passou a autorizar o código.
+  test('a dica "Ver na TV" manda autorizar pelo celular; no computador fica como antes', () {
+    em(_Em.computador);
+    expect(
+      CgflixDica.verNaTv.texto,
+      'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+      'use um app compatível com Jellyfin ou Plex.\n\n'
+      'No Jellyfin, escolha Quick Connect na TV e autorize o código pelo site do servidor onde você já entrou. '
+      'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+      'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+    );
+    em(_Em.tv);
+    expect(
+      CgflixDica.verNaTv.texto,
+      'Na Samsung e na LG, use nossos apps de TV; no Fire TV, Google TV/Android TV, Roku e Apple TV, '
+      'use um app compatível com Jellyfin ou Plex.\n\n'
+      'No Jellyfin, escolha Conexão Rápida (Quick Connect) na TV. '
+      'No celular, abra o Heisuca, toque na sua foto e em "Autorizar aparelho", e digite o código da TV. '
+      'Também vale pelo site do servidor onde você já entrou. '
+      'No Plex, abra plex.tv/link no celular, entre na sua conta Plex e digite o código da TV.\n\n'
+      'Para espelhar, use a função do seu celular e da TV, como Smart View ou Transmitir tela.',
+    );
+    em(_Em.celular);
+    expect(CgflixDica.verNaTv.texto, contains('Aqui no celular, toque na sua foto'));
+    expect(CgflixDica.verNaTv.texto, contains('toque na sua foto e em "Autorizar aparelho"'));
+    expect(CgflixDica.verNaTv.texto, contains('plex.tv/link'));
+  });
+
+  test('os passos da Conexão Rápida apontam para o Heisuca do celular; no computador ficam como antes', () {
+    em(_Em.computador);
+    expect(
+      heisucaPassosDaConexaoRapida(),
+      '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
+      '2. Vá em Configurações > Conexão Rápida\n'
+      '3. Digite o código acima para autorizar',
+    );
+    em(_Em.tv);
+    expect(
+      heisucaPassosDaConexaoRapida(),
+      '1. No celular em que você já entrou, abra o Heisuca\n'
+      '2. Toque na sua foto e em "Autorizar aparelho"\n'
+      '3. Digite o código acima\n'
+      'Também vale pelo Jellyfin no navegador, em Quick Connect.',
+    );
+    em(_Em.celular);
+    expect(
+      heisucaPassosDaConexaoRapida(),
+      '1. Em outro celular que já entrou, abra o Heisuca\n'
+      '2. Toque na sua foto e em "Autorizar aparelho"\n'
+      '3. Digite o código acima\n\n'
+      'Também vale pelo Jellyfin no navegador, em Quick Connect.',
+    );
   });
 
   test('pedido recusado por falta de permissão', () {

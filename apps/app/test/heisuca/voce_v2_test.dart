@@ -11,19 +11,25 @@ import 'package:heisuca/cgflix/conta/cgflix_conta.dart';
 import 'package:heisuca/design/componentes/toque.dart';
 import 'package:heisuca/design/forma.dart';
 import 'package:heisuca/design/tema.dart';
+import 'package:heisuca/features/autorizar/tela_autorizar.dart';
 import 'package:heisuca/features/voce/ligacao.dart';
 import 'package:heisuca/features/voce/tela_voce.dart';
 import 'package:heisuca/heisuca/kids/heisuca_kids.dart';
 import 'package:heisuca/profiles/active_profile_provider.dart';
 import 'package:heisuca/profiles/profile.dart';
 import 'package:heisuca/providers/multi_server_provider.dart';
+import 'package:heisuca/services/jellyfin_client.dart';
 import 'package:heisuca/services/multi_server_manager.dart';
 import 'package:heisuca/media/media_server_client.dart';
 import 'package:heisuca/services/updates/pagina_na_loja.dart';
 import 'package:heisuca/services/updates/update_controller.dart';
 import 'package:heisuca/services/updates/update_feed_client.dart' show OfertaAtualizacao;
+import 'package:heisuca/utils/platform_detector.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:provider/provider.dart';
 
+import '../test_helpers/backend_client_fixtures.dart';
 import '../test_helpers/prefs.dart';
 
 class _Perfis extends ChangeNotifier implements ActiveProfileProvider {
@@ -48,11 +54,21 @@ class _Cliente implements MediaServerClient {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+JellyfinClient _jellyfin() => JellyfinClient.forTesting(
+  connection: testJellyfinConnection(serverName: 'Sala', userName: 'Ana'),
+  httpClient: MockClient((_) async => http.Response('true', 200, headers: {'content-type': 'application/json'})),
+);
+
+JellyfinClient _emby() => JellyfinClient.forTesting(
+  connection: testEmbyConnection(),
+  httpClient: MockClient((_) async => http.Response('', 404)),
+);
+
 class _Gerenciador implements MultiServerManager {
   bool online = true;
-  final _cliente = _Cliente();
+  Map<String, MediaServerClient> clientes = {'teste': _Cliente()};
   @override
-  Map<String, MediaServerClient> get visibleOnlineClients => online ? {'teste': _cliente} : {};
+  Map<String, MediaServerClient> get visibleOnlineClients => online ? clientes : {};
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -140,6 +156,7 @@ class _Chamadas {
   AcoesDaVoce get acoes => AcoesDaVoce(
     minhaConta: (_) => registrar('minhaConta'),
     meusPedidos: (_) => registrar('meusPedidos'),
+    autorizarAparelho: (_) => registrar('autorizarAparelho'),
     perfis: (_, id) => registrar('perfis:$id'),
     modoInfantil: (_) => registrar('modoInfantil'),
     perfilInfantil: (_, r) => registrar('perfilInfantil:${r.name}'),
@@ -240,6 +257,7 @@ void main() {
     CgflixConta.debugOverride = null;
     cgflixApoioDebugOverride = null;
     HeisucaKids.instance.debugReset();
+    PlatformDetector.debugSetIsDesktopOSOverride(null);
   });
 
   group('cada cartão chama a sua ação', () {
@@ -306,6 +324,61 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Minha conta'), findsOneWidget);
       expect(find.text('Meus pedidos'), findsOneWidget);
+    });
+
+    testWidgets('"Autorizar aparelho" aparece com um Jellyfin conectado e chama a ação', (tester) async {
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      final servidores = _Servidores()..serverManager.clientes = {'jf': _jellyfin()};
+      addTearDown(servidores.dispose);
+      await _montar(tester, chamadas, servidores: servidores);
+      await _mostrar(tester, 'Autorizar aparelho');
+      expect(find.text('Entrar na TV sem digitar senha'), findsOneWidget);
+      await tester.tap(_cartao('Autorizar aparelho'));
+      await tester.pump();
+      expect(chamadas.de('autorizarAparelho'), 1);
+
+      servidores.mudarConexao(false);
+      await tester.pumpAndSettle();
+      expect(find.text('Autorizar aparelho'), findsNothing);
+    });
+
+    testWidgets('"Autorizar aparelho" não aparece onde não serve', (tester) async {
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+      final servidores = _Servidores();
+      addTearDown(servidores.dispose);
+      servidores.serverManager.clientes = {'emby': _emby(), 'plex': _Cliente()};
+      await _montar(tester, chamadas, servidores: servidores);
+      expect(find.text('Meus pedidos', skipOffstage: false), findsOneWidget);
+      expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
+
+      servidores.serverManager.clientes = {'jf': _jellyfin()};
+      TvDetectionService.debugSetTvOverride(true);
+      addTearDown(TvDetectionService.debugReset);
+      await _montar(tester, chamadas, servidores: servidores);
+      servidores.mudarConexao(true);
+      await tester.pumpAndSettle();
+      expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
+      TvDetectionService.debugReset();
+
+      PlatformDetector.debugSetIsDesktopOSOverride(true);
+      await _montar(tester, chamadas, servidores: servidores);
+      expect(find.text('Meus pedidos', skipOffstage: false), findsOneWidget);
+      expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
+      PlatformDetector.debugSetIsDesktopOSOverride(false);
+
+      await HeisucaKids.instance.save(_registro);
+      await _montar(tester, chamadas, ativo: _filho, servidores: servidores);
+      expect(find.text('Autorizar aparelho', skipOffstage: false), findsNothing);
+    });
+
+    testWidgets('a ação do app abre a tela com o servidor e a conta em uso', (tester) async {
+      final servidores = _Servidores()..serverManager.clientes = {'jf': _jellyfin(), 'emby': _emby()};
+      addTearDown(servidores.dispose);
+      await _montar(tester, chamadas, servidores: servidores);
+      const AcoesDaVoce.padrao().autorizarAparelho(tester.element(find.byType(LigacaoDaVoce)));
+      await tester.pumpAndSettle();
+      final tela = tester.widget<TelaAutorizar>(find.byType(TelaAutorizar));
+      expect([for (final alvo in tela.alvos) (alvo.servidor, alvo.usuario)], [('Sala', 'Ana')]);
     });
 
     testWidgets('sem provider de servidor os cartões de conta ficam ocultos', (tester) async {

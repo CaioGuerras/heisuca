@@ -80,8 +80,10 @@ Plex, seu ou de alguém que compartilhou com você.
 
 ## O que tem
 
-- **Jellyfin e Plex no mesmo app.** Usuário e senha (Jellyfin) ou o código do plex.tv (Plex). O
+- **Jellyfin e Plex no mesmo app.** Usuário e senha ou Conexão Rápida (Jellyfin), ou o código do plex.tv (Plex). O
   resto da tela é igual para os dois.
+- **Entrar na TV sem digitar senha (Jellyfin).** Na TV, escolha Conexão Rápida e aparece um código. No Heisuca do
+  celular, toque na sua foto, em **Autorizar aparelho**, e digite o código.
 - **Início em tela cheia.** O destaque ocupa a tela com o logo do título, e o fundo acompanha a cor de cada pôster.
 - **Página do título inteira:** temporadas, episódios, elenco, "Mais como este" e os dados do arquivo.
 - **Busca e Explorar** por biblioteca, gênero e ordem, com ✓ no que você já viu.

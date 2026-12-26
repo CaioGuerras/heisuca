@@ -41,15 +41,21 @@ import '../features/tema_da_v2.dart';
 
 /// O que fazer com o código da Conexão Rápida.
 ///
-/// Só o celular aponta para "Autorizar aparelho": na TV e no computador o texto segue o de antes.
-String heisucaPassosDaConexaoRapida() => PlatformDetector.isTvOrDesktopOS()
-    ? '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
-          '2. Vá em Configurações > Conexão Rápida\n'
-          '3. Digite o código acima para autorizar'
-    : '1. Em outro celular que já entrou, abra o Heisuca\n'
-          '2. Toque na sua foto e em "Autorizar aparelho"\n'
-          '3. Digite o código acima\n\n'
-          'Também vale pelo Jellyfin no navegador, em Quick Connect.';
+/// Quem autoriza é o celular, em "Autorizar aparelho". No computador o texto segue o de antes.
+/// Na TV não há linha em branco: com a letra do sistema em 130% ela empurra o "Cancelar" para fora.
+String heisucaPassosDaConexaoRapida() {
+  const autorizar =
+      '2. Toque na sua foto e em "Autorizar aparelho"\n'
+      '3. Digite o código acima\n';
+  const navegador = 'Também vale pelo Jellyfin no navegador, em Quick Connect.';
+  if (PlatformDetector.isTV()) return '1. No celular em que você já entrou, abra o Heisuca\n$autorizar$navegador';
+  if (PlatformDetector.isDesktopOS()) {
+    return '1. No seu computador ou celular, abra o Jellyfin no navegador\n'
+        '2. Vá em Configurações > Conexão Rápida\n'
+        '3. Digite o código acima para autorizar';
+  }
+  return '1. Em outro celular que já entrou, abra o Heisuca\n$autorizar\n$navegador';
+}
 
 /// Tela de Conexão e Login Heisuca Flagship 2026.
 /// Conexão Rápida (Quick Connect), 3 campos limpos, autenticação direta no Jellyfin

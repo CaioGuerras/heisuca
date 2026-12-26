@@ -6,6 +6,7 @@
 
 ### Melhor
 - Celular: as ajudas de entrar com código mostram o caminho dentro do app, sem precisar do navegador.
+- Android TV: a ajuda da Conexão Rápida mostra como autorizar pelo Heisuca do celular.
 
 ## 2.0.57 — O que mudou
 

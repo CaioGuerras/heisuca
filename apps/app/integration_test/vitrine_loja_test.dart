@@ -128,6 +128,11 @@ void main() {
     Future<void> voltarAte(bool Function() pronto, String etapa) async {
       for (var i = 0; i < 5 && !pronto(); i++) {
         await host(voltar: true);
+        // Emulador lento: dá tempo de a tela sair antes de outro Voltar, que sairia do app.
+        final limite = DateTime.now().add(const Duration(seconds: 6));
+        while (!pronto() && DateTime.now().isBefore(limite)) {
+          await espera(const Duration(milliseconds: 250));
+        }
       }
       await ate(pronto, etapa, segundos: 20);
     }

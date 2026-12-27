@@ -9,6 +9,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -64,6 +65,23 @@ def responder(seq):
         check=True)
 
 
+def fechar_aviso_do_sistema():
+    """O aviso "Pixel Launcher isn't responding" cobre todas as fotos e engole o Voltar (27/12). Encerrar quem travou
+    fecha o aviso. Devolve False se ele continuar na tela."""
+    for _ in range(4):
+        janelas = adb('shell', 'dumpsys window windows').stdout.decode('utf-8', 'replace')
+        travados = set(re.findall(r'(?:Application Not Responding|Application Error): ([\w.]+)', janelas))
+        if not travados:
+            return True
+        print(f'Aviso do sistema na tela: {", ".join(sorted(travados))}. Encerrando.', flush=True)
+        for pacote in travados - {APP_ID}:
+            sh(f'am force-stop {pacote}')
+        if APP_ID in travados:
+            sh('am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS')
+        time.sleep(1.5)
+    return False
+
+
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
     if adb('get-state').stdout.strip() != b'device':
@@ -75,13 +93,14 @@ def main():
     for chave in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
         sh(f'settings put global {chave} 0')
     sh('settings put global hide_error_dialogs 1')
+    fechar_aviso_do_sistema()  # a opção acima só vale para os próximos
     barra_de_status_limpa()
     adb('exec-out', 'run-as', APP_ID, 'rm', '-f', EVENTO, 'files/heisuca-vitrine-ack.json')
 
     env = dict(os.environ, HEISUCA_BANCADA_EVIDENCIAS=str(OUT.parent))  # driver da Bancada: só grava resultado-teste.json
     cmd = ['flutter', 'drive', '--driver', 'test_driver/bancada_android_test.dart',
            '--target', 'integration_test/vitrine_loja_test.dart', '--use-application-binary', str(APK)]
-    feitos, ultimo = [], 0
+    feitos, cobertas, ultimo = [], [], 0
     with (OUT.parent / 'execucao.log').open('w') as log:
         proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
         limite = time.time() + 1500
@@ -98,6 +117,8 @@ def main():
                 ultimo = evento['seq']
                 nome = evento.get('nome')
                 if nome:
+                    if not fechar_aviso_do_sistema():
+                        cobertas.append(nome)
                     barra_de_status_limpa()  # o sistema pode sair do modo demonstração ao girar a tela
                     time.sleep(0.5)
                     png = adb('exec-out', 'screencap', '-p', check=True).stdout
@@ -106,6 +127,7 @@ def main():
                     feitos.append(nome)
                     print(f'Captura {nome}.png: {largura}x{altura}', flush=True)
                 if evento.get('voltar') is True:
+                    fechar_aviso_do_sistema()
                     sh('input keyevent 4')
                     time.sleep(0.8)
                 responder(ultimo)
@@ -113,7 +135,7 @@ def main():
         codigo = proc.wait()
     sh('am broadcast -a com.android.systemui.demo -e command exit')
 
-    erros = []
+    erros = [f'{nome}.png coberta por aviso do sistema' for nome in cobertas]
     for nome, orientacao in ESPERADAS.items():
         arquivo = OUT / f'{nome}.png'
         if not arquivo.is_file():

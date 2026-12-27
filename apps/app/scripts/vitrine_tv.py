@@ -69,6 +69,7 @@ def main():
             raise RuntimeError('o foco não chegou a Detalhes')
         tv.dpad_center(espera=6)
         foto('tv-02-ficha')
+        tv.back(espera=3)  # a ficha de filme é lida como Início por voltar_ao_inicio (27/12)
 
     def serie():
         tv.abrir_destino_tv('Séries', rec)

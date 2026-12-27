@@ -22,7 +22,6 @@ import 'package:heisuca/features/inicio/ligacao.dart';
 import 'package:heisuca/features/titulo/ligacao.dart';
 import 'package:heisuca/features/voce/ligacao.dart';
 import 'package:heisuca/heisuca/heisuca_login_screen.dart';
-import 'package:heisuca/heisuca/heisuca_settings_screen.dart';
 import 'package:heisuca/main.dart' as app;
 import 'package:heisuca/providers/theme_provider.dart';
 import 'package:heisuca/screens/video_player_screen.dart';
@@ -255,27 +254,8 @@ void main() {
     await captura('09-autorizar');
     await voltarAte(() => find.byType(CampoDeCodigo).evaluate().isEmpty, 'voltar à Você');
 
-    // ---- 05: Configurações > Aparência e Tema ----
-    final config = find.descendant(of: find.byType(LigacaoDaVoce), matching: find.text('Configurações'));
-    await tester.ensureVisible(config.first);
-    await espera(const Duration(milliseconds: 300));
-    await tester.tap(config.hitTestable().first);
-    await ate(
-      () =>
-          find.byType(HeisucaSettingsScreen).evaluate().isNotEmpty &&
-          find.text('Aparência e Tema').evaluate().isNotEmpty,
-      'Configurações',
-    );
-    // A loja não deve mostrar o nome técnico do aparelho de teste: rola até o título da seção.
-    await Scrollable.ensureVisible(tester.element(find.text('Aparência e Tema').first), alignment: 0.0);
-    await espera(const Duration(seconds: 1));
-    await captura('05-aparencia');
-
     // Volta às abas pelo Voltar do sistema (como uma pessoa) e vai à Início.
-    await voltarAte(
-      () => find.byType(HeisucaSettingsScreen).evaluate().isEmpty && find.byType(LigacaoDaVoce).evaluate().isEmpty,
-      'voltar às abas',
-    );
+    await voltarAte(() => find.byType(LigacaoDaVoce).evaluate().isEmpty, 'voltar às abas');
     await ate(() => destino('Início').hitTestable().evaluate().isNotEmpty, 'barra com Início');
     await tester.tap(destino('Início').hitTestable().first);
     await ate(() => find.byType(LigacaoDoInicio).hitTestable().evaluate().isNotEmpty, 'Início de novo');

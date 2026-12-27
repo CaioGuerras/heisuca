@@ -306,7 +306,8 @@ def main():
     montar_arquivos(acervo, args.sintel, args.perfil)
     if args.so_arquivos:
         return
-    senha = ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(8))
+    # Dez letras: com oito, as bolinhas ficam iguais à dica do campo vazio e a bancada da TV acha que não digitou.
+    senha = ''.join(secrets.choice(string.ascii_lowercase + string.digits) for _ in range(10))
     subir()
     marcar(*configurar(acervo, senha), acervo, args.perfil)
     SAIDA.write_text(json.dumps({'VITRINE_SERVIDOR': BASE, 'VITRINE_CONTA': CONTA, 'VITRINE_SENHA': senha}))

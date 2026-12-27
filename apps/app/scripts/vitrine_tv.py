@@ -49,8 +49,10 @@ def main():
 
     tv.abrir_app_tv(registrar=rec)
     time.sleep(3)
-    tv.fazer_login_tv(acesso['VITRINE_SERVIDOR'], conta=acesso['VITRINE_CONTA'], senha=acesso['VITRINE_SENHA'],
-                      registrar=rec)
+    if not tv.fazer_login_tv(acesso['VITRINE_SERVIDOR'], conta=acesso['VITRINE_CONTA'], senha=acesso['VITRINE_SENHA'],
+                             registrar=rec):
+        foto('falha-login')
+        raise SystemExit('O login na TV não foi concluído.')
     time.sleep(12)  # pôsteres e fundo do destaque
 
     def tela_inicial():

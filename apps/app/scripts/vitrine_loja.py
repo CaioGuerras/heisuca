@@ -21,7 +21,7 @@ APK = ROOT / 'build/app/outputs/flutter-apk/app-debug.apk'
 EVENTO = 'files/heisuca-vitrine-event.json'
 ESPERADAS = {  # nome -> orientação
     '01-inicio': 'retrato', '02-ficha': 'retrato', '03-busca': 'retrato', '04-explorar': 'retrato',
-    '05-aparencia': 'retrato', '06-voce': 'retrato', '07-player': 'paisagem', '08-fontes': 'retrato',
+    '06-voce': 'retrato', '07-player': 'paisagem', '08-fontes': 'retrato',
     '09-autorizar': 'retrato',
 }
 PORTA = 'tcp:8096'  # a mesma de montar_vitrine.py

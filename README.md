@@ -2,7 +2,7 @@
   <img src="docs/marca/banner.svg" alt="Heisuca — 炳素華 · ヘイスカ" width="640">
 </p>
 
-<p align="center"><strong>Nada entre você e o filme.</strong></p>
+<p align="center"><strong>O mundo pode esperar.</strong></p>
 
 <p align="center">
   <a href="https://github.com/CaioGuerras/heisuca/releases/latest"><img alt="Última versão" src="https://img.shields.io/github/v/release/CaioGuerras/heisuca?style=flat-square&label=vers%C3%A3o&color=276C4F"></a>

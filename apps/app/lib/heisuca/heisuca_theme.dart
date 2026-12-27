@@ -4,7 +4,7 @@ import 'theme/heisuca_base.dart';
 import 'theme/temas/tema_shikkoku.dart';
 
 /// Design System oficial do Heisuca (炳素華)
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// Estética cinematográfica, refinada, com tipografia Inter.
 class HeisucaTheme {
   // Paleta Heisuca - Roxo / Escuro de Cinema (Padrão)

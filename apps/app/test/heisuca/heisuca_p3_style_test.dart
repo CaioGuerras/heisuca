@@ -137,7 +137,7 @@ void main() {
     expect(find.text('HEISUCA'), findsNothing);
     final svg = tester.widget<SvgPicture>(find.byType(SvgPicture).first);
     expect((svg.bytesLoader as SvgAssetLoader).assetName, contains('marca_site_'));
-    expect(find.text('Nada entre você e o filme.'), findsOneWidget);
+    expect(find.text('O mundo pode esperar.'), findsOneWidget);
   });
   testWidgets('P3 Sobre usa marca SVG, sem palavra digitada', (tester) async {
     await tester.pumpWidget(

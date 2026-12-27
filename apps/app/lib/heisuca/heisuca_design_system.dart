@@ -7,7 +7,7 @@ import 'package:flutter/services.dart';
 import '../focus/focusable_wrapper.dart';
 
 /// Design System Flagship do Heisuca (炳素華)
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// Calibrado para telas OLED de 120Hz/144Hz, motor Impeller (Vulkan) e fidelidade cinematográfica.
 
 /// Coordenadas de cor no espaço perceptualmente uniforme OKLCH.

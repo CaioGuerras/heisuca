@@ -4,6 +4,9 @@ import '../cgflix/cgflix_palette.dart';
 import 'heisuca_theme.dart';
 import 'heisuca_brand_colors.dart';
 
+/// A frase da marca. É a única cópia do app: as telas e a abertura leem daqui.
+const heisucaSlogan = 'O mundo pode esperar.';
+
 /// Renderizador oficial da marca Heisuca (炳素華)
 /// Adapta-se automaticamente ao tema ativo (Shikkoku / Hisui)
 class HeisucaLogo extends StatelessWidget {
@@ -52,7 +55,7 @@ class HeisucaLogo extends StatelessWidget {
       children: [
         brand,
         const SizedBox(height: 8),
-        Text('Nada entre você e o filme.',
+        Text(heisucaSlogan,
           textAlign: TextAlign.center,
           style: TextStyle(fontFamily: HeisucaTheme.fonteTexto,
             fontSize: 10.5, fontWeight: FontWeight.w400,

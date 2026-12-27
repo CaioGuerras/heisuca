@@ -54,7 +54,7 @@ class _AboutScreenState extends State<AboutScreen> {
                         const HeisucaLogo(height: 64),
                         const SizedBox(height: 6),
                         Text(
-                          'Nada entre você e o filme.',
+                          heisucaSlogan,
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                             color: palette.textMuted,
                             fontWeight: FontWeight.w600,

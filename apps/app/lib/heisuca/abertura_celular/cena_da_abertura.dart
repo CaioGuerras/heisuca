@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/animation.dart';
 import 'package:flutter/painting.dart';
 
+import '../heisuca_logo.dart';
 import '../heisuca_theme.dart';
 import '../theme/heisuca_base.dart';
 import 'arte.dart';
@@ -297,7 +298,7 @@ class CenaDaAbertura {
     ),
   );
   late final TextPainter _sub = _escrever(
-    'O mundo pode esperar.',
+    heisucaSlogan,
     TextStyle(
       fontFamily: HeisucaTheme.fonteTexto,
       fontSize: math.max(28, 13 / _u),

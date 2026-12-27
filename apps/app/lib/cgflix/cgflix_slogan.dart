@@ -1,13 +1,14 @@
-// CGFLIX (1.5.0): o slogan "Aperte o play", discreto, no login e na abertura do app.
+// CGFLIX (1.5.0): a frase da marca, discreta, no login e na abertura do app.
 // Aparece devagar depois do play da abertura; com "remover animações" do sistema, já parado.
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../heisuca/heisuca_logo.dart';
 import 'cgflix_palette.dart';
 import 'cgflix_style.dart';
 
-const cgflixSlogan = 'Nada entre você e o filme.';
+const cgflixSlogan = heisucaSlogan;
 
 /// Na abertura, o slogan entra logo depois do play do emblema (~1 s de 1,4 s).
 const cgflixSloganDelay = Duration(milliseconds: 1000);

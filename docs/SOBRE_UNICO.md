@@ -4,7 +4,7 @@ A tela Sobre mantém a mesma identidade em todas as plataformas.
 
 ## Conteúdo
 
-1. Marca Heisuca, slogan "Nada entre você e o filme." e versão instalada.
+1. Marca Heisuca, slogan "O mundo pode esperar." e versão instalada.
 2. Como usar e dicas.
 3. Novidades, quando disponíveis na plataforma.
 4. Código aberto: licença GPL-3.0, explicação de software livre e acesso ao

@@ -653,7 +653,7 @@ def tocar_avatar_tv():
 def pagina_sobre_tv(nos):
     """Exige marcas da página; o rótulo Sobre dentro dos Ajustes não basta."""
     textos = ' '.join(str(n.get(campo) or '').lower() for n in nos for campo in ('text', 'desc'))
-    return 'nada entre você e o filme.' in textos and 'dicas do heisuca' in textos
+    return 'o mundo pode esperar.' in textos and 'dicas do heisuca' in textos
 
 
 def abrir_sobre_tv(max_passos=24):

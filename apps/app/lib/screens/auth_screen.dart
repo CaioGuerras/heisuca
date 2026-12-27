@@ -297,7 +297,7 @@ class _AuthScreenState extends State<AuthScreen> {
                             const HeisucaLogo(height: 52),
                             const SizedBox(height: 12),
                             Text(
-                              'Nada entre você e o filme.',
+                              heisucaSlogan,
                               style: TextStyle(
                                 fontFamily: HeisucaTheme.fonteTexto,
                                 fontSize: 14.5,
@@ -331,7 +331,7 @@ class _AuthScreenState extends State<AuthScreen> {
                         const HeisucaLogo(height: 52),
                         const SizedBox(height: 12),
                         Text(
-                          'Nada entre você e o filme.',
+                          heisucaSlogan,
                           style: TextStyle(
                             fontFamily: HeisucaTheme.fonteTexto,
                             fontSize: 14.5,

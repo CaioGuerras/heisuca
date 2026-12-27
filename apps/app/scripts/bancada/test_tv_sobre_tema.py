@@ -9,7 +9,7 @@ def linha_focada(titulo):
     return [{'focused': True, 'desc': titulo, 'bounds': [48, 123, 1872, 243], 'cls': 'android.view.View'}]
 
 
-SOBRE = [{'text': 'Nada entre você e o filme.'}, {'text': 'Dicas do Heisuca'}]
+SOBRE = [{'text': 'O mundo pode esperar.'}, {'text': 'Dicas do Heisuca'}]
 
 
 class SobreComTemaTest(unittest.TestCase):

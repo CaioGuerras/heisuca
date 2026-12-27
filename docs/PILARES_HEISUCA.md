@@ -3,7 +3,7 @@
 Princípios públicos de produto e contribuição. Em caso de conflito, consulte o mantenedor.
 
 ## 1. O que é
-- **"Nada entre você e o filme."** O app some e o conteúdo aparece. Menos botões, menos texto, menos moldura.
+- **"O mundo pode esperar."** O app some e o conteúdo aparece. Menos botões, menos texto, menos moldura.
 - Uma **suíte própria, elegante, que não parece com nenhum outro app**: direção japonesa, minimalista e refinada, no nível
   das marcas de luxo e da Apple. A referência visual mais próxima é o **VidHub**; o Plezy é só a base técnica herdada.
 - Público: pessoas no Brasil, inclusive sem conhecimento técnico. Português do Brasil simples, sem jargão.

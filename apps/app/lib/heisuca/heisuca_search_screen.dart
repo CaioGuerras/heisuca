@@ -9,7 +9,7 @@ import 'heisuca_seerr_sheet.dart';
 import 'heisuca_theme.dart';
 
 /// Tela de Busca Unificada Flagship Heisuca (炳素華)
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// Pesquisa instantânea no acervo local e integração direta com o Seerr para pedidos externos.
 /// Totalmente adaptada aos temas Shikkoku Escuro e Hisui Claro.
 class HeisucaSearchScreen extends StatefulWidget {

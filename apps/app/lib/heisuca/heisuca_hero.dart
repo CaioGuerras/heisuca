@@ -4,7 +4,7 @@ import 'heisuca_theme.dart';
 import 'heisuca_design_system.dart';
 
 /// Hero Card Cinematográfico do Heisuca
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// ClearLogo oficial flutuante, Scrim Easing Cúbico sem linhas divisórias,
 /// Badges técnicos nobres e controles táteis de alta precisão.
 class HeisucaHero extends StatelessWidget {

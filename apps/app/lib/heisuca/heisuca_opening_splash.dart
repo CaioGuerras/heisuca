@@ -11,7 +11,7 @@ import '../services/device_performance.dart';
 import 'heisuca_theme.dart';
 
 /// Tela de Abertura Única Heisuca (炳素華)
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// Animação cinematográfica em 144Hz com halo radial, selo carmim e caligrafia sumi-e.
 class HeisucaOpeningSplash extends StatefulWidget {
   const HeisucaOpeningSplash({
@@ -178,7 +178,7 @@ class _HeisucaOpeningSplashState extends State<HeisucaOpeningSplash> with Single
                     child: Opacity(
                       opacity: _sloganFade.value,
                       child: Text(
-                        'Nada entre você e o filme.',
+                        heisucaSlogan,
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: HeisucaTheme.fonteTexto,

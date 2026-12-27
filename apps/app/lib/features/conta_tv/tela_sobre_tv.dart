@@ -50,7 +50,7 @@ class TelaSobreTv extends StatelessWidget {
         children: [
           const Center(child: HeisucaLogo(height: Forma.toqueMinimo * 2)),
           const SizedBox(height: Forma.espaco4),
-          Text('Nada entre você e o filme.', textAlign: TextAlign.center, style: tvTexto(Tipo.subtitulo(tema))),
+          Text(heisucaSlogan, textAlign: TextAlign.center, style: tvTexto(Tipo.subtitulo(tema))),
           Text(
             cgflixVersionLabel(versao, numeroBuild),
             textAlign: TextAlign.center,

@@ -1,5 +1,5 @@
 name: heisuca
-description: "Heisuca. Nada entre você e o filme. Cliente cinematográfico multiplataforma para Jellyfin, Plex, WebDAV e SMB."
+description: "Heisuca. O mundo pode esperar. Cliente cinematográfico multiplataforma para Jellyfin, Plex, WebDAV e SMB."
 publish_to: "none"
 version: 2.0.58+3045
 

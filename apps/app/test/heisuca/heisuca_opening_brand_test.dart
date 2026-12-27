@@ -26,7 +26,7 @@ void main() {
         'assets/heisuca/marca_site_${light ? "hisui" : "shikkoku"}.svg',
       );
       expect(find.text('HEISUCA'), findsNothing);
-      final slogan = tester.widget<Text>(find.text('Nada entre você e o filme.'));
+      final slogan = tester.widget<Text>(find.text('O mundo pode esperar.'));
       final bg = tester.widget<Scaffold>(find.byType(Scaffold)).backgroundColor!;
       final fg = slogan.style!.color!;
       final ratio = (fg.computeLuminance() + .05) / (bg.computeLuminance() + .05);

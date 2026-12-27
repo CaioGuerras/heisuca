@@ -81,7 +81,7 @@ void main() {
       await _sobre(tester, tema);
       final ordem = [
         find.byType(HeisucaLogo),
-        find.text('Nada entre você e o filme.'),
+        find.text('O mundo pode esperar.'),
         find.text('Versão 2.0.34 (38)'),
         find.byType(CgflixDicasAboutTile),
         find.byType(HeisucaNewsEntry),

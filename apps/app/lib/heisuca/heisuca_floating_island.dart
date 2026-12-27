@@ -8,7 +8,7 @@ import '../cgflix/cgflix_palette.dart';
 import '../focus/focusable_wrapper.dart';
 
 /// Ilha Flutuante de Navegação Inferior Heisuca (Floating Island)
-/// Filosofia: "Nada entre você e o filme."
+/// Filosofia: "O mundo pode esperar."
 /// Ergonomia perfeita na zona do polegar, Vidro Líquido (18σ), borda chanfrada zenital e física elástica.
 class HeisucaFloatingIsland extends StatefulWidget {
   const HeisucaFloatingIsland({

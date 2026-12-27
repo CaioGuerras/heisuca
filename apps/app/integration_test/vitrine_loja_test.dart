@@ -277,8 +277,9 @@ void main() {
       await esperaArte(busca, 'busca', minimo: 1);
     }
 
+    // Em série o rótulo traz o episódio: "Assistir T1:E1", "Continuar T1:E2".
     final assistir = find.byWidgetPredicate(
-      (w) => w is Botao && (w.rotulo == 'Assistir' || w.rotulo.startsWith('Continuar')),
+      (w) => w is Botao && (w.rotulo.startsWith('Assistir') || w.rotulo.startsWith('Continuar')),
     );
     // Abre a ficha do resultado com exatamente este título (a busca traz também os parecidos).
     Future<void> abrirFicha(String titulo) async {

@@ -252,11 +252,11 @@ def configurar(acervo, senha):
 
 
 def marcar(jf, conta, por_slug, acervo, perfil):
-    """Continuar assistindo, favoritos e vistos. A ordem de Continuar é a do acervo; na TV o Sintel vai para o fim,
-    porque ele já está no destaque logo acima."""
+    """Continuar assistindo, favoritos e vistos. A ordem de Continuar é a do acervo; na TV o Sintel vem primeiro:
+    lá o destaque grande do Início é o primeiro de Continuar assistindo, e é por ele que se abrem a ficha e o player."""
     ordem = list(acervo['continuar'].items())
     if perfil == 'tv':
-        ordem.sort(key=lambda par: par[0] == 'sintel')
+        ordem.sort(key=lambda par: par[0] != 'sintel')
     agora = datetime.now(timezone.utc)
     dados = {}
     for i, (slug, parte) in enumerate(ordem):

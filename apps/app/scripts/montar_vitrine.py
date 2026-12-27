@@ -36,8 +36,9 @@ JELLYFIN = 'jellyfin/jellyfin:10.11.11'
 PORTEIRO = 'nginx:1.29-alpine'
 SERVIDOR, CONTA = 'Cinema de casa', 'Sala'  # sem acento: na TV o nome é digitado no teclado da tela
 
-# O destaque do Início sorteia até 8 títulos entre os que têm logo e fundo. No celular entram os oito de melhor
-# arte; na TV só o Sintel, porque o percurso abre a ficha e o player a partir do destaque.
+# O destaque do Início sorteia até 8 títulos. O Jellyfin lê "fundo,logo" como "um ou outro", então todos entrariam:
+# os escolhidos levam a etiqueta "vitrine", e o porteiro acrescenta esse filtro ao pedido do destaque. No celular entram
+# os oito de melhor arte; na TV só o Sintel, porque o percurso abre a ficha e o player a partir do destaque.
 DESTAQUES = {
     'celular': {'sprite-fright', 'sintel', 'charge', 'spring', 'cosmos-laundromat', 'wing-it', 'big-buck-bunny',
                 'caminandes'},
@@ -51,6 +52,7 @@ server {
   location = /cgflix/emalta.json { alias /vitrine/emalta.json; default_type application/json; }
   location /cgflix/ { return 404; }
   location / {
+    if ($args ~* "ImageTypes=Backdrop(,|%2C)Logo") { set $args "$args&Tags=vitrine"; }
     proxy_pass http://vitrine-jellyfin:8096;
     proxy_http_version 1.1;
     proxy_set_header Host $http_host;
@@ -97,9 +99,9 @@ def sintel(origem, destino):
           '-disposition:s', '0', '-disposition:s:0', 'default', destino)
 
 
-def copiar_arte(slug, pasta, com_logo):
+def copiar_arte(slug, pasta):
     arte = ACERVO / 'arte' / slug
-    for nome in ('poster.jpg', 'backdrop.jpg', *(['logo.png'] if com_logo else [])):
+    for nome in ('poster.jpg', 'backdrop.jpg', 'logo.png'):
         shutil.copy(arte / nome, pasta / nome)
 
 
@@ -111,12 +113,13 @@ def montar_arquivos(acervo, origem_sintel, perfil):
         nome = f"{nome_de_arquivo(f['titulo'])} ({f['ano']})"
         pasta = midia / 'Filmes' / nome
         pasta.mkdir(parents=True)
-        copiar_arte(f['slug'], pasta, f['slug'] in destaques)
+        copiar_arte(f['slug'], pasta)
         (pasta / f'{nome}.nfo').write_text(nfo('movie', {
             'title': f['titulo'], 'plot': f['sinopse'], 'year': f['ano'], 'premiered': f"{f['ano']}-07-01",
             'rating': f.get('nota'), 'lockdata': 'true',
             'dateadded': (agora - timedelta(days=1 + i)).strftime('%Y-%m-%d %H:%M:%S'),
-        }, [('genre', g) for g in f['generos']] + [('studio', f['estudio'])]), encoding='utf-8')
+        }, [('genre', g) for g in f['generos']] + [('studio', f['estudio'])]
+           + [('tag', 'vitrine')] * (f['slug'] in destaques)), encoding='utf-8')
         if f.get('arquivo') == 'sintel':
             tarefas.append((sintel, origem_sintel, pasta / f'{nome}.mkv'))
         else:
@@ -126,12 +129,13 @@ def montar_arquivos(acervo, origem_sintel, perfil):
     pasta = midia / 'Series' / f"{s['titulo']} ({s['ano']})"
     temporada = pasta / 'Season 01'
     temporada.mkdir(parents=True)
-    copiar_arte(s['slug'], pasta, s['slug'] in destaques)
+    copiar_arte(s['slug'], pasta)
     shutil.copy(pasta / 'poster.jpg', pasta / 'season01-poster.jpg')
     (pasta / 'tvshow.nfo').write_text(nfo('tvshow', {
         'title': s['titulo'], 'plot': s['sinopse'], 'year': s['ano'], 'premiered': f"{s['ano']}-07-01",
         'rating': s.get('nota'), 'lockdata': 'true',
-    }, [('genre', g) for g in s['generos']] + [('studio', s['estudio'])]), encoding='utf-8')
+    }, [('genre', g) for g in s['generos']] + [('studio', s['estudio'])]
+       + [('tag', 'vitrine')] * (s['slug'] in destaques)), encoding='utf-8')
     for n, ep in enumerate(s['episodios'], 1):
         base = f"{s['titulo']} S01E{n:02d}"
         imagem = ACERVO / 'arte' / s['slug'] / f'ep{n}.jpg'

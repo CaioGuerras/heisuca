@@ -276,7 +276,12 @@ void main() {
       matching: find.byWidgetPredicate((w) => w is Cartao && w.titulo.toLowerCase().contains(termo.toLowerCase())),
     );
     Future<void> buscarPor(String termo) async {
-      await tester.enterText(find.descendant(of: busca, matching: find.byType(TextField)).first, termo);
+      final campo = find.descendant(of: busca, matching: find.byType(TextField)).first;
+      await tester.enterText(campo, termo);
+      await espera(const Duration(milliseconds: 500));
+      // Na segunda busca o teclado pode ainda não estar ligado ao campo e o texto se perde.
+      final texto = tester.widget<TextField>(campo).controller!;
+      if (texto.text != termo) texto.text = termo;
       FocusManager.instance.primaryFocus?.unfocus();
       await ate(() => resultados(termo).evaluate().isNotEmpty, 'resultado de $termo', segundos: 40);
       await esperaArte(busca, 'busca', minimo: 1);
@@ -324,6 +329,8 @@ void main() {
       if (DateTime.now().isAfter(limiteTocar)) throw StateError('Botão Assistir não ficou visível.');
     }
     await tester.tap(tocar.first);
+    await espera(const Duration(seconds: 4));
+    await captura('07z-abertura');
     await ate(() => find.byType(MobileVideoControls).evaluate().isNotEmpty, 'player', segundos: 60);
     final player = tester.widget<MobileVideoControls>(find.byType(MobileVideoControls).first).player;
     await ate(
@@ -334,8 +341,14 @@ void main() {
     );
     final ui.FlutterView vista = binding.platformDispatcher.views.first;
     await ate(() => vista.physicalSize.width > vista.physicalSize.height, 'paisagem', segundos: 20);
-    if (player.state.track.subtitle?.language != 'por') {
-      await player.selectSubtitleTrack(player.state.tracks.subtitle.firstWhere((s) => s.language == 'por'));
+    bool emPortugues(String? idioma) => idioma != null && (idioma.startsWith('por') || idioma.startsWith('pt'));
+    if (!emPortugues(player.state.track.subtitle?.language)) {
+      await ate(
+        () => player.state.tracks.subtitle.any((s) => emPortugues(s.language)),
+        'legenda em português',
+        segundos: 30,
+      );
+      await player.selectSubtitleTrack(player.state.tracks.subtitle.firstWhere((s) => emPortugues(s.language)));
     }
     // Cena da tenda: a fala legendada vai de 2:09,4 a 2:13,8.
     Future<void> cena() async {

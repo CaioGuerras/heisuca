@@ -1,5 +1,5 @@
-// Vitrine da loja: capturas para a ficha da Google Play com o servidor PÚBLICO de demonstração do Jellyfin.
-// Sem segredos, sem conta nossa, sem nome de pessoa. As imagens são tiradas pelo host (adb screencap),
+// Vitrine da loja: capturas para a ficha da Google Play com o servidor de demonstração que o próprio CI sobe
+// (scripts/montar_vitrine.py), só com filmes abertos da Blender. Sem conta nossa, sem nome de pessoa. As imagens são tiradas pelo host (adb screencap),
 // como na Bancada, para incluir o quadro nativo do vídeo; o teste só pede e espera a confirmação.
 //
 // Protocolo (arquivos no diretório privado do app, lidos por scripts/vitrine_loja.py via run-as):
@@ -14,17 +14,19 @@ import 'package:heisuca/design/componentes/barra_flutuante.dart';
 import 'package:heisuca/design/componentes/botao.dart';
 import 'package:heisuca/design/componentes/cartao.dart';
 import 'package:heisuca/design/componentes/pilula_de_perfil.dart';
+import 'package:heisuca/features/autorizar/campo_de_codigo.dart';
 import 'package:heisuca/features/busca/ligacao.dart';
 import 'package:heisuca/features/explorar/ligacao.dart';
+import 'package:heisuca/features/inicio/destaque.dart';
 import 'package:heisuca/features/inicio/ligacao.dart';
 import 'package:heisuca/features/titulo/ligacao.dart';
 import 'package:heisuca/features/voce/ligacao.dart';
 import 'package:heisuca/heisuca/heisuca_login_screen.dart';
 import 'package:heisuca/heisuca/heisuca_settings_screen.dart';
 import 'package:heisuca/main.dart' as app;
-import 'package:heisuca/profiles/active_profile_provider.dart';
-import 'package:heisuca/profiles/profile_registry.dart';
+import 'package:heisuca/providers/theme_provider.dart';
 import 'package:heisuca/screens/video_player_screen.dart';
+import 'package:heisuca/services/settings_service.dart' as ajustes;
 import 'package:heisuca/utils/pointer_scroll_axis.dart';
 import 'package:heisuca/utils/semantics_tree_gate.dart';
 import 'package:heisuca/widgets/video_controls/mobile_video_controls.dart';
@@ -35,12 +37,13 @@ import 'package:provider/provider.dart';
 
 import 'support/bancada_clock.dart';
 
-/// Credenciais públicas da documentação do Jellyfin (https://demo.jellyfin.org): usuário "demo", senha vazia.
-const _servidorDemo = 'https://demo.jellyfin.org/stable';
-const _usuarioDemo = 'demo';
+/// Vêm de .vitrine/servidor.json (--dart-define-from-file). A senha é sorteada a cada execução do CI.
+const _servidor = String.fromEnvironment('VITRINE_SERVIDOR');
+const _conta = String.fromEnvironment('VITRINE_CONTA');
+const _senha = String.fromEnvironment('VITRINE_SENHA');
 
-/// Títulos de domínio aberto/Creative Commons do acervo de demonstração, em ordem de preferência.
-const _buscas = ['Caminandes', 'Night of the Living Dead', 'Big Buck Bunny', 'Sintel', 'Pioneer One', 'Dracula'];
+/// O único filme do acervo que toca de verdade, com legenda em português.
+const _filme = 'Sintel';
 
 class _VitrineBinding extends IntegrationTestWidgetsFlutterBinding with PointerScrollAxisLock, SemanticsTreeGate {
   _VitrineBinding() {
@@ -166,28 +169,58 @@ void main() {
     // ---- login no servidor de demonstração ----
     Finder campo(String nome) =>
         find.descendant(of: find.byKey(ValueKey('heisuca-login-$nome')), matching: find.byType(TextField));
-    await tester.enterText(campo('server'), _servidorDemo);
-    await tester.enterText(campo('user'), _usuarioDemo);
-    await tester.enterText(campo('password'), '');
+    await tester.enterText(campo('server'), _servidor);
+    await tester.enterText(campo('user'), _conta);
+    await tester.enterText(campo('password'), _senha);
     FocusManager.instance.primaryFocus?.unfocus();
     await tester.ensureVisible(find.text('Iniciar sessão'));
     await tester.tap(find.text('Iniciar sessão'));
     await ate(() => find.byType(LigacaoDoInicio).evaluate().isNotEmpty, 'Início', segundos: 120);
 
-    // Perfil local com o nome do servidor de demonstração (só no aparelho; não altera o servidor).
-    final contexto = tester.element(find.byType(LigacaoDoInicio).first);
-    final perfis = contexto.read<ActiveProfileProvider>();
-    final ativo = perfis.active;
-    if (ativo != null && ativo.displayName != _usuarioDemo) {
-      await contexto.read<ProfileRegistry>().upsert(ativo.copyWith(displayName: _usuarioDemo));
-      await ate(() => perfis.active?.displayName == _usuarioDemo, 'perfil demo', segundos: 20);
-    }
-
     // ---- 01: Início com pôsteres ----
     final inicio = find.byType(LigacaoDoInicio);
     await ate(() => find.descendant(of: inicio, matching: find.byType(Cartao)).evaluate().length >= 3, 'cartões');
     await esperaArte(inicio, 'Início', minimo: 6, segundos: 90);
+
+    // O destaque sorteia a ordem a cada abertura: a captura escolhe o título pelo nome.
+    Future<void> destacar(String titulo) async {
+      final destaque = find.descendant(of: inicio, matching: find.byType(Destaque)).first;
+      final indice = tester.widget<Destaque>(destaque).titulos.indexWhere((t) => t.titulo == titulo);
+      if (indice < 0) throw StateError('$titulo não está no destaque.');
+      final paginas = tester.widget<PageView>(find.descendant(of: destaque, matching: find.byType(PageView)).first);
+      paginas.controller!.jumpToPage(indice);
+      await espera(const Duration(seconds: 3)); // fundo, logo e cor da tela
+    }
+
+    await destacar('Spring');
     await captura('01-inicio');
+    for (final (nome, titulo) in [('01b', 'Sprite Fright'), ('01c', 'Charge'), ('01d', 'Sintel')]) {
+      await destacar(titulo);
+      await captura('$nome-inicio');
+    }
+
+    // ---- 10 a 12: o mesmo Início rolado, no claro e no OLED (sobras para escolher; não são obrigatórias) ----
+    ScrollPosition rolagem() => tester
+        .stateList<ScrollableState>(find.descendant(of: inicio, matching: find.byType(Scrollable)))
+        .firstWhere((s) => s.axisDirection == AxisDirection.down)
+        .position;
+    for (final (i, altura) in [420.0, 900.0, 1400.0].indexed) {
+      rolagem().jumpTo(altura.clamp(0, rolagem().maxScrollExtent));
+      await espera(const Duration(seconds: 3));
+      await captura('10-fileiras-${i + 1}');
+    }
+    rolagem().jumpTo(0);
+    for (final (nome, modo) in [
+      ('11-inicio-claro', ajustes.ThemeMode.light),
+      ('12-inicio-oled', ajustes.ThemeMode.sumi),
+      (null, ajustes.ThemeMode.dark),
+    ]) {
+      await tester.element(inicio.first).read<ThemeProvider>().setThemeMode(modo);
+      await espera(const Duration(seconds: 2));
+      if (nome == null) continue;
+      await destacar('Spring');
+      await captura(nome);
+    }
 
     // ---- 04: Explorar com filtros ----
     Finder destino(String rotulo) => find.descendant(of: find.byType(BarraFlutuante), matching: find.text(rotulo));
@@ -207,6 +240,20 @@ void main() {
     await ate(() => find.byType(LigacaoDaVoce).evaluate().isNotEmpty, 'Você');
     await espera(const Duration(seconds: 1));
     await captura('06-voce');
+
+    // ---- 09: Autorizar aparelho (Conexão Rápida). O código é inventado e fica incompleto: completo, ele é enviado.
+    final autorizar = find.descendant(of: find.byType(LigacaoDaVoce), matching: find.text('Autorizar aparelho'));
+    await ate(() => autorizar.evaluate().isNotEmpty, 'item Autorizar aparelho', segundos: 20);
+    await tester.ensureVisible(autorizar.first);
+    await espera(const Duration(milliseconds: 300));
+    await tester.tap(autorizar.hitTestable().first);
+    final codigo = find.descendant(of: find.byType(CampoDeCodigo), matching: find.byType(EditableText));
+    await ate(() => codigo.evaluate().isNotEmpty, 'campo do código');
+    await tester.enterText(codigo.first, '4827');
+    FocusManager.instance.primaryFocus?.unfocus();
+    await espera(const Duration(seconds: 1));
+    await captura('09-autorizar');
+    await voltarAte(() => find.byType(CampoDeCodigo).evaluate().isEmpty, 'voltar à Você');
 
     // ---- 05: Configurações > Aparência e Tema ----
     final config = find.descendant(of: find.byType(LigacaoDaVoce), matching: find.text('Configurações'));
@@ -243,39 +290,39 @@ void main() {
       of: busca,
       matching: find.byWidgetPredicate((w) => w is Cartao && w.titulo.toLowerCase().contains(termo.toLowerCase())),
     );
-    String? termo;
-    // O servidor de demonstração às vezes demora a responder (tempo esgotado na conexão):
-    // repete a lista de termos algumas vezes antes de desistir.
-    for (var rodada = 0; rodada < 3 && termo == null; rodada++) {
-      for (final candidato in _buscas) {
-        await tester.enterText(find.descendant(of: busca, matching: find.byType(TextField)).first, candidato);
-        FocusManager.instance.primaryFocus?.unfocus();
-        final limite = DateTime.now().add(const Duration(seconds: 25));
-        while (resultados(candidato).evaluate().isEmpty && DateTime.now().isBefore(limite)) {
-          await espera(const Duration(milliseconds: 400));
-        }
-        if (resultados(candidato).evaluate().isNotEmpty) {
-          termo = candidato;
-          break;
-        }
-      }
+    Future<void> buscarPor(String termo) async {
+      await tester.enterText(find.descendant(of: busca, matching: find.byType(TextField)).first, termo);
+      FocusManager.instance.primaryFocus?.unfocus();
+      await ate(() => resultados(termo).evaluate().isNotEmpty, 'resultado de $termo', segundos: 40);
+      await esperaArte(busca, 'busca', minimo: 1);
     }
-    if (termo == null) throw StateError('Nenhum título do acervo de demonstração apareceu na busca.');
-    await esperaArte(busca, 'busca', minimo: 1);
-    await captura('03-busca');
 
-    // ---- 02: ficha do filme ----
-    final cartoes = resultados(termo).evaluate().map((e) => e.widget as Cartao).toList();
-    final preferido = cartoes.firstWhere((c) => c.titulo.contains('Llama Drama'), orElse: () => cartoes.first);
-    final alvo = find.descendant(of: busca, matching: find.byWidget(preferido));
-    await tester.ensureVisible(alvo);
-    await espera(const Duration(milliseconds: 300));
-    await tester.tap(alvo.hitTestable().first);
     final assistir = find.byWidgetPredicate(
       (w) => w is Botao && (w.rotulo == 'Assistir' || w.rotulo.startsWith('Continuar')),
     );
-    await ate(() => find.byType(LigacaoDoTitulo).evaluate().isNotEmpty && assistir.evaluate().isNotEmpty, 'ficha');
-    await esperaArte(find.byType(LigacaoDoTitulo), 'ficha', minimo: 1);
+    // Abre a ficha do resultado com exatamente este título (a busca traz também os parecidos).
+    Future<void> abrirFicha(String titulo) async {
+      final alvo = find.descendant(
+        of: busca,
+        matching: find.byWidgetPredicate((w) => w is Cartao && w.titulo == titulo),
+      );
+      await tester.ensureVisible(alvo.first);
+      await espera(const Duration(milliseconds: 300));
+      await tester.tap(alvo.hitTestable().first);
+      await ate(() => find.byType(LigacaoDoTitulo).evaluate().isNotEmpty && assistir.evaluate().isNotEmpty, 'ficha');
+      await esperaArte(find.byType(LigacaoDoTitulo), 'ficha', minimo: 1);
+    }
+
+    // ---- 13: página da série, com os episódios ----
+    await buscarPor('Caminandes');
+    await captura('03-busca');
+    await abrirFicha('Caminandes');
+    await captura('13-serie');
+    await voltarAte(() => find.byType(LigacaoDoTitulo).evaluate().isEmpty, 'voltar à busca');
+
+    // ---- 02: ficha do filme ----
+    await buscarPor(_filme);
+    await abrirFicha(_filme);
     await captura('02-ficha');
 
     // ---- 07: player em paisagem com controles ----
@@ -301,24 +348,46 @@ void main() {
     );
     final ui.FlutterView vista = binding.platformDispatcher.views.first;
     await ate(() => vista.physicalSize.width > vista.physicalSize.height, 'paisagem', segundos: 20);
-    // Deixa o filme andar até uma cena com imagem (Caminandes abre com letreiro).
-    final inicioVideo = player.currentPosition;
-    await ate(() => player.currentPosition >= inicioVideo + const Duration(seconds: 12), 'cena', segundos: 60);
+    if (player.state.track.subtitle?.language != 'por') {
+      await player.selectSubtitleTrack(player.state.tracks.subtitle.firstWhere((s) => s.language == 'por'));
+    }
+    // Cena da tenda: a fala legendada vai de 2:09,4 a 2:13,8.
+    Future<void> cena() async {
+      await player.seek(const Duration(seconds: 128));
+      await ate(
+        () {
+          final agora = player.currentPosition;
+          return agora >= const Duration(milliseconds: 129500) && agora < const Duration(seconds: 134);
+        },
+        'cena',
+        segundos: 60,
+      );
+    }
+
     final chrome = tester.widget<PlexVideoControls>(find.byType(PlexVideoControls)).chromeController;
-    chrome.show(restartAutoHide: false);
-    await ate(() => chrome.controlsPresented, 'controles visíveis', segundos: 15);
-    await espera(const Duration(seconds: 1));
+    Future<void> controles() async {
+      chrome.show(restartAutoHide: false);
+      await ate(() => chrome.controlsPresented, 'controles visíveis', segundos: 15);
+    }
+
+    await controles();
+    await cena();
     if (!chrome.controlsPresented) chrome.show(restartAutoHide: false);
     await captura('07-player');
+    // A mesma cena parada: não depende da velocidade do emulador.
+    await cena();
     await player.pause();
+    await captura('07b-player-pausado');
+    await controles();
+    await captura('07c-player-pausado');
 
     binding.reportData!['testeEncerrado'] = true;
-    // Encerra a árvore aqui: o player solta o mpv e a sessão no servidor de demonstração.
+    // Encerra a árvore aqui: o player solta o mpv e a sessão no servidor.
     expect(find.byType(VideoPlayerScreen), findsWidgets);
     await tester.pumpWidget(const SizedBox.shrink());
     await espera(const Duration(seconds: 1));
     binding.releaseAppSemantics();
     ErrorWidget.builder = errorWidgetBuilder;
     FlutterError.onError = flutterErrorHandler;
-  }, timeout: const Timeout(Duration(minutes: 12)));
+  }, timeout: const Timeout(Duration(minutes: 18)));
 }

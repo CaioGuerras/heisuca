@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Vitrine da loja: roda integration_test/vitrine_loja_test.dart no emulador e tira as capturas pelo host.
 
-Sem segredos: o teste usa o servidor PÚBLICO de demonstração do Jellyfin. As capturas são adb screencap
-(incluem o quadro nativo do vídeo), com a barra de status em modo demonstração (12:00, bateria cheia,
-sem notificações). Saída: .vitrine/capturas/01-inicio.png … 08-fontes.png.
+O teste usa o servidor de demonstração que scripts/montar_vitrine.py subiu nesta máquina; o adb reverse faz o
+127.0.0.1 do emulador chegar até ele. As capturas são adb screencap (incluem o quadro nativo do vídeo), com a barra
+de status em modo demonstração (12:00, bateria cheia, sem notificações). Saída: .vitrine/capturas/*.png.
 """
 import base64
 import json
@@ -22,7 +22,9 @@ EVENTO = 'files/heisuca-vitrine-event.json'
 ESPERADAS = {  # nome -> orientação
     '01-inicio': 'retrato', '02-ficha': 'retrato', '03-busca': 'retrato', '04-explorar': 'retrato',
     '05-aparencia': 'retrato', '06-voce': 'retrato', '07-player': 'paisagem', '08-fontes': 'retrato',
+    '09-autorizar': 'retrato',
 }
+PORTA = 'tcp:8096'  # a mesma de montar_vitrine.py
 
 
 def adb(*args, check=False):
@@ -67,6 +69,7 @@ def main():
     if adb('get-state').stdout.strip() != b'device':
         raise SystemExit('Emulador não ficou pronto.')
     adb('install', '-r', str(APK), check=True)
+    adb('reverse', PORTA, PORTA, check=True)
     # Aviso "Viewing full screen" do sistema cobriria o player na 1ª tela cheia.
     sh('settings put secure immersive_mode_confirmations confirmed')
     for chave in ('window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'):
@@ -81,7 +84,7 @@ def main():
     feitos, ultimo = [], 0
     with (OUT.parent / 'execucao.log').open('w') as log:
         proc = subprocess.Popen(cmd, cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT)
-        limite = time.time() + 1200
+        limite = time.time() + 1500
         while proc.poll() is None:
             if time.time() > limite:
                 proc.kill()

@@ -1,0 +1,267 @@
+{
+  "filmes": [
+    {
+      "slug": "sintel",
+      "titulo": "Sintel",
+      "ano": 2010,
+      "segundos": 888,
+      "nota": 7.4,
+      "direcao": "Colin Levy",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Fantasia",
+        "Aventura",
+        "Animação"
+      ],
+      "arquivo": "sintel",
+      "sinopse": "Sozinha pelas ruas, a jovem Sintel cuida de um filhote de dragão ferido e ganha um companheiro. Quando ele é levado para longe, ela atravessa neve, deserto e montanha para trazê-lo de volta."
+    },
+    {
+      "slug": "sprite-fright",
+      "titulo": "Sprite Fright",
+      "ano": 2021,
+      "segundos": 630,
+      "nota": 7.5,
+      "direcao": "Matthew Luhn",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Terror",
+        "Comédia",
+        "Animação"
+      ],
+      "sinopse": "Um grupo de adolescentes barulhentos acampa numa floresta isolada e descobre que os pequenos moradores dos cogumelos não gostam nada de lixo no chão."
+    },
+    {
+      "slug": "charge",
+      "titulo": "Charge",
+      "ano": 2022,
+      "segundos": 263,
+      "direcao": "Hjalti Hjálmarsson",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Ficção científica",
+        "Ação",
+        "Animação"
+      ],
+      "sinopse": "Num futuro em que a energia acabou, um velho sem nada a perder invade uma fábrica de baterias e fica cara a cara com um androide de segurança."
+    },
+    {
+      "slug": "spring",
+      "titulo": "Spring",
+      "ano": 2019,
+      "segundos": 464,
+      "direcao": "Andy Goralczyk",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Fantasia",
+        "Aventura",
+        "Animação"
+      ],
+      "sinopse": "Uma pastora e seu cachorro sobem a montanha para enfrentar espíritos antigos e garantir que a primavera volte mais uma vez."
+    },
+    {
+      "slug": "cosmos-laundromat",
+      "titulo": "Cosmos Laundromat",
+      "ano": 2015,
+      "segundos": 730,
+      "nota": 6.8,
+      "direcao": "Mathieu Auvray",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Ficção científica",
+        "Comédia",
+        "Animação"
+      ],
+      "sinopse": "Numa ilha deserta, o carneiro Franck já não espera nada da vida. Até que um vendedor muito estranho aparece com uma oferta: viver todas as outras."
+    },
+    {
+      "slug": "tears-of-steel",
+      "titulo": "Tears of Steel",
+      "ano": 2012,
+      "segundos": 734,
+      "nota": 5.5,
+      "direcao": "Ian Hubert",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Ficção científica",
+        "Ação"
+      ],
+      "sinopse": "Em Amsterdã, um grupo de soldados e cientistas tenta refazer um momento do passado para salvar o mundo de um exército de robôs."
+    },
+    {
+      "slug": "wing-it",
+      "titulo": "Wing It!",
+      "ano": 2023,
+      "segundos": 238,
+      "nota": 7.0,
+      "direcao": "Rik Schutte",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Comédia",
+        "Aventura",
+        "Animação"
+      ],
+      "sinopse": "Um gato metódico quer decolar com sua nave seguindo o manual. O cachorro que veio junto tem outras ideias."
+    },
+    {
+      "slug": "big-buck-bunny",
+      "titulo": "Big Buck Bunny",
+      "ano": 2008,
+      "segundos": 596,
+      "nota": 6.4,
+      "direcao": "Sacha Goedegebure",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Comédia",
+        "Família",
+        "Animação"
+      ],
+      "sinopse": "Um coelho enorme e de bom coração perde a paciência com três roedores que atormentam a floresta e prepara um troco à altura."
+    },
+    {
+      "slug": "coffee-run",
+      "titulo": "Coffee Run",
+      "ano": 2020,
+      "segundos": 184,
+      "nota": 7.1,
+      "direcao": "Hjalti Hjálmarsson",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Drama",
+        "Animação"
+      ],
+      "sinopse": "Movida a café, uma jovem corre por entre as lembranças doces e amargas de um namoro que acabou."
+    },
+    {
+      "slug": "caminandes-3",
+      "titulo": "Caminandes: Llamigos",
+      "ano": 2016,
+      "segundos": 150,
+      "nota": 6.9,
+      "direcao": "Pablo Vazquez",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Comédia",
+        "Família",
+        "Animação"
+      ],
+      "sinopse": "É inverno na Patagônia. A lhama Koro e o pinguim Oti disputam as últimas frutinhas da estação."
+    },
+    {
+      "slug": "elephants-dream",
+      "titulo": "Elephants Dream",
+      "ano": 2006,
+      "segundos": 654,
+      "nota": 5.6,
+      "direcao": "Bassam Kurdali",
+      "estudio": "Blender Foundation",
+      "generos": [
+        "Ficção científica",
+        "Fantasia",
+        "Animação"
+      ],
+      "sinopse": "O velho Proog guia o jovem Emo por dentro de uma máquina gigantesca. Cada um enxerga ali um mundo diferente."
+    },
+    {
+      "slug": "glass-half",
+      "titulo": "Glass Half",
+      "ano": 2015,
+      "segundos": 193,
+      "nota": 6.8,
+      "direcao": "Beorn Leonard",
+      "estudio": "Blender Institute",
+      "generos": [
+        "Comédia",
+        "Animação"
+      ],
+      "sinopse": "Dois críticos de arte amadores se encontram numa galeria e discutem cada obra, até achar uma em que os dois concordam."
+    },
+    {
+      "slug": "hero",
+      "titulo": "Hero",
+      "ano": 2018,
+      "segundos": 237,
+      "direcao": "Daniel Martínez Lara",
+      "estudio": "Blender Studio",
+      "generos": [
+        "Fantasia",
+        "Ação",
+        "Animação"
+      ],
+      "sinopse": "Um guerreiro atravessa um mundo desenhado à mão para enfrentar o que o espera do outro lado."
+    },
+    {
+      "slug": "dailydweebs",
+      "titulo": "The Daily Dweebs",
+      "ano": 2017,
+      "segundos": 60,
+      "nota": 6.4,
+      "direcao": "Hjalti Hjálmarsson",
+      "estudio": "Blender Animation Studio",
+      "generos": [
+        "Comédia",
+        "Família",
+        "Animação"
+      ],
+      "sinopse": "As travessuras do bichinho de estimação Dixey num subúrbio americano dos anos 1950."
+    }
+  ],
+  "serie": {
+    "slug": "caminandes",
+    "titulo": "Caminandes",
+    "ano": 2013,
+    "nota": 6.7,
+    "estudio": "Blender Foundation",
+    "generos": [
+      "Comédia",
+      "Família",
+      "Animação"
+    ],
+    "sinopse": "As aventuras de Koro, uma lhama teimosa que sempre acha que a melhor comida está do outro lado, nas paisagens da Patagônia.",
+    "episodios": [
+      {
+        "titulo": "Llama Drama",
+        "segundos": 90,
+        "sinopse": "Koro só quer atravessar a estrada. A estrada não colabora."
+      },
+      {
+        "titulo": "Gran Dillama",
+        "segundos": 146,
+        "sinopse": "Do outro lado da cerca elétrica há frutinhas. Koro não aceita não como resposta."
+      },
+      {
+        "titulo": "Llamigos",
+        "segundos": 150,
+        "sinopse": "No inverno, Koro disputa com o pinguim Oti as últimas frutinhas da estação."
+      }
+    ]
+  },
+  "emalta": [
+    "sprite-fright",
+    "sintel",
+    "charge",
+    "wing-it",
+    "spring",
+    "cosmos-laundromat",
+    "caminandes",
+    "big-buck-bunny",
+    "tears-of-steel",
+    "coffee-run"
+  ],
+  "continuar": {
+    "sintel": 0.34,
+    "episodio-2": 0.55,
+    "spring": 0.62,
+    "cosmos-laundromat": 0.21
+  },
+  "favoritos": [
+    "spring",
+    "charge",
+    "sprite-fright",
+    "big-buck-bunny"
+  ],
+  "vistos": [
+    "elephants-dream",
+    "glass-half"
+  ]
+}

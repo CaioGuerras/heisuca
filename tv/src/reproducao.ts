@@ -150,10 +150,14 @@ export function relatar(s: Sessao, p: Plano, fase: 'inicio' | 'progresso' | 'fim
   }, fase === 'fim').catch(() => undefined);
 }
 
-/** Sessão encerrada: relata o fim e, se era HLS, manda o servidor parar a conversão (senão ela segue até o fim). */
-export function encerrar(s: Sessao, p: Plano, e: Posicao) {
-  if (s.tipo === 'plex') { encerrarPlex(s, p, e); return; }
-  if (p.aoVivo?.liveStreamId) void fecharStream(s, p.aoVivo.liveStreamId);
-  void relatar(s, p, 'fim', e);
-  if (p.tipo === 'hls') void pararConversao(s, p.sessaoReproducao);
+/** Sessão encerrada: relata o fim e, se era HLS, manda o servidor parar a conversão (senão ela segue até o fim).
+ *  Devolve se o servidor recebeu tudo; nunca rejeita. */
+export function encerrar(s: Sessao, p: Plano, e: Posicao): Promise<boolean> {
+  if (s.tipo === 'plex') return encerrarPlex(s, p, e);
+  const pedidos: Promise<unknown>[] = [];
+  if (p.aoVivo?.liveStreamId) pedidos.push(fecharStream(s, p.aoVivo.liveStreamId));
+  const relato = relatar(s, p, 'fim', e);
+  if (!modoTeste.ativo && !p.aoVivo) pedidos.push(relato);   // nesses casos não há relato a entregar
+  if (p.tipo === 'hls') pedidos.push(pararConversao(s, p.sessaoReproducao));
+  return Promise.all(pedidos).then(r => r.every(x => x !== undefined));   // pedido que falhou vira undefined
 }

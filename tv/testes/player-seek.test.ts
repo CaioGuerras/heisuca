@@ -19,7 +19,7 @@ function bancada(aoVivo = false) {
   const vista = { current: { estado: 'tocando', alvo: -1 } };
   const seeks: { ms: number; fim: () => void }[] = [];
   const c = runInNewContext(js, { aoVivo,
-    Arraste, pilhaVoltar: pilha, vr: vista, vivo: true, geracao: 1, saltos: 0, terminou: false, plano: {},
+    ponto: { saltou() {} }, Arraste, pilhaVoltar: pilha, vr: vista, vivo: true, geracao: 1, saltos: 0, terminou: false, plano: {},
     performance: { now: () => agora },
     relogio: { segundos: () => 100 },
     av: { getDuration: () => 10000000, seekTo: (ms: number, fim: () => void) => seeks.push({ ms, fim }) },

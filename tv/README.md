@@ -31,7 +31,7 @@ python3 scripts/empacotar-tizen.py              # Samsung: heisuca-tv-<versão>.
 HS_ARES=/caminho/node_modules/.bin python3 scripts/empacotar-webos.py saida-lg   # LG: .ipk em saida-lg/
 ```
 
-A versão sai de `HS_VERSAO_TV` (exemplo: `HS_VERSAO_TV=0.10.5`). O pacote da Samsung tem o mesmo id do pacote
+A versão sai de `HS_VERSAO_TV` (exemplo: `HS_VERSAO_TV=0.10.6`). O pacote da Samsung tem o mesmo id do pacote
 publicado (`HeisucaApp.Heisuca`): ele instala por cima.
 
 ## Pastas

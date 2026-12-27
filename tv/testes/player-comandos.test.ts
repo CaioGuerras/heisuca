@@ -39,7 +39,7 @@ function bancada(estado = 'tocando', pausaInfo = false, proximo = '', aoVivo = f
     canalAtual:{Id:'a'},alvoId:'a',setCanalVivo:(c:{Id:string})=>canais.push(c.Id),setProgramacaoViva:vazio,vr,plano,criarFocoPainel,moverPainel,montarInformacoes,juntarFontes,moverInfo,focoInicialInformacoes,versoesInformacoes,proximaVersao,
     vivo:true,performance:{now:() => 1000},window:{setTimeout:() => 1},clearTimeout:vazio,
     document:{addEventListener:vazio,querySelector:() => ({scrollBy:({top}:{top:number}) => rolagens.push(top)})},pilhaVoltar:pilha,acoes,
-    cancelarPrevia:vazio,anotar:vazio,avisar:vazio,escolherAudio:vazio,escolherLegenda:vazio,
+    cancelarPrevia:vazio,pararReligar:vazio,anotar:vazio,avisar:vazio,escolherAudio:vazio,escolherLegenda:vazio,
     estadoAv:() => estado === 'pausado' ? 'PAUSED' : 'PLAYING',
     av:{play:() => {tocou++;},pause:() => {pausou++;}},
     aoSair:() => {saiu++;},ouvir:(fn:typeof tecla) => {tecla=fn;return vazio;},

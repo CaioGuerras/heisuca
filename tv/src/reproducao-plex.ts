@@ -12,6 +12,7 @@ import { notificarExpiracao } from '@site/api/expiracao.ts';
 import { item } from '@site/api/servidor.ts';
 import { modoTeste } from './modo-teste.ts';
 import { cabeDireto, dvSemCompat, GuardaLegendas, lerDecisao, padraoPlex, parametrosHls, SEM_PLAY, type Decisao, type MetadadoPlex, type StreamPlex } from './nucleo/plex.ts';
+import { pedidoPassageiro } from './nucleo/reconexao.ts';
 import type { Pedido, Plano, Posicao } from './reproducao.ts';
 
 export type { ExtraPlex } from './nucleo/plex.ts';
@@ -56,7 +57,7 @@ export async function planejarPlex(s: Sessao, id: string, p: Pedido = {}): Promi
     const q = parametrosHls(ratingKey, sessao, grava ? p.gravar : undefined, dvSemCompat(faixas));
     let d: Decisao;
     try { d = await (await pedir(s, HLS + 'decision', q)).json() as Decisao; }
-    catch { throw new Error(SEM_PLAY); }
+    catch (e) { throw pedidoPassageiro(e) ? e : new Error(SEM_PLAY); }   // rede caída não é recusa do servidor
     metodo = lerDecisao(d, grava);
     url = urlPlex(s.servidor, HLS + 'start.m3u8', s.token, q);
     como = 'HLS · ' + (grava ? 'legenda gravada no vídeo' : metodo === 'DirectStream' ? 'vídeo copiado (só remonta)' : 'vídeo convertido pelo Plex');
@@ -168,8 +169,9 @@ export function relatarPlex(s: Sessao, p: Plano, fase: 'inicio' | 'progresso' | 
 }
 
 /** Sessão encerrada: relata o fim, encerra a extração de legenda e, se era HLS, a remontagem no servidor. */
-export function encerrarPlex(s: Sessao, p: Plano, e: Posicao) {
-  void relatarPlex(s, p, 'fim', e);
+export function encerrarPlex(s: Sessao, p: Plano, e: Posicao): Promise<boolean> {
+  const relato = relatarPlex(s, p, 'fim', e);
   void pararExtracao(s, p.sessaoReproducao);
-  if (p.tipo === 'hls') void pedir(s, HLS + 'stop', { session: p.sessaoReproducao }, 'GET', true).catch(() => undefined);
+  const parada = p.tipo === 'hls' ? pararNoPms(s, p.sessaoReproducao) : true;
+  return Promise.all([relato, parada]).then(([r, x]) => x !== undefined && (!Array.isArray(r) || r.every(y => y !== undefined)));
 }

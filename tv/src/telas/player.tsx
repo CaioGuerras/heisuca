@@ -31,6 +31,7 @@ import { encerrar, fontes, legendaAss, legendaVtt, LimiteTelas, planejar, relata
 import { audioPreferido, legendaPreferida } from '../nucleo/ajustes.ts';
 import { eventosAss } from '../nucleo/legenda-ass.ts';
 import { dentroDoPrazo, type DentroDoPrazo } from '../nucleo/prazo.ts';
+import { comPrazo, enquantoValer, erroDoArquivo, pedidoPassageiro, Ponto, PRAZO_ABRIR_MS, PRAZO_PEDIDO_MS, Reconexao, TRAVADO_S } from '../nucleo/reconexao.ts';
 import { paraTelemetria, type Reproducao } from '../nucleo/historico.ts';
 import { tempoRestante, terminaAs, proximaVersao, mostrarPausa, Arraste } from '../nucleo/player-hud.ts';
 import { teclaDe } from '../nucleo/teclas.ts';
@@ -40,10 +41,11 @@ type Estado = 'carregando' | 'tocando' | 'pausado' | 'buscando' | 'fim' | 'erro'
 const ROTULO_ESTADO: Record<Estado, string> = {
   carregando: 'Carregando…', tocando: '', pausado: 'Pausado', buscando: 'Buscando…', fim: 'Terminou', erro: 'Erro',
 };
+const SEM_CONEXAO = 'A conexão com o servidor caiu e não voltou. Confira a internet e tente de novo.';
 
 interface Vista {
   episodio: boolean; logo: string; pausaInfo: boolean; infoFoco: number; ficha: Informacoes | null; erroFoco: number; versoes: string[];
-  titulo: string; sub: string; estado: Estado; alvo: number; visivel: boolean;
+  titulo: string; sub: string; estado: Estado; religando: boolean; alvo: number; visivel: boolean;
   aviso: string; erro: string; fala: string; atraso: number;
   painel: boolean; foco: FocoPainel; audios: OpcaoAudio[]; legendas: OpcaoLegenda[]; audioSel: number; legendaSel: number;
   info: boolean;
@@ -105,7 +107,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
   const real = useRef(avplayReal());
   const [v, setV] = useState<Vista>({
     episodio: false, logo: '', pausaInfo: false, infoFoco: 0, ficha: null, erroFoco: 0, versoes: [],
-    titulo: 'Carregando…', sub: '', estado: 'carregando', alvo: -1, visivel: true, aviso: '', erro: '',
+    titulo: 'Carregando…', sub: '', estado: 'carregando', religando: false, alvo: -1, visivel: true, aviso: '', erro: '',
     fala: '', atraso: 0, painel: false, foco: criarFocoPainel(0, 0), audios: [], legendas: [DESLIGADA], audioSel: -1,
     legendaSel: -1, info: false, pulo: null, prox: '', conta: -1,
   });
@@ -115,6 +117,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
   useEffect(() => {
     const raiz = document.documentElement;
     raiz.classList.add('modo-player');
+    if (LG) raiz.classList.add('sem-plano');
     const av: AvPlay = real.current || avplayFalso();
     anotar('avplay', real.current ? 'real' : 'falso');
     const relogio = new Relogio(av);
@@ -179,16 +182,24 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       ritmo.deve(performance.now(), chaveRitmo(), true);
       void relatar(sessao, plano, 'progresso', posicao());
     };
+    const semResposta = new Map<Plano, ReturnType<typeof posicao>>();   // fins de sessão que o servidor ainda não confirmou
     /** Encerra a sessão de reprodução no servidor (Stopped e, no HLS, a conversão) uma vez só. */
     const fecharPlano = (pos = posicao()) => {
       const p = plano;
       plano = null;
-      if (p) encerrar(sessao, p, pos);
+      if (!p) return;
+      semResposta.set(p, pos);
+      void encerrar(sessao, p, pos).then(chegou => { if (chegou) semResposta.delete(p); });
+    };
+    /** O servidor voltou: repete, uma vez, o fim que se perdeu na queda (senão ele segue contando a tela e convertendo). */
+    const repetirFins = () => {
+      semResposta.forEach((pos, p) => { void encerrar(sessao, p, pos); });
+      semResposta.clear();
     };
     const falhar = (msg: string, e?: unknown) => {
       anotar('player.falha', { msg, erro: e ? mascarar(descreverErro(e)) : undefined });
       ultimoErro = msg;
-      mudar({ estado: 'erro', erro: msg, visivel: true, pausaInfo: false, painel: false, info: false, erroFoco: 0 });
+      mudar({ estado: 'erro', religando: false, erro: msg, visivel: true, pausaInfo: false, painel: false, info: false, erroFoco: 0 });
       fecharPainel(); fecharInfo();
       if (!ultimoPlano) {
         void dadosTitulo(sessao, alvoId).then(d => {
@@ -233,18 +244,35 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
         if (prox) comecarContagem();
       },
       onerror: (e: string) => {
-        // erro no meio: guarda o ponto, para tudo (Stopped + conversão + stop/close) e espera o OK para tentar de novo
+        // erro no meio: guarda o ponto e para tudo (Stopped + conversão + stop/close). Queda de rede volta sozinha;
+        // o resto, e a queda que não voltou, espera o OK para tentar de novo
         if (!plano) return;
-        retomarEm = relogio.segundos();
+        const pausado = vr.current.religando && vr.current.estado === 'carregando' ? voltarPausado : vr.current.estado === 'pausado';
+        retomarEm = (saltando || alvoMs >= 0) && vr.current.alvo >= 0 ? vr.current.alvo : ponto.segundos;
         geracao++;
         cancelarSalto();
         geracaoLegenda++;
         soltarLegenda();
-        fecharPlano();
+        fecharPlano({ ...posicao(), segundos: retomarEm });   // o relógio do player já pode ter voltado a zero
         fechar(av);
+        if (religacao.cabe && !erroDoArquivo(e)) {
+          if (!religar(retomarEm, pausado, e)) falhar(SEM_CONEXAO, e);
+          return;
+        }
         falhar('A reprodução foi interrompida. Tente de novo ou escolha outra versão, se disponível.', e);
       },
     };
+    /** Avisos presos à abertura `g`: o player antigo ainda pode falar depois de fechado, e não é sobre o vídeo novo. */
+    function daAbertura(g: number): typeof ouvintes {
+      const so = <A extends unknown[]>(f: (...a: A) => void) => (...a: A) => { if (vivo && g === geracao) f(...a); };
+      return {
+        onbufferingstart: so(ouvintes.onbufferingstart),
+        onbufferingcomplete: so(ouvintes.onbufferingcomplete),
+        onsubtitlechange: so(ouvintes.onsubtitlechange),
+        onstreamcompleted: so(ouvintes.onstreamcompleted),
+        onerror: so(ouvintes.onerror),
+      };
+    }
 
     /* ---------- legenda ---------- */
 
@@ -313,7 +341,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
               if (vale() && !(textoAv && textoAv.eventos > 0)) avisar('Preparando a legenda no servidor…');
             }, 5000);
             let l: ReturnType<typeof lerVtt>;
-            try { l = lerVtt(await legendaVtt(sessao, p, jf)); } finally { clearTimeout(lenta); }
+            try { l = lerVtt(await enquantoValer(legendaVtt(sessao, p, jf), vale)); } finally { clearTimeout(lenta); }
             if (!vale()) return;
             falas = l;
             pararTextoAv('servidor');   // o texto do servidor segue o atraso ajustado e o salto
@@ -329,13 +357,13 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
           let ass: string, fts: DentroDoPrazo<Fonte>;
           try {
             const pedidas = fontes(sessao, p);   // já começam junto com a legenda
-            ass = await legendaAss(sessao, p, jf);
+            ass = await enquantoValer(legendaAss(sessao, p, jf), vale);
             fts = await dentroDoPrazo(pedidas, Math.max(0, PRAZO_FONTES_MS - (performance.now() - t)));
           } finally { clearTimeout(lenta); }
           if (!vale() || !casaLegenda.current) return;
           /** Sem ASS que preste: segue com o texto simples (o que veio, se for VTT/SRT; senão pede o VTT ao servidor). */
           const emTexto = async (motivo: string, veio: string) => {
-            const l = veio === 'webvtt' || veio === 'srt' ? lerVtt(ass) : lerVtt(await legendaVtt(sessao, p, jf));
+            const l = veio === 'webvtt' || veio === 'srt' ? lerVtt(ass) : lerVtt(await enquantoValer(legendaVtt(sessao, p, jf), vale));
             if (!vale()) return;
             // nada que se leia: o AVPlay (se mostrando a faixa) segue; o catch abaixo avisa se não estiver
             if (!l.length) throw new Error(`legenda sem falas (${motivo}, ${veio})`);
@@ -390,6 +418,33 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
 
     /* ---------- abrir e reabrir ---------- */
 
+    const religacao = new Reconexao();
+    const ponto = new Ponto();
+    let esperaReligar = 0;
+    let voltarPausado = false;
+    /** Queda da conexão: espera e abre de novo em `desde`, com o mesmo áudio e a mesma legenda. false = acabaram as tentativas. */
+    function religar(desde: number, pausado: boolean, e: unknown): boolean {
+      const s = religacao.proxima(e);
+      if (s < 0) return false;
+      anotar('player.religa', { tentativa: religacao.tentativa, espera: s, erro: mascarar(descreverErro(e)) });
+      fecharPainel(); fecharInfo();
+      mudar({ estado: 'carregando', religando: true, visivel: true, pausaInfo: false, pulo: null });
+      voltarPausado = pausado;
+      const g = geracao;
+      clearTimeout(esperaReligar);
+      esperaReligar = window.setTimeout(() => { if (vivo && g === geracao) void iniciar(ultimoPedido, desde, pausado); }, s * 1000);
+      return true;
+    }
+    /** A pessoa pediu outra abertura: a contagem da queda anterior não vale mais. */
+    function pararReligar() {
+      clearTimeout(esperaReligar);
+      religacao.zerar();
+      mudar({ religando: false });
+    }
+
+    let aberto = false;     // esta abertura já chegou ao play
+    let tempoVisto = -1;    // última leitura do relógio do vídeo e há quantos segundos ele não anda
+    let paradoS = 0;
     /** Abre no ponto `desde` (s). `pedido` vai ao servidor (áudio no HLS, legenda gravada, forçar HLS). */
     async function iniciar(pedido: Pedido, desde: number, pausado = false) {
       const g = ++geracao;
@@ -397,22 +452,35 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       if (canalAtual) desde = 0;
       ultimoPedido = pedido;
       retomarEm = desde;
+      ponto.abriu(desde);
+      aberto = false;
+      paradoS = 0;
+      const religando = religacao.tentativa > 0;
       const t0 = performance.now();
       if (inicioAbertura < 0) inicioAbertura = t0;
       terminou = false;
+      bufferizando = false;   // a conexão que caiu não avisa mais
       ultimaAtividade = performance.now();
       mudar({ estado: 'carregando', erro: '', visivel: true, pausaInfo: false });
       let p: Plano;
       try {
-        p = await planejar(sessao, alvoId, pedido);
+        const plan = planejar(sessao, alvoId, pedido);
+        p = await (religando ? comPrazo(plan, PRAZO_PEDIDO_MS, tarde => { void encerrar(sessao, tarde, { segundos: desde, pausado: false }); }) : plan);
       } catch (e) {
         if (!vivo || g !== geracao) return;
+        // na reconexão, o limite de telas costuma ser a sessão que caiu e o servidor ainda não soltou
+        const rede = religando && pedidoPassageiro(e);
+        if (e instanceof LimiteTelas) repetirFins();
+        if ((rede || religando && e instanceof LimiteTelas) && religar(desde, pausado, e)) return;
+        if (rede) { falhar(SEM_CONEXAO, e); return; }
         if (voltarAoAudio(g, e, desde, pausado)) return;
         if (e instanceof LimiteTelas) falhar('Seu usuário já está assistindo no limite de telas. Feche outra tela e tente de novo.');
         else falhar('Não deu para abrir este vídeo.', e);
         return;
       }
-      if (!vivo || g !== geracao) { encerrar(sessao, p, { segundos: 0, pausado: false }); return; }
+      // plano que ninguém mais espera: encerra no ponto pedido (com zero, o servidor apagaria o Continuar assistindo)
+      if (!vivo || g !== geracao) { void encerrar(sessao, p, { segundos: desde, pausado: false }); return; }
+      repetirFins();
       if (!escolhido) {
         escolhido = true;
         const pref = preferencias();
@@ -424,7 +492,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
         const fl = p.fluxos.find(f => f.Index === audioSel);
         if (audioSel >= 0 && audioSel !== doServidor && (p.tipo === 'hls' || !audioDireto(fl && fl.Codec))) {
           anotar('player.replaneja_audio', { de: doServidor, para: audioSel });
-          if (p.aoVivo) encerrar(sessao, p, { segundos: 0, pausado: false });
+          if (p.aoVivo) void encerrar(sessao, p, { segundos: 0, pausado: false });
           void iniciar({ ...pedido, audio: audioSel }, desde, pausado);
           return;
         }
@@ -438,11 +506,18 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       mudar({ titulo, sub, episodio: p.item.Type === 'Episode', logo: logo(sessao, p.item, 480),
         versoes: sessao.tipo === 'plex' ? [] : (p.item.Versoes || []).map(v => v.id), legendas: apresentarFaixas(opcoesLegenda(p.fluxos, rotular)), legendaSel, audioSel });
       try {
-        await abrir(av, p.url, ouvintes);
+        const abertura = abrir(av, p.url, daAbertura(g));
+        await (religando ? comPrazo(abertura, PRAZO_ABRIR_MS) : abertura);
       } catch (e) {
         if (!vivo || g !== geracao) return;
         fechar(av);
-        fecharPlano();   // no HLS a conversão já pode ter começado no servidor
+        fecharPlano({ ...posicao(), segundos: desde });   // no HLS a conversão já pode ter começado no servidor
+        // este arquivo já tocava: na reconexão, pedir conversão ao servidor não ajuda
+        if (religando) {
+          if (erroDoArquivo(e)) falhar('A TV não conseguiu abrir este vídeo.', e);
+          else if (!religar(desde, pausado, e)) falhar(SEM_CONEXAO, e);
+          return;
+        }
         // direto que a TV recusou: o servidor tenta pelo HLS uma vez
         if (p.tipo === 'direto' && !pedido.semDireto) {
           anotar('player.direto_recusado', mascarar(descreverErro(e)));
@@ -466,6 +541,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       mudar({ audios });
       if (desde > 1) { try { av.seekTo(Math.floor(desde * 1000)); } catch (e) { anotar('player.inicio', descreverErro(e)); } }
       av.play();
+      aberto = true;
       // a TV pode ter trocado de app enquanto abria: aí já começa pausado
       if (pausado || document.hidden) { try { av.pause(); } catch { /* fica tocando */ } }
       // no direto, o AVPlay começa no áudio marcado no arquivo; a preferência do usuário pode ser outra
@@ -498,6 +574,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
     function reabrir(pedido: Pedido, desde = relogio.segundos()) {
       const pausado = estadoAv() === 'PAUSED';
       reaberturas++;
+      pararReligar();
       pararContagem();
       cancelarSalto();
       geracaoLegenda++;
@@ -505,6 +582,13 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       fecharPlano();
       fechar(av);
       void iniciar(pedido, desde, pausado);
+    }
+    /** Play da pessoa. O estado muda na hora: depois de pausa longa a conexão pode já ter caído, e a volta tem de ser tocando. */
+    function tocar() {
+      if (vr.current.estado === 'pausado') mudar({ estado: 'tocando' });
+      const est = estadoAv();
+      if (plano && (est === 'IDLE' || est === 'NONE')) { ouvintes.onerror('SEM_DADOS'); return; }   // morreu calado na pausa
+      try { av.play(); } catch (e) { ouvintes.onerror(descreverErro(e)); }
     }
 
     /* ---------- escolhas do painel ---------- */
@@ -608,6 +692,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
         saltando = false;
         anotar('player.salto', { ms: Math.round(performance.now() - t), para: ms, erro: erro ? descreverErro(erro) : undefined });
         if (erro) avisar('O salto falhou.');
+        else ponto.saltou(ms / 1000);
         if (alvoMs >= 0) { clearTimeout(esperaBusca); esperaBusca = window.setTimeout(fazerSalto, 150); }
         else {
           if (arraste.alvo < 0) mudar({ alvo: -1 });
@@ -746,7 +831,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
         fecharInfo();
         fonteEscolhida = fonte;
         escolhido = false; audioSel = -1; legendaSel = -1;
-        reabrir({ fonteId: fonte }, vr.current.estado === 'erro' ? retomarEm : relogio.segundos());
+        reabrir({ fonteId: fonte }, vr.current.estado === 'erro' || vr.current.religando ? retomarEm : relogio.segundos());
         return;
       }
       if (vr.current.estado === 'erro' || vr.current.estado === 'carregando') return;
@@ -757,7 +842,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       else if (acao === 'proximo') irProximo();
       else if (acao === 'play') {
         const est = estadoAv();
-        if (est === 'PLAYING') av.pause(); else if (est === 'PAUSED' || est === 'READY') av.play();
+        if (est === 'PLAYING') av.pause(); else if (est === 'PAUSED' || est === 'READY' || vr.current.estado === 'pausado') tocar();
       }
     }
     acoes.current = acao => {
@@ -779,7 +864,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
     document.addEventListener('keydown', teclaDesconhecida);
     const pararTeclas = ouvir((t) => {
       if (aoVivo && (t === 'canalMais' || t === 'canalMenos') && !vr.current.painel && !vr.current.info) {
-        if (vr.current.estado === 'carregando') { avisar('Abrindo canal…'); return; }
+        if (vr.current.estado === 'carregando' && !vr.current.religando) { avisar('Abrindo canal…'); return; }
         const lista = aoVivo.lista;
         const i = lista.findIndex(c => c.Id === canalAtual?.Id);
         const novo = lista[(i + (t === 'canalMais' ? 1 : -1) + lista.length) % lista.length];
@@ -806,7 +891,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
         else if (t === 'azul') abrirPainel();
         return;
       }
-      if (estavaNaPausa && (t === 'ok' || t === 'tocar' || t === 'tocarPausar')) { av.play(); return; }
+      if (estavaNaPausa && (t === 'ok' || t === 'tocar' || t === 'tocarPausar')) { tocar(); return; }
       const x = vr.current;
       if (t === 'parar') { aoSair(); return; }
       if (x.painel) { teclaPainel(t); return; }
@@ -824,9 +909,9 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       const est = estadoAv();
       if (t === 'ok' && x.pulo) fazerPulo(x.pulo);
       else if (t === 'ok' || t === 'tocarPausar') {
-        if (est === 'PLAYING') av.pause(); else if (est === 'PAUSED' || est === 'READY') av.play();
+        if (est === 'PLAYING') av.pause(); else if (est === 'PAUSED' || est === 'READY' || vr.current.estado === 'pausado') tocar();
       } else if (t === 'pausar') { if (est === 'PLAYING') av.pause(); }
-      else if (t === 'tocar') { if (est === 'PAUSED' || est === 'READY') av.play(); }
+      else if (t === 'tocar') { if (est === 'PAUSED' || est === 'READY' || vr.current.estado === 'pausado') tocar(); }
       else if (t === 'direita' || t === 'avancar') saltar(10000);
       else if (t === 'esquerda' || t === 'recuar') saltar(-10000);
       else if (t === 'cima' || t === 'azul') abrirPainel();
@@ -845,7 +930,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       const x = vr.current;
       if (x.estado === 'erro' || !plano) return;
       const est = estadoAv();
-      const estado: Estado = terminou ? 'fim' : alvoMs >= 0 || saltando ? 'buscando' : bufferizando || est === 'IDLE' || est === 'READY' && x.estado === 'carregando' ? 'carregando'
+      const estado: Estado = terminou ? 'fim' : alvoMs >= 0 || saltando ? 'buscando' : est === 'IDLE' && x.estado === 'pausado' ? 'pausado' : bufferizando || est === 'IDLE' || est === 'READY' && x.estado === 'carregando' ? 'carregando'
         : est === 'PAUSED' ? 'pausado' : est === 'PLAYING' ? 'tocando' : x.estado;
       const tempo = relogio.segundos();
       const total = plano.duracao || totalMs() / 1000;
@@ -875,8 +960,21 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       const pausaInfo = mostrarPausa(estado, x.painel, x.info, performance.now() - ultimaAtividade);
       if (pausaInfo !== x.pausaInfo) { p.pausaInfo = pausaInfo;  }
       const agora = performance.now();
-      if (est === 'PLAYING' && estado === 'tocando' && tiqueAnterior) assistiuS += Math.min(1, (agora - tiqueAnterior) / 1000);
+      const passou = tiqueAnterior ? Math.min(1, (agora - tiqueAnterior) / 1000) : 0;
+      if (est === 'PLAYING' && estado === 'tocando') assistiuS += passou;
       tiqueAnterior = agora;
+      const parado = tempo === tempoVisto;
+      tempoVisto = tempo;
+      if (estado === 'tocando' || estado === 'pausado') {
+        ponto.viu(tempo);
+        religacao.tocou(estado === 'tocando' && (aoVivo || !parado) ? passou : 0);
+      }
+      // conexão que congela sem erro (o AVPlay pode ficar calado para sempre): parado demais vale como queda
+      const devia = aoVivo ? bufferizando : estado === 'tocando' || estado === 'carregando' || saltando;
+      const noFim = !aoVivo && total > 0 && tempo > total - 5;
+      paradoS = aberto && religacao.cabe && devia && (aoVivo || parado) && !noFim ? paradoS + passou : 0;
+      if (paradoS >= TRAVADO_S) { ouvintes.onerror('SEM_DADOS'); return; }
+      if (x.religando && estado !== 'carregando') p.religando = false;
       // o pulo só aparece com o vídeo andando: com o AVPlay ainda carregando o seekTo falha (SEEK_FAILED, TV 13/12)
       const pulo = estado !== 'tocando' && estado !== 'pausado' || x.painel ? null : puloEm(plano.item.Chapters, tempo, !!prox, plano.item.Type === 'Movie');
       if (!mesmoPulo(pulo, x.pulo)) {
@@ -940,7 +1038,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       if (tirarPainel) tirarPainel();
       if (tirarInfo) tirarInfo();
       clearInterval(relogioOsd); clearInterval(relogioFala);
-      clearTimeout(recolher); clearTimeout(esperaBusca); clearTimeout(esperaSalto); clearTimeout(apagarAviso);
+      clearTimeout(recolher); clearTimeout(esperaReligar); clearTimeout(esperaBusca); clearTimeout(esperaSalto); clearTimeout(apagarAviso);
       if (leg) { anotar('jassub.quadros', { quadros: leg.quadros, pulados: leg.pulados }); quadros += leg.quadros; pulados += leg.pulados; leg.parar(); }
       if (casaLegenda.current) guardarLegenda(casaLegenda.current); // o JASSUB fica vivo para a próxima abertura
       pararTextoAv('fechou');
@@ -949,7 +1047,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
       try { resumir(); } catch (e) { anotar('resumo.falha', descreverErro(e)); }
       protetorDeTela(true);
       terminar();
-      raiz.classList.remove('modo-player');
+      raiz.classList.remove('modo-player', 'sem-plano');
     };
   }, []);
 
@@ -965,7 +1063,7 @@ export function Player({ sessao, id, inicio, aoVivo, aoSair, aoProximo }: {
     return () => { vivo = false; };
   }, [canalVivo?.Id, meiaHora(agoraVivo)]);
 
-  const rotEstado = ROTULO_ESTADO[v.estado];
+  const rotEstado = v.religando && v.estado === 'carregando' ? 'Reconectando…' : ROTULO_ESTADO[v.estado];
   const [audiosVis, a0] = janela(v.audios, v.foco.linha[0]);
   const [legsVis, l0] = janela(v.legendas, v.foco.linha[1]);
   const osdFixo = v.visivel || v.painel || v.info || v.estado === 'erro';

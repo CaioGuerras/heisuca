@@ -190,6 +190,7 @@ def insistir(acao, etapa, segundos=120):
         except (OSError, ValueError) as e:  # HTTPError e URLError são OSError
             erro = f'{e} {e.read()[:300]!r}' if isinstance(e, urllib.error.HTTPError) else str(e)
         if time.time() > limite:
+            subprocess.run(['docker', 'logs', '--tail', '40', 'vitrine-jellyfin'], check=False)
             raise SystemExit(f'Servidor de demonstração parou em "{etapa}": {erro}')
         time.sleep(1.5)
 
@@ -207,7 +208,8 @@ def biblioteca(jf, nome, tipo, caminho, itens):
 
 def configurar(acervo, senha):
     jf = Jellyfin()
-    insistir(lambda: jf('GET', '/System/Info/Public')['StartupWizardCompleted'] is False, 'início', 180)
+    # Enquanto liga, o Jellyfin 10.11 responde por um servidor provisório, sem este campo.
+    insistir(lambda: jf('GET', '/System/Info/Public').get('StartupWizardCompleted') is False, 'início', 180)
     insistir(lambda: jf('POST', '/Startup/Configuration', {
         'ServerName': SERVIDOR, 'UICulture': 'pt-BR', 'MetadataCountryCode': 'BR',
         'PreferredMetadataLanguage': 'pt'}), 'idioma')

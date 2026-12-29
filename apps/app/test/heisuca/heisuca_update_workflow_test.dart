@@ -36,13 +36,21 @@ void main() {
       expect(Uri.parse(avisoUrl!.group(1)!).scheme, 'https');
       expect(Uri.parse(avisoUrl.group(1)!).path, '/__push/');
       final hosts = RegExp(r'--dart-define=HEISUCA_AVISOS_SERVIDORES=([^\s)]+)').firstMatch(linhas[i]);
-      expect(hosts, isNotNull);
-      expect(hosts!.group(1)!.split(','), everyElement(isNot(isEmpty)));
+      // Os endereços vêm do segredo do repositório; escritos aqui, ficariam públicos.
+      expect(hosts?.group(1), r'"$AVISOS_SERVIDORES"');
       expect(
         linhas[i - 1].trim(),
         r'if [[ "$GITHUB_REF_NAME" == claude/producao-* || "$GITHUB_REF_NAME" == claude/heisuca-* ]]; then',
       );
     }
+  });
+
+  test('os servidores dos avisos são conferidos antes de compilar e chegam às duas compilações', () {
+    const segredo = r'AVISOS_SERVIDORES: ${{ secrets.HEISUCA_AVISOS_SERVIDORES }}';
+    expect(linhas.where((l) => l.trim() == segredo), hasLength(3));
+    final confere = linhas.indexWhere((l) => l.contains('scripts/heisuca-conferir-avisos.sh'));
+    expect(confere, greaterThan(0));
+    expect(confere, lessThan(linhas.indexWhere((l) => l.contains('flutter build '))));
   });
 
   test('cada job que recebe a chave de assinatura apaga a cópia depois da última compilação', () {

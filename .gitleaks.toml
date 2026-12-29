@@ -42,3 +42,12 @@ targetRules = ["generic-api-key"]
 paths = ['''^apps/app/mpv-build\.lock\.json$''']
 regexTarget = "match"
 regexes = ['''key"\s*:\s*"[0-9a-f]{12}"''']
+
+# (e) Nome do cache do filme de demonstração (Sintel, da Blender) no fluxo das capturas da loja, só este valor exato.
+[[allowlists]]
+description = "nome do cache do filme de demonstração no vitrine-loja.yml"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^\.github/workflows/vitrine-loja\.yml$''']
+regexTarget = "secret"
+regexes = ['''^vitrine-sintel-2010-1080p$''']

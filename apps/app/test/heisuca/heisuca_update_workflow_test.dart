@@ -45,6 +45,17 @@ void main() {
     }
   });
 
+  test('cada job que recebe a chave de assinatura apaga a cópia depois da última compilação', () {
+    final texto = linhas.join('\n');
+    final jobs = texto.split(RegExp(r'^  (?=\w+:$)', multiLine: true)).where((j) => j.contains('secrets.HEISUCA_PLAY_'));
+    expect(jobs, hasLength(2));
+    for (final job in jobs) {
+      final limpa = job.indexOf('if: always()\n        run: rm -f android/app/upload-keystore.p12 android/key.properties');
+      expect(limpa, greaterThan(job.lastIndexOf('flutter build ')));
+    }
+    expect(texto, contains('\npermissions:\n  contents: read\n'));
+  });
+
   test('a Play não recebe a configuração dos avisos e o worker participa dos testes nativos', () {
     final play = builds.singleWhere((line) => line.contains('--flavor play'));
     expect(play, isNot(contains('HEISUCA_AVISOS')));

@@ -1,6 +1,7 @@
 # Responde quando alguém COM acesso de escrita ao repositório escreve @claude numa issue, num PR ou numa revisão.
-# Pessoas de fora não acionam este fluxo (regra padrão da ação). Aqui o assistente lê o código para responder e
-# revisar, mas não tem permissão de gravar no repositório: quem altera código e faz merge é gente.
+# Pessoas de fora não acionam este fluxo: a condição abaixo nem inicia o job, e a ação confere de novo. Aqui o
+# assistente lê o código para responder e revisar, mas não tem permissão de gravar no repositório: quem altera código e
+# faz merge é gente.
 #
 # Para ligar: instalar o app do Claude no repositório e criar o segredo CLAUDE_CODE_OAUTH_TOKEN
 # (os dois passos saem de `/install-github-app`, dentro do Claude Code).
@@ -24,8 +25,10 @@ permissions:
 jobs:
   responder:
     if: >-
-      contains(github.event.comment.body, '@claude') ||
-      contains(github.event.review.body, '@claude')
+      (contains(github.event.comment.body, '@claude') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (contains(github.event.review.body, '@claude') &&
+      contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.review.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
